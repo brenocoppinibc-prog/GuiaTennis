@@ -467,7 +467,17 @@ sozinho vira "-", "Sob consulta"), numa linha
   SQL novo (05/11: o da regra 209 não rodou). Conferir em Actions e, se faltar,
   rodar à mão no banco de teste (`banco.yml`, `destino: teste`, na branch do PR).
 
-## 9. Estado atual e pendências (27/11/2026, troca de chat)
+## 9. Estado atual e pendências (29/11/2026)
+
+**Regra 342 (domingo, 29/11/2026), num PR novo (#6) da branch `ccr-4708b00d-iubilx`.** A promoção na ficha passou de
+semanas para **dias, em pacotes** ("R$ 1,50 por dia… se vai aumentando os dias, diminui o valor"): 10 dias R$ 15,
+20 dias R$ 26, 30 dias R$ 33 ("Recomendado"), 60 dias R$ 60 e 90 dias R$ 81 ("Melhor preço por dia"), cada um com o
+preço regular riscado (os dias a R$ 1,50), o preço por dia e "Economize R$ …"; **Premium com 15% a menos em todos,
+sem arredondar** (R$ 12,75 nos 10 dias; "se for arredondar, 1 centavo a mais"); a **1ª promoção de cada academia com
+7 dias grátis** (uma vez por academia). Os **créditos passaram a ter centavos** (`envios_de_aviso` e `promocoes.pago`
+em numeric(12,2)). Encerrar devolve os dias pagos que ainda não começaram, pelo preço por dia pago (centavo de cima).
+O admin muda os pacotes e os dias grátis em Admin › Leilões. SQL `20261129120000_promocao_por_dia`; as funções de
+semanas continuam (o site de antes pede "Atualize a página"). Espera o **"pode subir"** do Breno na prévia.
 
 **Merge do PR #5 (sexta, 27/11/2026, à noite).** O Breno disse "pode subir" e o PR #5 entrou na `main`
 (squash): o site no ar passa a mostrar a página do pré-lançamento até domingo, 29/11, às 18h, e o "Banco de
@@ -704,6 +714,8 @@ mesmo histórico de 23/11 e nas descrições antigas do PR (`historico/PR5-descr
 - 339 (27/11) — "o tudo preenchido não está funcionando 100%": "Como funciona o estacionamento" (grátis e pago sem explicação) não era item da lista e a conta dizia "6 de 7" com os 7 marcados; agora conta como "Comodidades" (`itensQueFaltam`, `porcentoDaFicha`, a mesma conta no Painel e em Minha ficha), e cada item pendente é um botão que abre o cadastro na parte certa (`data-passo`, regra 327). `testes/ficha-completa.js`.
 - 340 (27/11) — Promoções como o "Turbinar" do Instagram ("faça no estilo que o WhatsApp, Instagram, Google usam… mostrando o alcance de público com base no preço e não usando alcance com o valor… não precisamos explicar como funciona o valor"): "Destaque na busca", o orçamento em chips ("Só na ficha", R$ 20, R$ 50, R$ 100, "Outro valor"; "Recomendado" no menor valor que chega ao sugerido do bairro) e, em destaque, "Visualizações estimadas: 530 a 800 em 4 semanas, de jogadores perto de [bairro]"; sem preço por mil, preço do dia ou sugerido escrito. "Alcance" virou "Destaque na busca"/"orçamento" na tela, na revisão, nos avisos, nas dicas, em Pagamentos e na Ajuda (os Termos seguem com "alcance de Promover"). `testes/promocoes-por-email.js`, `testes/promocoes.js`.
 - 341 (27/11) — "Tudo preenchido" com todas as informações do plano ("com horário, a apresentação, se estiver no Premium, tudo mais"): além de endereço, WhatsApp, horário, preço, quadras, comodidades e fotos, entram o Instagram (Completo e Premium), pelo menos 3 fotos (`FOTOS_MINIMAS_DA_FICHA`), a foto de cada opção do catálogo e a Apresentação (Premium); cancelamento e como chegar seguem do Completo; site e link de reserva ficam de fora (nem toda academia tem). Cada item novo tem a dica e leva à sua parte (`DICAS_DA_FICHA`). `testes/ficha-completa.js`, `testes/dicas-do-parceiros.js`.
+
+- 342 (29/11) — Promoção na ficha por dia, em pacotes ("R$ 1,50 por dia… se vai aumentando os dias, diminui o valor"; "siga com tudo a 15% e não precisa arredondar; se for arredondar, 1 centavo a mais"): 10/20/30/60/90 dias por R$ 15/26/33/60/81 em cartões como os planos do Spotify (preço regular riscado, por dia, "Economize", "Recomendado" nos 30 e "Melhor preço por dia" nos 90), Premium 15% a menos (R$ 12,75/22,10/28,05/51/68,85), a 1ª promoção com 7 dias grátis (`promocoes_gratis_usadas`), até 180 dias à frente, créditos com centavos, encerrar devolve os dias pagos que faltam; admin edita os pacotes (`mudar_pacotes_da_promocao`); funções novas `pacotes_da_promocao`, `promover_por_dias`, `salvar_promocao_por_dias`, `estimativa_de_alcance_por_dias`, `encerrar_promocao`, `reais()`; Ajuda, chat, planos e Termos (29/11/2026). SQL `20261129120000`. Testes: `promocoes.js` (58), `banco-emails.py` (seção "Promoção por dia").
 
 ## 11. WhatsApp e mensagem para as academias
 

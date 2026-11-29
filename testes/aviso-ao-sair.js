@@ -22,9 +22,9 @@ const semRascunhoNaTela = (page) => page.evaluate(() => !/rascunho salvo/i.test(
   await page.fill('#pc-promo-titulo', 'Aula experimental');
   await page.waitForTimeout(400);
   ok(await semRascunhoNaTela(page) && await page.evaluate(() => JSON.parse(sessionStorage.getItem('guiatennis_rascunho_v1')).e.pcPromoForm.titulo === 'Aula experimental'), 'na promoção, o rascunho guardado sem "Rascunho salvo" na tela');
-  await page.click('[data-promo-semanas="8"]');
+  await page.click('[data-promo-dias="60"]');
   await page.waitForTimeout(400);
-  ok(await page.evaluate(() => JSON.parse(sessionStorage.getItem('guiatennis_rascunho_v1')).e.pcPromoForm.semanas === 8) && (await page.inputValue('#pc-promo-titulo')) === 'Aula experimental', 'as semanas escolhidas também vão para o rascunho');
+  ok(await page.evaluate(() => JSON.parse(sessionStorage.getItem('guiatennis_rascunho_v1')).e.pcPromoForm.dias === 60) && (await page.inputValue('#pc-promo-titulo')) === 'Aula experimental', 'os dias escolhidos também vão para o rascunho');
   await page.evaluate(() => document.querySelector('[data-pc="painel"]').click());
   await page.waitForTimeout(200);
   ok((await texto(page, '#aviso-sair')).includes('O que você preencheu na promoção ainda não foi salvo'), 'sair da promoção escrita pergunta');

@@ -82,7 +82,7 @@ async function abrirOChat(page) {
   await abrirOChat(page);
   await escrever(page, 'quero fazer uma promoção');
   u = await ultima(page);
-  ok(u.texto.startsWith('A Só Aula Tennis está no Premium: em Promoções, as semanas na ficha e o alcance') && u.ir.join() === 'pc:promocoes', 'no Premium, Promover num pagamento só (regra 317) — ' + u.texto.slice(0, 60));
+  ok(u.texto.startsWith('A Só Aula Tennis está no Premium: em Promoções, os dias na ficha e o alcance') && u.ir.join() === 'pc:promocoes', 'no Premium, Promover num pagamento só (regra 317) — ' + u.texto.slice(0, 60));
   await escrever(page, 'quantas pessoas posso colocar');
   u = await ultima(page);
   ok(u.texto.includes('No Premium, a Só Aula Tennis tem até 10 pessoas.'), 'acessos: o limite do plano da academia — ' + u.texto);

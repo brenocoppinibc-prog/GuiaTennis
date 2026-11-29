@@ -17,7 +17,7 @@ para o histórico).
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR | **#5** (`ccr-0a610d86-k6plx0`, tudo de 30/09 a 27/11/2026) **entrou na `main` em 27/11/2026**. Trabalho novo: branch nova a partir da `main` e PR novo |
+| PR | **#5** (tudo de 30/09 a 27/11/2026) entrou na `main` em 27/11/2026; **#6** (regra 342, a promoção por dia) em 29/11/2026. Trabalho novo: branch nova a partir da `main` e PR novo |
 | Prévia do PR | https://deploy-preview-5--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |
@@ -469,7 +469,7 @@ sozinho vira "-", "Sob consulta"), numa linha
 
 ## 9. Estado atual e pendências (29/11/2026)
 
-**Regra 342 (domingo, 29/11/2026), num PR novo (#6) da branch `ccr-4708b00d-iubilx`.** A promoção na ficha passou de
+**Regra 342 (domingo, 29/11/2026): PR #6 (`ccr-4708b00d-iubilx`), entrou na `main` em 29/11 com o "já pode subir o modelo" do Breno.** A promoção na ficha passou de
 semanas para **dias, em pacotes** ("R$ 1,50 por dia… se vai aumentando os dias, diminui o valor"): 10 dias R$ 15,
 20 dias R$ 26, 30 dias R$ 33 ("Recomendado"), 60 dias R$ 60 e 90 dias R$ 81 ("Melhor preço por dia"), cada um com o
 preço regular riscado (os dias a R$ 1,50), o preço por dia e "Economize R$ …"; **Premium com 15% a menos em todos,
@@ -477,7 +477,7 @@ sem arredondar** (R$ 12,75 nos 10 dias; "se for arredondar, 1 centavo a mais"); 
 7 dias grátis** (uma vez por academia). Os **créditos passaram a ter centavos** (`envios_de_aviso` e `promocoes.pago`
 em numeric(12,2)). Encerrar devolve os dias pagos que ainda não começaram, pelo preço por dia pago (centavo de cima).
 O admin muda os pacotes e os dias grátis em Admin › Leilões. SQL `20261129120000_promocao_por_dia`; as funções de
-semanas continuam (o site de antes pede "Atualize a página"). Espera o **"pode subir"** do Breno na prévia.
+semanas continuam (o site de antes pede "Atualize a página"). O site não fala de arredondamento ("não precisa dizer isso no site"). Trabalho novo: branch nova a partir da `main` e PR novo.
 
 **Merge do PR #5 (sexta, 27/11/2026, à noite).** O Breno disse "pode subir" e o PR #5 entrou na `main`
 (squash): o site no ar passa a mostrar a página do pré-lançamento até domingo, 29/11, às 18h, e o "Banco de

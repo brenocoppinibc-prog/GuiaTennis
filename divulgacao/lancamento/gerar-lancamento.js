@@ -92,6 +92,8 @@ function storiesCurto({ grande, linha }) {
 const historiasCurtas = {
   // Domingo, 11h, com a mesma figurinha de contagem regressiva de quinta (aviso às 18h para quem tocar).
   'stories-6-domingo-e-hoje.png': { grande: 'Hoje,<br>às 18h.', linha: 'O novo GuiaTennis chega.' },
+  // Domingo, 18h, com a figurinha de link para guiatennis.com.br (no mesmo estilo do Stories da manhã).
+  'stories-4-domingo-no-ar.png': { grande: 'Chegou.', linha: 'O novo GuiaTennis está no ar.' },
 };
 
 // ---------- Os textos (regra de marketing de 22/11/2026 e pedido de 26/11/2026: "a melhor
@@ -154,7 +156,6 @@ const historias = {
   'stories-1-quinta-contagem.png': { eyebrow: 'Domingo, 18h', titulo: 'Algo novo para quem joga tênis em São Paulo.', texto: 'Toque em "Lembrar" para não perder.' },
   'stories-2-quinta-enquete.png': { eyebrow: 'Responda', titulo: 'O que mais atrapalha na hora de achar aula de tênis?' },
   'stories-3-sexta-perguntas.png': { eyebrow: 'Queremos ouvir você', titulo: 'Em que bairro você joga?', texto: 'Respondemos com as academias de lá.' },
-  'stories-4-domingo-no-ar.png': { eyebrow: 'Está no ar', titulo: 'O novo GuiaTennis chegou.', texto: 'Grátis, sem cadastro e sem taxa.' },
   'stories-5-segunda-academias.png': { eyebrow: 'Só 15 vagas', titulo: 'Selo "Fundadora do GuiaTennis".', texto: 'Para os 15 primeiros donos de academia a chegar.' },
 };
 

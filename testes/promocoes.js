@@ -28,7 +28,7 @@ const PROMO = { id: 'p1', academia_id: 'a1', titulo: 'Primeira aula grátis', de
   const cartao = async (n, g) => (await texto(page, `[data-promo-dias="${n}"]${g ? '[data-promo-gratis]' : ':not([data-promo-gratis])'}`)).replace(/\s+/g, ' ');
   ok(await page.isVisible('#pc-promo-titulo') && await dias() === '7 dias*,10 dias,20 dias,30 dias,60 dias,90 dias', 'Premium: os pacotes por dia, com os 7 dias grátis da 1ª promoção de saída — ' + await dias());
   const c7 = await cartao(7, true), c10 = await cartao(10), c30 = await cartao(30), c90 = await cartao(90);
-  ok(c7.includes('1ª promoção') && c7.includes('R$ 10,50') && c7.includes('Grátis'), '7 dias: "1ª promoção", o preço regular riscado e "Grátis" — ' + c7);
+  ok(c7.includes('1ª promoção') && c7.includes('R$ 10,50') && c7.includes('Grátis') && c7.includes('Experimente sem custo'), '7 dias: "1ª promoção", o preço regular riscado e "Grátis" — ' + c7);
   ok(c10.includes('R$ 15') && c10.includes('R$ 12,75') && c10.includes('R$ 1,28 por dia') && c10.includes('Economize R$ 2,25'), 'Premium, 10 dias: R$ 15 riscado e R$ 12,75 (15% a menos, sem arredondar), R$ 1,28 por dia — ' + c10);
   ok(c30.includes('Recomendado') && c30.includes('R$ 45') && c30.includes('R$ 28,05') && c30.includes('Economize R$ 16,95'), '30 dias: "Recomendado", com o preço regular (30 dias a R$ 1,50) riscado — ' + c30);
   ok(c90.includes('Melhor preço por dia') && c90.includes('R$ 68,85') && c90.includes('R$ 0,77 por dia'), '90 dias: "Melhor preço por dia" — ' + c90);
@@ -75,7 +75,7 @@ const PROMO = { id: 'p1', academia_id: 'a1', titulo: 'Primeira aula grátis', de
     && r.db.valida_ate === dia(6) && r.db.dias === 7 && r.db.dias_gratis === 7 && r.db.pago === 0,
     'publica a 1ª promoção com os dias grátis (a validade sai do banco)');
   ok(r.aviso.includes('Promoção publicada na ficha e na busca até') && r.aviso.includes('Os 7 dias são grátis.') && !r.aviso.includes('saíram'), 'publicar os dias grátis: nada sai dos créditos — ' + r.aviso);
-  ok(r.lista.length === 1 && /valendo/i.test(r.lista[0]) && /Válida até \d+ de [a-zç]+ · 7 dias \(7 grátis\)/.test(r.lista[0]) && !r.lista[0].includes('Mandar por e-mail'), 'a promoção aparece na lista, valendo, com os dias — ' + r.lista[0]);
+  ok(r.lista.length === 1 && /valendo/i.test(r.lista[0]) && /Válida até \d+ de [a-zç]+ · 7 dias grátis/.test(r.lista[0]) && !r.lista[0].includes('Mandar por e-mail'), 'a promoção aparece na lista, valendo, com os dias — ' + r.lista[0]);
   ok(r.site.join() === 'Primeira aula grátis', 'e já aparece no site');
   await page.click('[data-promo-mudar]');
   await page.waitForTimeout(200);
@@ -108,7 +108,7 @@ const PROMO = { id: 'p1', academia_id: 'a1', titulo: 'Primeira aula grátis', de
   await page.waitForTimeout(500);
   corpo = (await texto(page, '#pc-promo-preco')).replace(/\s+/g, ' ');
   ok(await dias() === '10 dias,20 dias,30 dias*,60 dias,90 dias' && corpo.includes('30 dias na ficha R$ 33') && corpo.includes('Total R$ 33') && corpo.includes('Créditos disponíveis R$ 25') && corpo.includes('Faltam R$ 8 em créditos')
-    && corpo.includes('No Premium, 30 dias custam R$ 33 R$ 28,05 (15% a menos em todos os pacotes), e o destaque na busca tem o mesmo desconto. Ver os planos ›') && !corpo.includes('economiza'),
+    && corpo.includes('No Premium, os 30 dias custam R$ 33 R$ 28,05: economize R$ 4,95. Todos os pacotes e o destaque na busca têm 15% a menos. Ver os planos ›') && !corpo.includes('economiza'),
     'Completo: o "Recomendado" de saída, o total, os créditos, o que falta e o Premium com o preço riscado (regra 315) — ' + corpo);
   const d10 = await cartao(10), d30 = await cartao(30);
   ok(d30.includes('R$ 45') && d30.includes('R$ 33') && d30.includes('R$ 1,10 por dia') && d30.includes('Economize R$ 12') && d10.includes('R$ 15') && d10.includes('R$ 1,50 por dia') && !d10.includes('Economize'),

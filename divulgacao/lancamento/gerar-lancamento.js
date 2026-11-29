@@ -78,6 +78,24 @@ function stories({ eyebrow = '', titulo = '', texto = '' }) {
   <div class="linha" style="bottom:150px;font-size:38px;font-weight:500;opacity:.92">@guiatennis</div>`, 700);
 }
 
+// Stories curto (29/11/2026: "use a regra de marketing e venda" e depois "muita informação, deixe com menos
+// cara de IA"): uma frase grande, alinhada à esquerda, como um aviso escrito por gente. A urgência é a hora
+// (verdadeira) e o único pedido é a figurinha de contagem regressiva, que já traz o botão "Lembrar".
+function storiesCurto({ grande, linha }) {
+  return rede(1080, 1920, `
+  <div style="position:absolute;left:96px;top:230px">${NOME_CLARO(54)}</div>
+  <div style="position:absolute;left:96px;right:96px;top:520px;color:${CREME}">
+    <h1 style="margin:0;font-size:190px;line-height:.98;font-weight:700;letter-spacing:-4px">${grande}</h1>
+    <p style="margin:48px 0 0;font-size:64px;line-height:1.2;font-weight:500;color:${DOURADO_CLARO}">${linha}</p>
+  </div>`, 700);
+}
+const historiasCurtas = {
+  // Domingo, 11h, com a mesma figurinha de contagem regressiva de quinta (aviso às 18h para quem tocar).
+  'stories-6-domingo-e-hoje.png': { grande: 'Hoje,<br>às 18h.', linha: 'O novo GuiaTennis chega.' },
+  // Domingo, 18h, com a figurinha de link para guiatennis.com.br (no mesmo estilo do Stories da manhã).
+  'stories-4-domingo-no-ar.png': { grande: 'Chegou.', linha: 'O novo GuiaTennis está no ar.' },
+};
+
 // ---------- Os textos (regra de marketing de 22/11/2026 e pedido de 26/11/2026: "a melhor
 // estratégia para o Instagram de marketing, como aquela regra de gatilhos para venda [...]
 // a gente precisa conversar com o público, trabalhamos com brasileiros e precisamos vender
@@ -138,7 +156,6 @@ const historias = {
   'stories-1-quinta-contagem.png': { eyebrow: 'Domingo, 18h', titulo: 'Algo novo para quem joga tênis em São Paulo.', texto: 'Toque em "Lembrar" para não perder.' },
   'stories-2-quinta-enquete.png': { eyebrow: 'Responda', titulo: 'O que mais atrapalha na hora de achar aula de tênis?' },
   'stories-3-sexta-perguntas.png': { eyebrow: 'Queremos ouvir você', titulo: 'Em que bairro você joga?', texto: 'Respondemos com as academias de lá.' },
-  'stories-4-domingo-no-ar.png': { eyebrow: 'Está no ar', titulo: 'O novo GuiaTennis chegou.', texto: 'Grátis, sem cadastro e sem taxa.' },
   'stories-5-segunda-academias.png': { eyebrow: 'Só 15 vagas', titulo: 'Selo "Fundadora do GuiaTennis".', texto: 'Para os 15 primeiros donos de academia a chegar.' },
 };
 
@@ -173,6 +190,7 @@ const duvidas = {
   carrossel('carrossel-3-segunda-academias', academias);
   carrossel('carrossel-4-semana-que-vem-funcoes', funcoes);
   Object.entries(historias).forEach(([nome, s]) => lista.push([nome, stories(s), 1080, 1920]));
+  Object.entries(historiasCurtas).forEach(([nome, s]) => lista.push([nome, storiesCurto(s), 1080, 1920]));
   Object.entries(ICONES).forEach(([nome, icone]) => lista.push([nome, capaDeDestaque(icone), 1080, 1920]));
   Object.entries(duvidas).forEach(([nome, s]) => lista.push([nome, stories(s), 1080, 1920]));
   const so = process.argv.slice(2);

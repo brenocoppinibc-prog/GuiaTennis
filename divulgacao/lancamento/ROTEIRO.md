@@ -54,7 +54,8 @@ Regra: se um vídeo vai repetir o que um carrossel já disse, ele mostra um **ca
 | **De quinta a sábado** | O convite às academias, uma a uma (abaixo, "Pré-lançamento") | — |
 | **Sexta, 18h** | Reels com você falando, **sem mostrar o site** ("Domingo, 18h") + Stories "Em que bairro você joga?" | `stories-3` |
 | **Sábado, 12h** | As 5 Stories de "Dúvidas", sem link; à tarde, os reposts das academias que entraram (prova social) | `duvidas-1` a `5` |
-| **Domingo, 18h** | O site abre sozinho. Carrossel "Chegou" + vídeo com você falando (o anúncio) + Stories com o link; depois, as respostas aos bairros, com o link de cada página. Fixar no perfil o carrossel de domingo e o de quinta | `carrossel-2-domingo-lancamento-1` a `7`, `stories-4` |
+| **Domingo, 11h** | Stories "Hoje, às 18h. O novo GuiaTennis chega." (curto, sem números nem selos) com a mesma figurinha de contagem regressiva de quinta (quem toca em "Lembrar" recebe o aviso às 18h), sem link | `stories-6-domingo-e-hoje` |
+| **Domingo, 18h** | O site abre sozinho. Reels "O novo GuiaTennis chegou" (você explicando o site e as novidades, abaixo) às 18h e o carrossel "Chegou" às 20h (dois posts juntos dividem o alcance). Stories, nesta ordem: `stories-4` ("Chegou.") com a figurinha de link "Abrir o GuiaTennis", o Reels compartilhado, as 5 de Dúvidas de novo com o link (trocar no destaque) e as respostas aos bairros, com o link de cada página. Fixar no perfil o Reels e o carrossel de quinta | Reels, `carrossel-2-domingo-lancamento-1` a `7`, `stories-4`, `duvidas-1` a `5` |
 | **Segunda, 12h** | Carrossel para academias + Stories + mensagem no WhatsApp para cada academia | `carrossel-3-segunda-academias-1` a `6`, `stories-5` |
 | **Semana que vem** | Carrossel "5 funções" (quarta), um Reels (terça, 18h: "Guia do bairro" se um bairro já tiver 3 fichas completas) e o vídeo para donos de academia (quinta, 18h) | `carrossel-4-semana-que-vem-funcoes-1` a `7` |
 
@@ -213,14 +214,37 @@ segundos e **um pedido só** no fim.
 - Por que não repete o carrossel: o carrossel **explica** o passo a passo com o desenho dos botões; o vídeo
   **mostra as academias de verdade**, com nomes, fotos e preços.
 
-**Domingo — você falando (o anúncio)**
-- Texto na tela: **"Chegou o novo GuiaTennis"**
-- "Hoje o novo GuiaTennis chega para todos. [Uma frase sua: por que você criou o GuiaTennis.] Agora você
-  encontra aula e quadra de tênis perto de você, compara preço, estrutura e avaliações e chama direto a
-  academia no WhatsApp, sem taxa e sem cadastro." (2 ou 3 segundos da tela do site, de passagem) "Comente o seu
-  bairro, e eu respondo com as academias de lá. O link está na bio."
-- Por que não repete o Reels de sexta: sexta é a **curiosidade**, sem mostrar o site; domingo é o **anúncio**,
-  com você e o site, que é o que cria vínculo.
+**Domingo, 18h — você falando + as novidades (29/11: "no começo quero explicar um pouco sobre o site")**
+De 40 a 50 segundos. Grave as telas **antes das 18h**, no celular, numa aba anônima aberta com
+guiatennis.com.br/?acesso=FUNDADORA (o site inteiro, como o visitante vê, sem os botões do admin). Nas cenas
+com tela, use o efeito **"Tela verde"** (Reels › Efeitos) com a gravação atrás de você. Só entra o que já tem
+academia usando: quadras públicas, reserva online e catálogo ficam para quando houver o que mostrar.
+
+| Tempo | Texto na tela | O que aparece | Fala |
+|---|---|---|---|
+| 0–3s | **O novo GuiaTennis chegou** | Você | "Se você joga tênis em São Paulo, veja isto." |
+| 3–13s | — | Você (2s da busca no fim) | "O GuiaTennis é um guia de aulas e quadras de tênis. Você diz onde está, vê as academias mais perto, compara preço, estrutura e avaliações e chama a academia direto no WhatsApp. Grátis, sem cadastro e sem taxa." |
+| 13–15s | — | Você | (opcional, se for verdade para você) "Eu criei o GuiaTennis porque cansei de mandar mensagem para várias academias só para saber o preço." |
+| 15–20s | **Mais filtros** | Tela verde: os Filtros | "E hoje ele ficou muito melhor. Mais filtros: aberto agora, quadra coberta para os dias de chuva, piso, preço, avaliação e acessibilidade." |
+| 20–26s | **Ficha nova** | Tela verde: uma ficha com foto e preço (a MesqTenis) | "Uma ficha nova, com fotos, o valor da aula e da locação, o horário e como chegar." |
+| 26–31s | **O seu bairro** | Tela verde: a página de um bairro | "Uma página para cada bairro, com as academias de lá." |
+| 31–37s | **Avaliações de verdade** | Tela verde: as avaliações de uma ficha | "Avaliações de verdade: só quem confirma o e-mail avalia, e a academia responde, mas não apaga." |
+| 37–41s | **Chat de ajuda** | Tela verde: o chat | "E um chat para tirar qualquer dúvida na hora." |
+| 41–47s | **Comente o seu bairro** | Você | "Comente o seu bairro, e eu respondo com as academias de lá. O link está na bio." |
+
+Legenda (completa o vídeo, sem repetir a fala):
+
+> O novo GuiaTennis está no ar. 🎾
+>
+> Além do que aparece no vídeo, agora você também pode salvar as suas buscas e sugerir uma quadra ou academia
+> que ainda não está no Guia.
+>
+> Para quem joga, é grátis: sem cadastro para buscar e sem taxa.
+>
+> 💬 Comente o seu bairro, e eu respondo com as academias de lá.
+> 🔗 guiatennis.com.br (link na bio)
+>
+> #tenis #tenissp #aulasdetenis #quadradetenis #saopaulo
 
 **Depois — a série "Guia do bairro" (cada bairro que chegar a 3 fichas completas; entre eles, o mais pedido nos comentários)**
 - **"Onde jogar tênis em [bairro]"**: o mesmo formato de sexta, em outro bairro. Cada vídeo vai também para o

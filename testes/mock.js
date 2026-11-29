@@ -74,7 +74,11 @@
   Object.entries(window.__envios || {}).forEach(([id, n]) => { const ac = db.academias.find(y => y.id === id); if (ac) ac.envios_de_aviso = n; });
   db.avisos = window.__db.avisos = [];
   db.lances = window.__db.lances = [];
-  db.leilaoConfig = window.__db.leilaoConfig = { lance_minimo: 10, desconto_premium: 0.15, raio_km: 4, preco_promocao_semana: window.__precoPromocao || 0, dia_fechamento: 0, hora_fechamento: 20 };
+  db.leilaoConfig = window.__db.leilaoConfig = { lance_minimo: 10, desconto_premium: 0.15, raio_km: 4, preco_promocao_semana: window.__precoPromocao || 0, dia_fechamento: 0, hora_fechamento: 20,
+    // Regra 342 (SQL 20261129120000): os pacotes por dia e os dias grátis da 1ª promoção (window.__diasGratis).
+    pacotes_promocao: window.__pacotes || [{ dias: 10, preco: 15 }, { dias: 20, preco: 26 }, { dias: 30, preco: 33 }, { dias: 60, preco: 60 }, { dias: 90, preco: 81 }],
+    dias_gratis_promocao: window.__diasGratis ?? 7 };
+  db.gratisUsados = window.__db.gratisUsados = new Set(window.__gratisUsados || []);
   const promocoesLiberadas = (ac) => !!ac && ["completo", "premium"].includes(ac.plano);
   // O preço da semana da promoção na ficha (SQL 20261022120000): o Premium paga 15% menos (regra 317).
   const precoDaPromocao = (ac) => { const b = db.leilaoConfig.preco_promocao_semana || 0; return !b ? 0 : ac && ac.plano === "premium" ? Math.max(1, Math.floor(b * (1 - db.leilaoConfig.desconto_premium))) : b; };
@@ -1106,6 +1110,112 @@
       db.academia_acessos.splice(db.academia_acessos.indexOf(x), 1);
       window.__contaExcluida = x.user_id;
       return { data:null, error:null };
+    }
+    // Promoção por dia, em pacotes (regra 342, SQL 20261129120000): o Premium paga 15% a menos, no centavo de cima.
+    const cent = (v) => Math.round(Number(v || 0) * 100) / 100;
+    const precoDoPacote = (ac, dias) => {
+      const x = db.leilaoConfig.pacotes_promocao.find(y => y.dias === dias);
+      if (!x) return null;
+      return ac && ac.plano === "premium" ? Math.ceil(Number((x.preco * (1 - db.leilaoConfig.desconto_premium) * 100).toFixed(6))) / 100 : x.preco;
+    };
+    if (nome === "pacotes_da_promocao") {
+      if (window.__semPacotes) return semFuncao;
+      const cfg = db.leilaoConfig;
+      if (!a.p_academia) {
+        if (!souAdmin()) return erro("Entre na conta da academia.", "42501");
+        return { data: { pacotes: cfg.pacotes_promocao, dias_gratis: cfg.dias_gratis_promocao, desconto_premium: cfg.desconto_premium }, error:null };
+      }
+      const x = meuAcesso();
+      if (!souAdmin() && !(x && vinculo(x.user_id, a.p_academia))) return erro("Entre na conta da academia.", "42501");
+      const ac = db.academias.find(y => y.id === a.p_academia) || {};
+      const menor = [...cfg.pacotes_promocao].sort((p, q) => p.dias - q.dias)[0];
+      const dia = menor ? menor.preco / menor.dias : 0;
+      return { data: { pacotes: [...cfg.pacotes_promocao].sort((p, q) => p.dias - q.dias).map(y => ({ dias: y.dias, preco: precoDoPacote(ac, y.dias), cheio: y.preco, regular: cent(y.dias * dia) })),
+        preco_dia: cent(dia), dias_gratis: cfg.dias_gratis_promocao > 0 && !db.gratisUsados.has(a.p_academia) ? cfg.dias_gratis_promocao : 0,
+        desconto_premium: cfg.desconto_premium, premium: ac.plano === "premium", limite_dias: 180 }, error:null };
+    }
+    if (nome === "mudar_pacotes_da_promocao") {
+      if (!souAdmin()) return erro("Só o admin muda os pacotes da promoção.", "42501");
+      const lista = (a.p_pacotes || []);
+      if (!lista.length || lista.length > 8) return erro("Informe de 1 a 8 pacotes.", "22023");
+      if (lista.some(y => !(y.dias >= 1 && y.dias <= 180) || !(y.preco >= 0 && y.preco <= 10000))) return erro("Cada pacote vai de 1 a 180 dias, com preço de R$ 0 a R$ 10.000 (até os centavos).", "22023");
+      if (new Set(lista.map(y => y.dias)).size !== lista.length) return erro("Dois pacotes com os mesmos dias.", "22023");
+      if (!(a.p_dias_gratis >= 0 && a.p_dias_gratis <= 30)) return erro("Os dias grátis da 1ª promoção vão de 0 a 30.", "22023");
+      db.leilaoConfig.pacotes_promocao = [...lista].sort((p, q) => p.dias - q.dias);
+      db.leilaoConfig.dias_gratis_promocao = a.p_dias_gratis;
+      return { data: { pacotes: db.leilaoConfig.pacotes_promocao, dias_gratis: a.p_dias_gratis }, error:null };
+    }
+    if (nome === "salvar_promocao_por_dias" || nome === "promover_por_dias") {
+      if (window.__semPacotes) return semFuncao;
+      const x = meuAcesso();
+      if (!x || !vinculo(x.user_id, a.p_academia)) return erro("A sua conta não administra essa academia.", "42501");
+      if (!possoNa(x.user_id, a.p_academia, "promocoes")) return funcaoNegada("promocoes");
+      const ac = db.academias.find(y => y.id === a.p_academia);
+      if (!promocoesLiberadas(ac)) return erro("As promoções na ficha são dos planos Completo e Premium.", "42501");
+      const alcance = a.p_alcance || 0;
+      if (alcance && (alcance < 10 || alcance > 5000)) return erro("O alcance vai de R$ 10 a R$ 5.000 (ou nenhum).", "22023");
+      const dia = (n) => new Date(Date.now() + n * 86400000).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+      const mais = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+      const hoje = dia(0);
+      const titulo = String(a.p_titulo || "").trim();
+      if (titulo.length < 3 || titulo.length > 30) return erro('Escreva a promoção em até 30 letras (por exemplo, "Primeira aula grátis").', "22023");
+      if (String(a.p_detalhes || "").trim().length > 150) return erro("Os detalhes cabem em até 150 letras.", "22023");
+      const p = a.p_id ? db.promocoes.find(y => y.id === a.p_id && y.academia_id === a.p_academia) : null;
+      if (a.p_id && !p) return erro("Promoção não encontrada.", "22023");
+      const nova = !p || p.valida_ate < hoje;
+      let dias = Number(a.p_dias || 0), gratis = 0, preco = 0;
+      if (nova && dias < 1 && !a.p_gratis) return erro("Escolha um dos pacotes.", "22023");
+      if (nova && db.promocoes.some(y => y.academia_id === a.p_academia && y.valida_ate >= hoje && (!p || y.id !== p.id))) return erro("A academia já tem uma promoção valendo. Altere ou encerre a de agora para publicar outra.", "22023");
+      if (a.p_gratis) {
+        if (!nova || !(db.leilaoConfig.dias_gratis_promocao > 0) || db.gratisUsados.has(a.p_academia)) return erro("Os dias grátis valem só para a 1ª promoção da academia. Escolha um dos pacotes.", "22023");
+        dias = gratis = db.leilaoConfig.dias_gratis_promocao;
+      } else if (dias > 0) {
+        preco = precoDoPacote(ac, dias);
+        if (preco === null) return erro("Escolha um dos pacotes.", "22023");
+      }
+      const ate = !dias ? p.valida_ate : nova ? mais(hoje, dias - 1) : mais(p.valida_ate, dias);
+      if (dias && ate > dia(179)) return erro("A promoção vale no máximo 180 dias à frente. Escolha um pacote menor.", "22023");
+      const reais = (v) => "R$ " + Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: Number.isInteger(Number(v || 0)) ? 0 : 2, maximumFractionDigits: 2 });
+      if (preco > (ac.envios_de_aviso || 0)) return erro(`A academia tem ${reais(ac.envios_de_aviso)} de créditos. Compre créditos ou escolha um pacote menor.`, "22023");
+      if (preco + alcance > (ac.envios_de_aviso || 0)) return erro(`A academia tem ${reais(cent((ac.envios_de_aviso || 0) - preco))} de créditos. Compre créditos ou escolha um alcance menor.`, "22023");
+      ac.envios_de_aviso = cent((ac.envios_de_aviso || 0) - preco - alcance);
+      if (gratis) db.gratisUsados.add(a.p_academia);
+      window.__ultimaPromocao = { dias, preco, gratis };
+      const detalhes = String(a.p_detalhes || "").trim() || null;
+      let id;
+      if (!p) {
+        const n = { id: "promo-" + (db.promocoes.length + 1), academia_id: a.p_academia, titulo, detalhes, valida_ate: ate, avisados: 0, avisada_em: null,
+          created_at: new Date().toISOString(), semanas: 0, dias, dias_gratis: gratis, pago: preco };
+        db.promocoes.push(n); id = n.id;
+      } else {
+        if (nova) Object.assign(p, { titulo, detalhes, valida_ate: ate, semanas: 0, dias, dias_gratis: gratis, pago: preco, created_at: new Date().toISOString() });
+        else Object.assign(p, { titulo, detalhes, valida_ate: ate, dias: (p.dias || 7 * (p.semanas || 0)) + dias, pago: cent((p.pago || 0) + preco) });
+        id = p.id;
+      }
+      if (alcance) (window.__alcances = window.__alcances || {})[id] = { id, alcance, gasto: 0, exibicoes: 0, toques: 0, avisados: 0 };
+      return { data: { id, valida_ate: ate, pago: cent(preco + alcance), dias, gratis: gratis > 0, alcance, creditos: ac.envios_de_aviso }, error:null };
+    }
+    if (nome === "estimativa_de_alcance_por_dias") {
+      if (window.__semPacotes) return semFuncao;
+      const d = a.p_dias > 0 ? a.p_dias : 7;
+      return { data: window.__estimativa || { bairro: "Pinheiros, São Paulo", exibicoes_dia: 120, preco_mil: 30, dias: d, exibicoes_min: Math.floor((a.p_alcance || 0) / 0.03 * 0.8), exibicoes_max: Math.ceil((a.p_alcance || 0) / 0.03 * 1.2), parte: 0.5, sugerido: 25, concorrentes: 1 }, error:null };
+    }
+    if (nome === "encerrar_promocao") {
+      if (window.__semPacotes) return semFuncao;
+      const p = db.promocoes.find(y => y.id === a.p_id);
+      if (!p) return { data: 0, error:null };
+      const x = meuAcesso();
+      if (!souAdmin() && !(x && vinculo(x.user_id, p.academia_id))) return erro("A sua conta não administra essa academia.", "42501");
+      const hoje = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+      const faltam = Math.round((new Date(p.valida_ate + "T12:00:00Z") - new Date(hoje + "T12:00:00Z")) / 86400000);
+      let volta = 0;
+      if (p.valida_ate >= hoje && p.pago > 0) {
+        if (p.dias > 0) { const pagos = p.dias - (p.dias_gratis || 0); if (pagos > 0) volta = Math.min(p.pago, Math.ceil(Number((p.pago * 100 * Math.min(faltam, pagos) / pagos).toFixed(6))) / 100); }
+        else if (p.semanas > 0) volta = Math.min(p.pago, Math.floor(faltam / 7) * Math.floor(p.pago / p.semanas));
+      }
+      if (volta > 0) { const acp = db.academias.find(y => y.id === p.academia_id); acp.envios_de_aviso = cent((acp.envios_de_aviso || 0) + volta); }
+      db.promocoes = window.__db.promocoes = db.promocoes.filter(y => y.id !== a.p_id);
+      return { data: volta, error:null };
     }
     // Promoções (SQL 20261008140000; paga por semana desde 20261022120000).
     // Promover (regra 317): as semanas pela salvar_promocao e o alcance dos créditos.

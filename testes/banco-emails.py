@@ -814,6 +814,17 @@ sql(f"delete from public.promocoes where academia_id in ('{PINHEIROS}', '{MOEMA}
 # pagas com os créditos; o e-mail é à parte (avisar_minha_promocao).
 sql("update public.leilao_config set preco_promocao_semana = 0, desconto_premium = 0.20")
 dia_br = lambda n: um(f"select (public.hoje_em_brasilia() + {n})::text")
+# Desde 29/11/2026 (regra 342, SQL 20261129120000) a promoção é por dias, e a de
+# semanas só muda o texto. Estas seções conferem as regras de antes: até a seção da
+# promoção por dia (no fim), valem as funções por semana do SQL 20261029190000.
+def legado_por_semanas():
+    texto = open("supabase/migrations/20261029190000_funcoes_e_pagamentos.sql", encoding="utf-8").read()
+    for nome in ("salvar_promocao", "apagar_promocao"):
+        i = texto.index(f"create or replace function public.{nome}(")
+        certo, saida = sql(texto[i:texto.index("end $$;", i) + len("end $$;")])
+        ok(certo, f"a {nome} por semanas, de antes, volta para conferir as regras antigas " + ("" if certo else saida[-200:]))
+legado_por_semanas()
+
 salvar = lambda titulo, user=dono, academia=PINHEIROS, pid="null", detalhes="Na primeira aula, sem custo.", semanas=2: sql(
     f"select public.salvar_promocao('{academia}', {pid}, '{titulo}', '{detalhes}', {semanas})::text", papel="authenticated", user=user)
 sql(f"update public.academias set plano = 'basico' where id = '{PINHEIROS}'")
@@ -868,7 +879,7 @@ certo, saida = salvar("x", pid=f"'{pid}'")
 ok(not certo and "30 letras" in saida, "título curto demais é recusado")
 certo, saida = salvar("De outra academia", user=carla)
 ok(not certo and "não administra" in saida, "quem não administra a academia não cria promoção")
-lista = um(f"select count(*) || '|' || sum(avisados) || '|' || max(semanas) || '|' || max(pago) from public.promocoes_da_minha_academia('{PINHEIROS}')", papel="authenticated", user=dono)
+lista = um(f"select count(*) || '|' || sum(avisados) || '|' || max(semanas) || '|' || trim_scale(max(pago)) from public.promocoes_da_minha_academia('{PINHEIROS}')", papel="authenticated", user=dono)
 ok(lista == "1|1|2|0", "a academia vê as suas promoções, quantos o e-mail avisou, as semanas e o pago — " + str(lista))
 ok(um(f"select count(*) from public.promocoes_da_minha_academia('{PINHEIROS}')", papel="authenticated", user=carla) == "0", "outra conta não vê as promoções da academia")
 sql(f"update public.promocoes set valida_ate = public.hoje_em_brasilia() - 1 where id = '{pid}'")
@@ -893,25 +904,25 @@ ok(um(f"select public.parar_avisos('{token}', 'promocoes')", papel="anon") == "p
 sql(f"delete from public.promocoes where academia_id = '{PINHEIROS}'; delete from public.emails_a_enviar where tipo in ('promocao', 'aviso_da_academia');"
     f"delete from public.avisos_das_academias where academia_id = '{PINHEIROS}';"
     f"update public.academias set plano = 'completo', envios_de_aviso = 0 where id = '{PINHEIROS}'")
-saldo = lambda: um(f"select envios_de_aviso from public.academias where id = '{PINHEIROS}'")
+saldo = lambda: um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{PINHEIROS}'")
 # A promoção na ficha paga por semana (SQL 20261022120000): R$ 10 no Completo,
 # 20% menos no Premium; encerrar devolve as semanas que não começaram.
 sql(f"update public.leilao_config set preco_promocao_semana = 10; update public.academias set envios_de_aviso = 25 where id = '{PINHEIROS}'")
 certo, saida = salvar("Aula paga", semanas=4)
-ok(not certo and "tem R$ 25 de créditos" in saida and "menos semanas" in saida and saldo() == "25", "Completo: 4 semanas (R$ 40) não cabem em R$ 25 de créditos, e nada é cobrado")
+ok(not certo and "tem R$ 25" in saida and "menos semanas" in saida and saldo() == "25", "Completo: 4 semanas (R$ 40) não cabem em R$ 25 de créditos, e nada é cobrado")
 certo, saida = salvar("Aula paga", semanas=2)
 rp = json.loads(saida.splitlines()[-1]) if certo else {}
 ok(certo and rp.get("pago") == 20 and rp.get("creditos") == 5 and saldo() == "5"
-   and um(f"select semanas || '|' || pago || '|' || valida_ate from public.promocoes where id = '{rp.get('id')}'") == f"2|20|{dia_br(13)}",
+   and um(f"select semanas || '|' || trim_scale(pago) || '|' || valida_ate from public.promocoes where id = '{rp.get('id')}'") == f"2|20|{dia_br(13)}",
    "Completo publica 2 semanas: R$ 20 saem dos créditos — " + saida)
 ok(um(f"select count(*) from public.promocoes where id = '{rp.get('id')}'", papel="anon") == "1", "e a promoção do Completo aparece no site")
 certo, saida = salvar("Aula paga", pid=f"'{rp.get('id')}'", semanas=1)
-ok(not certo and "tem R$ 5 de créditos" in saida, "somar 1 semana sem créditos é recusado")
+ok(not certo and "tem R$ 5" in saida, "somar 1 semana sem créditos é recusado")
 certo, saida = salvar("Aula paga (texto novo)", pid=f"'{rp.get('id')}'", semanas=0)
 ok(certo and saldo() == "5", "mudar só o texto não custa nada")
 sql(f"select public.somar_envios('{PINHEIROS}', 10)", papel="authenticated", user=str(uuid.uuid4()), email=ADMIN)
 certo, saida = salvar("Aula paga (texto novo)", pid=f"'{rp.get('id')}'", semanas=1)
-ok(certo and saldo() == "5" and um(f"select semanas || '|' || pago || '|' || valida_ate from public.promocoes where id = '{rp.get('id')}'") == f"3|30|{dia_br(20)}",
+ok(certo and saldo() == "5" and um(f"select semanas || '|' || trim_scale(pago) || '|' || valida_ate from public.promocoes where id = '{rp.get('id')}'") == f"3|30|{dia_br(20)}",
    "somar 1 semana: R$ 10, a validade anda 7 dias")
 certo, saida = sql(f"select public.apagar_promocao('{rp.get('id')}')", papel="authenticated", user=dono)
 ok(certo and saida.strip().splitlines()[-1] == "20" and saldo() == "25", "encerrar devolve as 2 semanas que ainda não começaram (R$ 20) — " + saida)
@@ -1507,7 +1518,7 @@ import math
 esperado_a = min(25, max(10, math.ceil(20 * q[b_id] / q[PINHEIROS]) + 1))
 esperado_b = min(20, max(10, math.ceil(12 * q[c_id] / q[b_id]) + 1))
 ok(preco_a == esperado_a and preco_b == esperado_b, f"cada um paga o necessário para passar o seguinte + R$ 1, no máximo o lance, sem desconto (só o Premium entra) — A {preco_a} (esperado {esperado_a}), B {preco_b} (esperado {esperado_b})")
-ok(um(f"select envios_de_aviso from public.academias where id = '{PINHEIROS}'") == str(100 - preco_a) and um(f"select envios_de_aviso from public.academias where id = '{c_id}'") == "20",
+ok(um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{PINHEIROS}'") == str(100 - preco_a) and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{c_id}'") == "20",
    "quem ganhou paga dos créditos; quem perdeu não paga")
 envio1, envio2 = um(f"select (envio_em at time zone 'America/Sao_Paulo')::text from public.lances where academia_id = '{PINHEIROS}'"), um(f"select (envio_em at time zone 'America/Sao_Paulo')::text from public.lances where academia_id = '{b_id}'")
 ok(envio1.endswith("10:00:00") and envio2.endswith("10:00:00") and um(f"select extract(dow from '{envio1}'::timestamp)::int || ',' || extract(dow from '{envio2}'::timestamp)::int") == "2,5",
@@ -1522,10 +1533,10 @@ ok(um(f"select public.enviar_notificacoes_do_leilao('{envio1}'::timestamp at tim
 # Ninguém para receber: devolve o que pagou.
 # (a dona da Pinheiros também favoritou e pede promoções: para a B, ela recebe; aqui, desliga também)
 sql(f"update public.jogadores set promocoes = false where user_id in ('{fav}', '{perto}', '{salvou}', '{dono}')")
-antes_b = int(um(f"select envios_de_aviso from public.academias where id = '{b_id}'"))
+antes_b = int(um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{b_id}'"))
 um(f"select public.enviar_notificacoes_do_leilao('{envio2}'::timestamp at time zone 'America/Sao_Paulo' + interval '1 minute')")
-ok(um(f"select envios_de_aviso from public.academias where id = '{b_id}'") == str(antes_b + preco_b) and um(f"select avisados || '|' || preco from public.lances where academia_id = '{b_id}'") == "0|0",
-   "se ninguém recebe, o valor volta para os créditos — " + str((antes_b, preco_b, um(f"select envios_de_aviso from public.academias where id = '{b_id}'"), um(f"select avisados || '|' || preco || '|' || situacao from public.lances where academia_id = '{b_id}'"))))
+ok(um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{b_id}'") == str(antes_b + preco_b) and um(f"select avisados || '|' || preco from public.lances where academia_id = '{b_id}'") == "0|0",
+   "se ninguém recebe, o valor volta para os créditos — " + str((antes_b, preco_b, um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{b_id}'"), um(f"select avisados || '|' || preco || '|' || situacao from public.lances where academia_id = '{b_id}'"))))
 # Admin: vê os lances, cancela um envio marcado (devolve) e muda o lance mínimo.
 certo, _ = sql("select public.leiloes_do_admin()", papel="authenticated", user=carla)
 ok(not certo, "só o admin vê os leilões")
@@ -1536,10 +1547,10 @@ sql(f"update public.jogadores set promocoes = true where user_id in ('{fav}', '{
 lance(la, PINHEIROS, 20)
 um(f"select public.fechar_leiloes('{fecha}'::timestamptz + interval '1 minute')")
 lid = um(f"select id from public.lances where academia_id = '{PINHEIROS}'")
-saldo_antes = int(um(f"select envios_de_aviso from public.academias where id = '{PINHEIROS}'"))
+saldo_antes = int(um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{PINHEIROS}'"))
 ok(um(f"select situacao || '|' || preco from public.lances where id = '{lid}'") == "ganhou|10", "sozinho no bairro, ganha pelo lance mínimo")
 ok(um(f"select public.cancelar_envio_do_lance('{lid}')::text", papel="authenticated", user=str(uuid.uuid4()), email=ADMIN) == "true"
-   and um(f"select envios_de_aviso from public.academias where id = '{PINHEIROS}'") == str(saldo_antes + 10) and um(f"select situacao from public.lances where id = '{lid}'") == "cancelado",
+   and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{PINHEIROS}'") == str(saldo_antes + 10) and um(f"select situacao from public.lances where id = '{lid}'") == "cancelado",
    "\"Não enviar\" do admin cancela e devolve os créditos")
 ok(um("select public.mudar_lance_minimo(15)", papel="authenticated", user=str(uuid.uuid4()), email=ADMIN) == "15" and not sql("select public.mudar_lance_minimo(5)", papel="authenticated", user=la)[0],
    "só o admin muda o lance mínimo")
@@ -1548,10 +1559,10 @@ ok(um(f"select public.cancelar_lance('{PINHEIROS}')::text", papel="authenticated
 lance(la, PINHEIROS, 20)
 ok(um(f"select public.cancelar_lance('{PINHEIROS}')::text", papel="authenticated", user=la) == "true" and um(f"select count(*) from public.lances where situacao = 'aberto'") == "0", "a academia cancela o próprio lance antes de fechar")
 lance(la, PINHEIROS, 20)
-saldo_antes = um(f"select envios_de_aviso from public.academias where id = '{PINHEIROS}'")
+saldo_antes = um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{PINHEIROS}'")
 sql(f"update public.academias set plano = 'completo' where id = '{PINHEIROS}'")
 um(f"select public.fechar_leiloes('{fecha}'::timestamptz + interval '1 minute')")
-ok(um(f"select situacao from public.lances where academia_id = '{PINHEIROS}'") == "cancelado" and um(f"select envios_de_aviso from public.academias where id = '{PINHEIROS}'") == saldo_antes,
+ok(um(f"select situacao from public.lances where academia_id = '{PINHEIROS}'") == "cancelado" and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{PINHEIROS}'") == saldo_antes,
    "quem sai do Premium antes de fechar sai do leilão, sem pagar")
 sql(f"delete from public.lances; delete from public.academias where id in ('{b_id}', '{c_id}', '{d_id}'); truncate public.emails_a_enviar")
 
@@ -1576,7 +1587,7 @@ ok(um(f"select dados_atualizados_em::text from public.academias where id = '{PIN
 ok(fila("tipo = 'plano'") != "0", "quem administra recebe o e-mail do plano novo")
 # A academia não muda o plano nem os créditos por fora da função.
 sql(f"update public.academias set plano = 'basico', envios_de_aviso = 999 where id = '{PINHEIROS}'", papel="authenticated", user=dono)
-ok(um(f"select plano || '|' || envios_de_aviso from public.academias where id = '{PINHEIROS}'") == "completo|0", "por fora da função, o plano e os créditos não mudam")
+ok(um(f"select plano || '|' || trim_scale(envios_de_aviso) from public.academias where id = '{PINHEIROS}'") == "completo|0", "por fora da função, o plano e os créditos não mudam")
 # Compra de créditos. Desde a regra 231 (SQL 20261110120000), a compra pede os dados para a nota.
 sql(f"insert into public.dados_para_nota (academia_id, documento, nome, email) values ('{PINHEIROS}', '11222333000181', 'Pinheiros Tênis Ltda', 'nota@exemplo.com') on conflict (academia_id) do nothing")
 certo, saida = sql(f"select public.criar_compra_de_creditos('{PINHEIROS}', 10, 'pix')", papel="authenticated", user=dono)
@@ -1599,12 +1610,12 @@ cob = json.loads(um(f"select public.compra_para_cobrar('{compra}')::text", papel
 ok(cob.get("valor") == 100 and cob.get("forma") == "pix" and cob.get("email") == f"evaeq{sufixo}@exemplo.com" and cob.get("academia") == "Academia Exemplo Pinheiros",
    "a função lê o valor do banco e o e-mail de quem comprou — " + str(cob))
 ok(um(f"select public.registrar_cobranca('{compra}', 'mp1')::text", papel="service_role") == "true", "anota a cobrança do Mercado Pago")
-ok(um(f"select public.confirmar_compra('{compra}', 'mp1', 100, 'pending')", papel="service_role") == "aberta" and um(f"select envios_de_aviso from public.academias where id = '{PINHEIROS}'") == "0", "pendente: ainda não entra crédito")
-ok(um(f"select public.confirmar_compra('{compra}', 'mp1', 50, 'approved')", papel="service_role") == "aberta" and um(f"select envios_de_aviso from public.academias where id = '{PINHEIROS}'") == "0", "pagou menos que a compra: não entra crédito")
-ok(um(f"select public.confirmar_compra('{compra}', 'mp1', 100, 'approved')", papel="service_role") == "paga" and um(f"select envios_de_aviso from public.academias where id = '{PINHEIROS}'") == "105", "pago no Pix: os R$ 100 entram nos créditos, com os 5% (R$ 105, regra 304)")
-ok(um(f"select public.confirmar_compra('{compra}', 'mp1', 100, 'approved')", papel="service_role") == "paga" and um(f"select envios_de_aviso from public.academias where id = '{PINHEIROS}'") == "105", "o mesmo aviso de novo não soma duas vezes")
+ok(um(f"select public.confirmar_compra('{compra}', 'mp1', 100, 'pending')", papel="service_role") == "aberta" and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{PINHEIROS}'") == "0", "pendente: ainda não entra crédito")
+ok(um(f"select public.confirmar_compra('{compra}', 'mp1', 50, 'approved')", papel="service_role") == "aberta" and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{PINHEIROS}'") == "0", "pagou menos que a compra: não entra crédito")
+ok(um(f"select public.confirmar_compra('{compra}', 'mp1', 100, 'approved')", papel="service_role") == "paga" and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{PINHEIROS}'") == "105", "pago no Pix: os R$ 100 entram nos créditos, com os 5% (R$ 105, regra 304)")
+ok(um(f"select public.confirmar_compra('{compra}', 'mp1', 100, 'approved')", papel="service_role") == "paga" and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{PINHEIROS}'") == "105", "o mesmo aviso de novo não soma duas vezes")
 outra = um(f"select public.criar_compra_de_creditos('{PINHEIROS}', 50, 'cartao')", papel="authenticated", user=dono)
-ok(um(f"select public.confirmar_compra('{outra}', 'mp2', 50, 'rejected')", papel="service_role") == "recusada" and um(f"select envios_de_aviso from public.academias where id = '{PINHEIROS}'") == "105", "cartão recusado: a compra fica recusada, sem crédito")
+ok(um(f"select public.confirmar_compra('{outra}', 'mp2', 50, 'rejected')", papel="service_role") == "recusada" and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{PINHEIROS}'") == "105", "cartão recusado: a compra fica recusada, sem crédito")
 lista = json.loads(um(f"select public.minhas_compras('{PINHEIROS}')::text", papel="authenticated", user=dono) or "[]")
 ok([x["situacao"] for x in lista] == ["recusada", "paga"], "a academia vê as últimas compras")
 ok(um(f"select public.minhas_compras('{PINHEIROS}')::text", papel="authenticated", user=carla) in (None, "", "null"), "outra conta não vê as compras")
@@ -1651,10 +1662,10 @@ certo, saida = sql(f"select public.criar_compra_de_plano('{PINHEIROS}', 'complet
 ok(not certo and "já está nesse plano" in saida, "sem assinatura, não compra o plano que já tem")
 cred = um(f"select public.criar_compra_de_creditos('{PINHEIROS}', 200, 'cartao')", papel="authenticated", user=eva)
 ok(um(f"select public.simular_pagamento('{cred}', 'recusado')", papel="authenticated", user=eva) == "recusada"
-   and um(f"select envios_de_aviso from public.academias where id = '{PINHEIROS}'") == "0", "créditos recusados: nada entra")
+   and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{PINHEIROS}'") == "0", "créditos recusados: nada entra")
 cred = um(f"select public.criar_compra_de_creditos('{PINHEIROS}', 200, 'cartao')", papel="authenticated", user=eva)
 ok(um(f"select public.simular_pagamento('{cred}', 'aprovado')", papel="authenticated", user=eva) == "paga"
-   and um(f"select envios_de_aviso from public.academias where id = '{PINHEIROS}'") == "200", "créditos aprovados (a equipe também): os R$ 200 entram")
+   and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{PINHEIROS}'") == "200", "créditos aprovados (a equipe também): os R$ 200 entram")
 lista = json.loads(um(f"select public.minhas_compras('{PINHEIROS}')::text", papel="authenticated", user=dono) or "[]")
 ok(any(x.get("tipo") == "plano" and x.get("de_teste") for x in lista), "a academia vê a compra do plano, marcada como de teste")
 adm = json.loads(um("select public.compras_do_admin()::text", papel="authenticated", user=str(uuid.uuid4()), email=ADMIN) or "[]")
@@ -1663,7 +1674,7 @@ ok(sum(1 for x in adm if x.get("de_teste")) == 3, "o admin vê as compras de tes
 sql("update public.pagamento_de_teste set ligado = false")
 outra = um(f"select public.criar_compra_de_creditos('{PINHEIROS}', 50, 'pix')", papel="authenticated", user=dono)
 certo, saida = sql(f"select public.simular_pagamento('{outra}', 'aprovado')", papel="authenticated", user=dono)
-ok(not certo and "só funciona no banco de teste" in saida and um(f"select envios_de_aviso from public.academias where id = '{PINHEIROS}'") == "200", "desligado: o pagamento de teste recusa e nada entra")
+ok(not certo and "só funciona no banco de teste" in saida and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{PINHEIROS}'") == "200", "desligado: o pagamento de teste recusa e nada entra")
 certo, _ = sql("update public.pagamento_de_teste set ligado = true", papel="authenticated", user=dono)
 ok(um("select ligado::text from public.pagamento_de_teste") == "false", "a academia não liga o interruptor")
 sql("update public.pagamento_de_teste set ligado = true")
@@ -2999,11 +3010,11 @@ ok(um("select public.bonus_do_pix(50) || ',' || public.bonus_do_pix(100) || ',' 
 def compra_teste(forma, valor=100):
     return um(f"insert into public.compras_de_creditos (academia_id, valor, forma) values ('{PINHEIROS}', {valor}, '{forma}') returning id")
 sql(f"update public.academias set envios_de_aviso = 0 where id = '{PINHEIROS}'")
-ok(um(f"select public.confirmar_compra('{compra_teste('pix')}', 'mp1', 100, 'approved')") == "paga" and um(f"select envios_de_aviso from public.academias where id = '{PINHEIROS}'") == "105",
+ok(um(f"select public.confirmar_compra('{compra_teste('pix')}', 'mp1', 100, 'approved')") == "paga" and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{PINHEIROS}'") == "105",
    "créditos de R$ 100 pagos com Pix: entram R$ 105")
-ok(um(f"select public.confirmar_compra('{compra_teste('cartao')}', 'mp2', 100, 'approved')") == "paga" and um(f"select envios_de_aviso from public.academias where id = '{PINHEIROS}'") == "205",
+ok(um(f"select public.confirmar_compra('{compra_teste('cartao')}', 'mp2', 100, 'approved')") == "paga" and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{PINHEIROS}'") == "205",
    "no cartão: entram os R$ 100, sem bônus")
-ok(um(f"select public.confirmar_compra('{compra_teste('pix', 50)}', 'mp3', 50, 'approved')") == "paga" and um(f"select envios_de_aviso from public.academias where id = '{PINHEIROS}'") == "258",
+ok(um(f"select public.confirmar_compra('{compra_teste('pix', 50)}', 'mp3', 50, 'approved')") == "paga" and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{PINHEIROS}'") == "258",
    "R$ 50 no Pix: entram R$ 53")
 
 # Assinatura do Premium (regra 310, 20261121120000_assinatura_do_premium) ---------
@@ -3141,7 +3152,7 @@ ecarla = parceiro("Caio Equipe", f"caioest{sufixo}@exemplo.com", estac, "equipe"
 sql(f"update public.academias set plano = 'completo', envios_de_aviso = 0 where id = '{estac}'")
 cpix = um(f"insert into public.compras_de_creditos (academia_id, user_id, valor, forma, tipo, gateway_id) values ('{estac}', '{edona}', 100, 'pix', 'creditos', 'pay-e1') returning id")
 um(f"select public.confirmar_compra('{cpix}', 'pay-e1', 100, 'approved')")
-ok(um(f"select envios_de_aviso from public.academias where id = '{estac}'") == "105", "a compra de R$ 100 no Pix deu R$ 105 em créditos")
+ok(um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{estac}'") == "105", "a compra de R$ 100 no Pix deu R$ 105 em créditos")
 sql(f"update public.academias set envios_de_aviso = 60 where id = '{estac}'")
 sug = json.loads(um(f"select public.estorno_sugerido('{cpix}')", papel="authenticated", user=edona))
 ok(sug["creditos_nao_usados"] == 60 and abs(float(sug["sugerido"]) - 57.14) < 0.01, "a sugestão: só os créditos não usados (R$ 60 de 105 → R$ 57,14)")
@@ -3158,7 +3169,7 @@ ok(um(f"select public.pedir_estorno('{cpix}', 57.14, 'Pedido da academia')", pap
    "a compra de verdade vai à função do Mercado Pago")
 ok("permission denied" in erro(f"select public.registrar_estorno('pay-e1', 57.14, 'admin')", papel="authenticated", user=edona), "só a função do Netlify registra o estorno")
 ok(um(f"select public.registrar_estorno('pay-e1', 57.14, 'admin')") == "parcial"
-   and um(f"select envios_de_aviso from public.academias where id = '{estac}'") == "0"
+   and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{estac}'") == "0"
    and um(f"select situacao || ',' || valor_estornado || ',' || creditos_tirados from public.compras_de_creditos where id = '{cpix}'") == "paga,57.14,60",
    "estorno parcial: tira os R$ 60 em créditos não usados e a compra segue paga, com o valor devolvido")
 ok(um(f"select public.registrar_estorno('pay-e1', 57.14, 'mercadopago')") == "sem_mudanca", "o mesmo estorno de novo não muda nada")
@@ -3170,7 +3181,7 @@ sql(f"update public.academias set envios_de_aviso = 30 where id = '{estac}'")
 ccar = um(f"insert into public.compras_de_creditos (academia_id, user_id, valor, forma, tipo) values ('{estac}', '{edona}', 50, 'cartao', 'creditos') returning id")
 um(f"select public.confirmar_compra('{ccar}', 'pay-e2', 50, 'approved')")
 ok(um("select public.registrar_estorno('pay-e2', 50, 'contestacao')") == "estornada"
-   and um(f"select envios_de_aviso from public.academias where id = '{estac}'") == "30"
+   and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{estac}'") == "30"
    and um(f"select situacao from public.compras_de_creditos where id = '{ccar}'") == "estornada",
    "contestação no cartão: a compra fica estornada e os R$ 50 saem do saldo")
 ok(um("select count(*) from public.emails_a_enviar where tipo = 'nota_a_emitir' and assunto like 'Contestação no cartão: Estorno Tênis%'") == "1", "o admin é avisado da contestação")
@@ -3205,7 +3216,7 @@ ok("Entre na conta" in erro(f"select public.estimativa_de_alcance('{prom}', 50, 
 ok("alcance vai de R$ 10" in erro(f"select public.promover('{prom}', null, 'Primeira aula grátis', '', 2, 5)", papel="authenticated", user=pdona), "alcance abaixo de R$ 10 não vale")
 pr = json.loads(um(f"select public.promover('{prom}', null, 'Primeira aula grátis', 'Para quem nunca fez aula aqui, de segunda a sexta.', 2, 50)", papel="authenticated", user=pdona))
 pid = pr["id"]
-ok(um(f"select envios_de_aviso from public.academias where id = '{prom}'") == "134" and pr["pago"] == 66
+ok(um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{prom}'") == "134" and pr["pago"] == 66
    and um(f"select alcance || ',' || semanas from public.promocoes where id = '{pid}'") == "50,2",
    "Promover: 2 semanas (R$ 8 cada, com os 15% do Premium) e R$ 50 de alcance num pagamento só (R$ 66)")
 ok("permission denied" in erro("select * from public.exibicoes_da_faixa", papel="anon"), "as aparições da faixa são fechadas; só as funções mexem")
@@ -3224,18 +3235,18 @@ ok(a[0]["exibicoes"] == 3 and a[0]["toques"] == 1, "a academia vê as apariçõe
 sql("select public.rodar_alcance()")
 lid = um(f"select id from public.lances where promocao_id = '{pid}' and situacao = 'aberto'")
 ok(lid not in ("", None), "o Premium entra sozinho no e-mail da semana do bairro, com o alcance")
-antes_cred = um(f"select envios_de_aviso from public.academias where id = '{prom}'")
+antes_cred = um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{prom}'")
 antes_gasto = float(um(f"select alcance_gasto from public.promocoes where id = '{pid}'"))
 sql(f"update public.lances set fecha_em = now() - interval '1 minute' where id = '{lid}'")
 sql("select public.fechar_leiloes(now())")
-ok(um(f"select situacao from public.lances where id = '{lid}'") == "ganhou" and um(f"select envios_de_aviso from public.academias where id = '{prom}'") == antes_cred
+ok(um(f"select situacao from public.lances where id = '{lid}'") == "ganhou" and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{prom}'") == antes_cred
    and float(um(f"select alcance_gasto from public.promocoes where id = '{pid}'")) > antes_gasto,
    "ganhou o e-mail: o valor sai do alcance, não dos créditos (sem pagar duas vezes)")
 # Encerrar devolve o alcance que sobrou.
 sobra = float(um(f"select alcance - alcance_gasto from public.promocoes where id = '{pid}'"))
-cred = int(um(f"select envios_de_aviso from public.academias where id = '{prom}'"))
+cred = int(um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{prom}'"))
 volta = int(um(f"select public.apagar_promocao('{pid}')", papel="authenticated", user=pdona))
-ok(volta >= int(sobra) and int(um(f"select envios_de_aviso from public.academias where id = '{prom}'")) == cred + volta, "encerrar devolve as semanas que faltam e o alcance que sobrou")
+ok(volta >= int(sobra) and int(um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{prom}'")) == cred + volta, "encerrar devolve as semanas que faltam e o alcance que sobrou")
 sql("update public.leilao_config set preco_promocao_semana = 0")
 
 # Regra 319: as 15 fundadoras sem os acessos do admin, as metas da semana e
@@ -3398,6 +3409,86 @@ ok(um("select cep || '|' || lat || '|' || lng from public.cliques where detalhe 
    "a busca antiga fica só com a região: os 5 primeiros números do CEP e o ponto em ~1 km")
 ok(um("select count(*) from public.cliques where cep ~ '[^0-9]' or length(cep) > 5 or lat <> round(lat, 2) or lng <> round(lng, 2)") == "0",
    "nenhuma linha fica com o CEP inteiro ou o ponto de ~100 m")
+
+# ---- Regra 342 (29/11/2026): a promoção na ficha por dia, em pacotes, e os créditos com centavos
+# (SQL 20261129120000_promocao_por_dia) ----
+print("\n# Promoção por dia")
+for _ in range(2):
+    r = subprocess.run(["psql", BANCO, "-X", "-q", "-v", "ON_ERROR_STOP=1", "-f", "supabase/migrations/20261129120000_promocao_por_dia.sql"], capture_output=True, text=True)
+ok(r.returncode == 0, "o SQL da promoção por dia roda (e de novo, sem estragar) " + r.stderr[-300:])
+ok(um("select data_type from information_schema.columns where table_name = 'academias' and column_name = 'envios_de_aviso'") == "numeric"
+   and um("select public.reais(12.75) || '|' || public.reais(1234.5) || '|' || public.reais(15)") == "R$ 12,75|R$ 1.234,50|R$ 15",
+   "os créditos têm centavos, e as mensagens mostram os reais como no site")
+sql("""update public.leilao_config set desconto_premium = 0.15, dias_gratis_promocao = 7,
+  pacotes_promocao = '[{"dias":10,"preco":15},{"dias":20,"preco":26},{"dias":30,"preco":33},{"dias":60,"preco":60},{"dias":90,"preco":81}]'""")
+pdc = academia_nova("Dia Completo Tênis", -23.64, -46.71, ["saibro"])
+pdp = academia_nova("Dia Premium Tênis", -23.65, -46.72, ["saibro"])
+udc = parceiro("Duda Completo", f"diacompleto{sufixo}@exemplo.com", pdc)
+udp = parceiro("Dora Premium", f"diapremium{sufixo}@exemplo.com", pdp)
+sql(f"update public.academias set plano = 'completo', envios_de_aviso = 100 where id = '{pdc}'")
+sql(f"update public.academias set plano = 'premium', envios_de_aviso = 100 where id = '{pdp}'")
+pc = json.loads(um(f"select public.pacotes_da_promocao('{pdc}')", papel="authenticated", user=udc))
+ok([(x["dias"], float(x["preco"]), float(x["regular"])) for x in pc["pacotes"]] == [(10, 15, 15), (20, 26, 30), (30, 33, 45), (60, 60, 90), (90, 81, 135)]
+   and float(pc["preco_dia"]) == 1.5 and pc["dias_gratis"] == 7 and not pc["premium"],
+   "os pacotes do Completo: R$ 1,50 por dia nos 10 dias e o dia mais barato nos maiores, com o preço regular para riscar")
+pp = json.loads(um(f"select public.pacotes_da_promocao('{pdp}')", papel="authenticated", user=udp))
+ok([float(x["preco"]) for x in pp["pacotes"]] == [12.75, 22.1, 28.05, 51, 68.85] and pp["premium"],
+   "o Premium paga 15% a menos em todos os pacotes, sem arredondar (R$ 12,75 nos 10 dias)")
+ok("Entre na conta" in erro(f"select public.pacotes_da_promocao('{pdc}')", papel="authenticated", user=carla), "quem não é da academia não vê os pacotes")
+# A 1ª promoção com 7 dias grátis; depois, somar um pacote pago.
+g = json.loads(um(f"select public.promover_por_dias('{pdc}', null, 'Primeira aula grátis', '', 0, 0, true)", papel="authenticated", user=udc))
+gid = g["id"]
+ok(g["gratis"] and float(g["pago"]) == 0 and g["valida_ate"] == dia_br(6) and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{pdc}'") == "100"
+   and um(f"select dias || '|' || dias_gratis || '|' || trim_scale(pago) from public.promocoes where id = '{gid}'") == "7|7|0",
+   "a 1ª promoção tem 7 dias grátis: vale até daqui a 6 dias, sem tirar créditos")
+ok(json.loads(um(f"select public.pacotes_da_promocao('{pdc}')", papel="authenticated", user=udc))["dias_gratis"] == 0, "depois de usados, os dias grátis somem dos pacotes")
+s = json.loads(um(f"select public.promover_por_dias('{pdc}', '{gid}', 'Primeira aula grátis', '', 30, 0)", papel="authenticated", user=udc))
+ok(float(s["pago"]) == 33 and s["valida_ate"] == dia_br(36) and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{pdc}'") == "67"
+   and um(f"select dias || '|' || dias_gratis || '|' || trim_scale(pago) from public.promocoes where id = '{gid}'") == "37|7|33",
+   "somar 30 dias à promoção valendo: R$ 33 dos créditos e a validade 30 dias depois")
+ok("Escolha um dos pacotes" in erro(f"select public.promover_por_dias('{pdc}', '{gid}', 'Primeira aula grátis', '', 15, 0)", papel="authenticated", user=udc),
+   "só os dias dos pacotes valem")
+sql(f"update public.academias set envios_de_aviso = 500 where id = '{pdc}'")
+mais90 = json.loads(um(f"select public.promover_por_dias('{pdc}', '{gid}', 'Primeira aula grátis', '', 90, 0)", papel="authenticated", user=udc))
+ok(mais90["valida_ate"] == dia_br(126) and "180 dias" in erro(f"select public.promover_por_dias('{pdc}', '{gid}', 'Primeira aula grátis', '', 60, 0)", papel="authenticated", user=udc),
+   "somar 90 dias leva a validade a 126 dias; mais 60 passaria de 180 dias à frente e não vale")
+sql(f"update public.academias set envios_de_aviso = 67 where id = '{pdc}'")
+sql(f"update public.promocoes set dias = 37, pago = 33, valida_ate = (public.hoje_em_brasilia() + 36) where id = '{gid}'")
+ok("Atualize a página" in erro(f"select public.promover('{pdc}', '{gid}', 'Primeira aula grátis', '', 2, 0)", papel="authenticated", user=udc)
+   and "Atualize a página" in erro(f"select public.salvar_promocao('{pdc}', '{gid}', 'Primeira aula grátis', '', 2)", papel="authenticated", user=udc),
+   "o site de antes (por semanas) pede para atualizar a página, sem cobrar nada")
+um(f"select public.salvar_promocao('{pdc}', '{gid}', 'Segunda aula grátis', '', 0)", papel="authenticated", user=udc)
+ok(um(f"select titulo || '|' || trim_scale(pago) from public.promocoes where id = '{gid}'") == "Segunda aula grátis|33", "no site de antes, mudar só o texto continua de graça")
+v = um(f"select public.encerrar_promocao('{gid}')", papel="authenticated", user=udc)
+ok(float(v) == 33 and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{pdc}'") == "100",
+   "encerrar devolve os 30 dias pagos que ainda não começaram (os grátis vêm primeiro): R$ 33")
+ok("só para a 1ª promoção" in erro(f"select public.promover_por_dias('{pdc}', null, 'Aula grátis', '', 0, 0, true)", papel="authenticated", user=udc),
+   "os dias grátis valem uma vez por academia")
+# Premium: centavos no preço e na devolução.
+q = json.loads(um(f"select public.promover_por_dias('{pdp}', null, 'Locação com desconto', '', 10, 0)", papel="authenticated", user=udp))
+ok(float(q["pago"]) == 12.75 and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{pdp}'") == "87.25",
+   "o Premium paga R$ 12,75 pelos 10 dias, e os centavos saem dos créditos")
+lista = json.loads(um(f"select json_agg(x) from public.promocoes_da_minha_academia('{pdp}') x", papel="authenticated", user=udp))
+ok(float(lista[0]["pago"]) == 12.75 and lista[0]["dias"] == 10 and lista[0]["dias_gratis"] == 0, "a lista da academia mostra os dias e o pago com centavos")
+v = um(f"select public.encerrar_promocao('{q['id']}')", papel="authenticated", user=udp)
+ok(float(v) == 11.48 and um(f"select trim_scale(envios_de_aviso) from public.academias where id = '{pdp}'") == "98.73",
+   "encerrar no 1º dia devolve 9 dos 10 dias: R$ 11,48 (R$ 11,475, arredondado para o centavo de cima)")
+sql(f"update public.academias set envios_de_aviso = 5 where id = '{pdp}'")
+ok("A academia tem R$ 5 de créditos" in erro(f"select public.promover_por_dias('{pdp}', null, 'Locação com desconto', '', 10, 0)", papel="authenticated", user=udp),
+   "sem créditos para o pacote, a mensagem diz quanto a academia tem")
+est = json.loads(um(f"select public.estimativa_de_alcance_por_dias('{pdp}', 50, 30)", papel="authenticated", user=udp))
+ok(est["dias"] == 30 and est["exibicoes_max"] >= est["exibicoes_min"], "a estimativa do destaque na busca usa os dias do pacote")
+# O admin muda os pacotes.
+adm = str(uuid.uuid4())
+ok("Só o admin" in erro("select public.mudar_pacotes_da_promocao('[{\"dias\":10,\"preco\":15}]', 7)", papel="authenticated", user=udc)
+   and "1 a 180 dias" in erro("select public.mudar_pacotes_da_promocao('[{\"dias\":0,\"preco\":15}]', 7)", papel="authenticated", user=adm, email=ADMIN)
+   and "mesmos dias" in erro("select public.mudar_pacotes_da_promocao('[{\"dias\":10,\"preco\":15},{\"dias\":10,\"preco\":12}]', 7)", papel="authenticated", user=adm, email=ADMIN),
+   "só o admin muda os pacotes, e pacote sem dias ou repetido não vale")
+m = json.loads(um("select public.mudar_pacotes_da_promocao('[{\"dias\":30,\"preco\":33},{\"dias\":7,\"preco\":10.5}]', 5)", papel="authenticated", user=adm, email=ADMIN))
+ok([x["dias"] for x in m["pacotes"]] == [7, 30] and json.loads(um("select public.pacotes_da_promocao()", papel="authenticated", user=adm, email=ADMIN))["dias_gratis"] == 5,
+   "o admin troca os pacotes (em ordem de dias, com centavos) e os dias grátis")
+sql("""update public.leilao_config set dias_gratis_promocao = 7,
+  pacotes_promocao = '[{"dias":10,"preco":15},{"dias":20,"preco":26},{"dias":30,"preco":33},{"dias":60,"preco":60},{"dias":90,"preco":81}]'""")
 
 print(f"\n{'Tudo certo' if not falhas else str(falhas) + ' falha(s)'}")
 sys.exit(1 if falhas else 0)

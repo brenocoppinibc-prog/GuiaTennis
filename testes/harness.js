@@ -57,6 +57,10 @@ async function abrir(opts = {}) {
     if (o.completo) window.__completo = o.completo;
     if (o.envios) window.__envios = o.envios;
     if (o.precoPromocao) window.__precoPromocao = o.precoPromocao;
+    // A promoção por dia (regra 342): os dias grátis já usados, outros dias grátis e o banco sem o SQL.
+    if (o.gratisUsados) window.__gratisUsados = o.gratisUsados;
+    if (o.diasGratis !== undefined) window.__diasGratis = o.diasGratis;
+    if (o.semPacotes) window.__semPacotes = true;
     if (o.conversas) window.__conversasIniciais = o.conversas;
     if (o.semConversas) window.__semConversas = true;
     // O chat com o GuiaTennis (regra 251): relatos e respostas do admin; o banco sem o SQL.

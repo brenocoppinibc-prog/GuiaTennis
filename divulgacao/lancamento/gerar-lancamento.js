@@ -78,36 +78,20 @@ function stories({ eyebrow = '', titulo = '', texto = '' }) {
   <div class="linha" style="bottom:150px;font-size:38px;font-weight:500;opacity:.92">@guiatennis</div>`, 700);
 }
 
-// Stories de venda (29/11/2026: "use a regra de marketing e venda para fazer esse stories"): a mesma
-// promessa da página do lançamento, a urgência verdadeira (hoje, às 18h), a prova com os números reais
-// do banco de verdade (como a página mostra: numeroRedondo, arredondado para baixo), o risco zero e um
-// só pedido, logo acima do espaço livre para a figurinha de contagem regressiva.
-function storiesDeVenda({ eyebrow, titulo, numeros = [], selos = [], chamada = '' }) {
-  const numero = ([n, rotulo]) => `<div style="flex:1;text-align:center">
-      <div style="font-size:118px;line-height:1;font-weight:700;color:${DOURADO_CLARO};letter-spacing:-1px">${n}</div>
-      <div style="margin-top:14px;font-size:36px;font-weight:500;color:${CREME};opacity:.92">${rotulo}</div></div>`;
-  const divisor = `<div style="width:2px;align-self:stretch;margin:10px 0;background:${DOURADO_CLARO};opacity:.35"></div>`;
+// Stories curto (29/11/2026: "use a regra de marketing e venda" e depois "muita informação, deixe com menos
+// cara de IA"): uma frase grande, alinhada à esquerda, como um aviso escrito por gente. A urgência é a hora
+// (verdadeira) e o único pedido é a figurinha de contagem regressiva, que já traz o botão "Lembrar".
+function storiesCurto({ grande, linha }) {
   return rede(1080, 1920, `
-  <div class="linha" style="top:220px">${NOME_CLARO(70)}</div>
-  <div style="position:absolute;left:80px;right:80px;top:400px;text-align:center;color:${CREME}">
-    <div style="display:inline-block;padding:14px 34px;border:2px solid ${DOURADO_CLARO};border-radius:999px;font-size:40px;font-weight:700;letter-spacing:.5px;color:${DOURADO_CLARO}">${eyebrow}</div>
-    <h1 style="margin:44px 0 0;font-size:92px;line-height:1.08;font-weight:700;letter-spacing:-.5px;text-wrap:balance">${titulo}</h1>
-    <div style="display:flex;align-items:flex-start;gap:28px;margin:70px 30px 0">${numeros.map(numero).join(divisor)}</div>
-    <div style="margin-top:64px;font-size:38px;font-weight:500;color:${CREME};opacity:.95">${selos.join(`<span style="color:${DOURADO_CLARO};margin:0 18px">·</span>`)}</div>
-  </div>
-  <div style="position:absolute;left:90px;right:90px;top:1290px;text-align:center;font-size:44px;line-height:1.3;font-weight:700;color:${DOURADO_CLARO}">${chamada}</div>
-  <div class="linha" style="bottom:150px;font-size:38px;font-weight:500;opacity:.92">@guiatennis</div>`, 700);
+  <div style="position:absolute;left:96px;top:230px">${NOME_CLARO(54)}</div>
+  <div style="position:absolute;left:96px;right:96px;top:520px;color:${CREME}">
+    <h1 style="margin:0;font-size:190px;line-height:.98;font-weight:700;letter-spacing:-4px">${grande}</h1>
+    <p style="margin:48px 0 0;font-size:64px;line-height:1.2;font-weight:500;color:${DOURADO_CLARO}">${linha}</p>
+  </div>`, 700);
 }
-const historiasDeVenda = {
-  // Domingo, 11h: com a mesma figurinha de contagem regressiva de quinta (quem toca em "Lembrar" recebe o
-  // aviso às 18h). Números de 29/11/2026: 22 academias publicadas em 18 bairros (+20 e +15, como na página).
-  'stories-6-domingo-e-hoje.png': {
-    eyebrow: 'Hoje, às 18h',
-    titulo: 'Achar aula de tênis vai ficar muito mais fácil.',
-    numeros: [['+20', 'academias de tênis'], ['+15', 'bairros de São Paulo']],
-    selos: ['Grátis', 'Sem cadastro', 'Sem taxa'],
-    chamada: 'Toque em “Lembrar” e receba o aviso às 18h.',
-  },
+const historiasCurtas = {
+  // Domingo, 11h, com a mesma figurinha de contagem regressiva de quinta (aviso às 18h para quem tocar).
+  'stories-6-domingo-e-hoje.png': { grande: 'Hoje,<br>às 18h.', linha: 'O novo GuiaTennis chega.' },
 };
 
 // ---------- Os textos (regra de marketing de 22/11/2026 e pedido de 26/11/2026: "a melhor
@@ -205,7 +189,7 @@ const duvidas = {
   carrossel('carrossel-3-segunda-academias', academias);
   carrossel('carrossel-4-semana-que-vem-funcoes', funcoes);
   Object.entries(historias).forEach(([nome, s]) => lista.push([nome, stories(s), 1080, 1920]));
-  Object.entries(historiasDeVenda).forEach(([nome, s]) => lista.push([nome, storiesDeVenda(s), 1080, 1920]));
+  Object.entries(historiasCurtas).forEach(([nome, s]) => lista.push([nome, storiesCurto(s), 1080, 1920]));
   Object.entries(ICONES).forEach(([nome, icone]) => lista.push([nome, capaDeDestaque(icone), 1080, 1920]));
   Object.entries(duvidas).forEach(([nome, s]) => lista.push([nome, stories(s), 1080, 1920]));
   const so = process.argv.slice(2);

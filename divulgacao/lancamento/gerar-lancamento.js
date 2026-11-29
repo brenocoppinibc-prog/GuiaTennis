@@ -78,6 +78,38 @@ function stories({ eyebrow = '', titulo = '', texto = '' }) {
   <div class="linha" style="bottom:150px;font-size:38px;font-weight:500;opacity:.92">@guiatennis</div>`, 700);
 }
 
+// Stories de venda (29/11/2026: "use a regra de marketing e venda para fazer esse stories"): a mesma
+// promessa da página do lançamento, a urgência verdadeira (hoje, às 18h), a prova com os números reais
+// do banco de verdade (como a página mostra: numeroRedondo, arredondado para baixo), o risco zero e um
+// só pedido, logo acima do espaço livre para a figurinha de contagem regressiva.
+function storiesDeVenda({ eyebrow, titulo, numeros = [], selos = [], chamada = '' }) {
+  const numero = ([n, rotulo]) => `<div style="flex:1;text-align:center">
+      <div style="font-size:118px;line-height:1;font-weight:700;color:${DOURADO_CLARO};letter-spacing:-1px">${n}</div>
+      <div style="margin-top:14px;font-size:36px;font-weight:500;color:${CREME};opacity:.92">${rotulo}</div></div>`;
+  const divisor = `<div style="width:2px;align-self:stretch;margin:10px 0;background:${DOURADO_CLARO};opacity:.35"></div>`;
+  return rede(1080, 1920, `
+  <div class="linha" style="top:220px">${NOME_CLARO(70)}</div>
+  <div style="position:absolute;left:80px;right:80px;top:400px;text-align:center;color:${CREME}">
+    <div style="display:inline-block;padding:14px 34px;border:2px solid ${DOURADO_CLARO};border-radius:999px;font-size:40px;font-weight:700;letter-spacing:.5px;color:${DOURADO_CLARO}">${eyebrow}</div>
+    <h1 style="margin:44px 0 0;font-size:92px;line-height:1.08;font-weight:700;letter-spacing:-.5px;text-wrap:balance">${titulo}</h1>
+    <div style="display:flex;align-items:flex-start;gap:28px;margin:70px 30px 0">${numeros.map(numero).join(divisor)}</div>
+    <div style="margin-top:64px;font-size:38px;font-weight:500;color:${CREME};opacity:.95">${selos.join(`<span style="color:${DOURADO_CLARO};margin:0 18px">·</span>`)}</div>
+  </div>
+  <div style="position:absolute;left:90px;right:90px;top:1290px;text-align:center;font-size:44px;line-height:1.3;font-weight:700;color:${DOURADO_CLARO}">${chamada}</div>
+  <div class="linha" style="bottom:150px;font-size:38px;font-weight:500;opacity:.92">@guiatennis</div>`, 700);
+}
+const historiasDeVenda = {
+  // Domingo, 11h: com a mesma figurinha de contagem regressiva de quinta (quem toca em "Lembrar" recebe o
+  // aviso às 18h). Números de 29/11/2026: 22 academias publicadas em 18 bairros (+20 e +15, como na página).
+  'stories-6-domingo-e-hoje.png': {
+    eyebrow: 'Hoje, às 18h',
+    titulo: 'Achar aula de tênis vai ficar muito mais fácil.',
+    numeros: [['+20', 'academias de tênis'], ['+15', 'bairros de São Paulo']],
+    selos: ['Grátis', 'Sem cadastro', 'Sem taxa'],
+    chamada: 'Toque em “Lembrar” e receba o aviso às 18h.',
+  },
+};
+
 // ---------- Os textos (regra de marketing de 22/11/2026 e pedido de 26/11/2026: "a melhor
 // estratégia para o Instagram de marketing, como aquela regra de gatilhos para venda [...]
 // a gente precisa conversar com o público, trabalhamos com brasileiros e precisamos vender
@@ -138,9 +170,6 @@ const historias = {
   'stories-1-quinta-contagem.png': { eyebrow: 'Domingo, 18h', titulo: 'Algo novo para quem joga tênis em São Paulo.', texto: 'Toque em "Lembrar" para não perder.' },
   'stories-2-quinta-enquete.png': { eyebrow: 'Responda', titulo: 'O que mais atrapalha na hora de achar aula de tênis?' },
   'stories-3-sexta-perguntas.png': { eyebrow: 'Queremos ouvir você', titulo: 'Em que bairro você joga?', texto: 'Respondemos com as academias de lá.' },
-  // Domingo de manhã (29/11/2026: "quero postar um Stories hoje relembrando o lançamento"), com a mesma
-  // figurinha de contagem regressiva de quinta: quem tocar em "Lembrar" recebe o aviso às 18h.
-  'stories-6-domingo-e-hoje.png': { eyebrow: 'É hoje', titulo: 'Às 18h, o novo GuiaTennis chega para quem joga tênis em São Paulo.', texto: 'Toque em "Lembrar" para receber o aviso.' },
   'stories-4-domingo-no-ar.png': { eyebrow: 'Está no ar', titulo: 'O novo GuiaTennis chegou.', texto: 'Grátis, sem cadastro e sem taxa.' },
   'stories-5-segunda-academias.png': { eyebrow: 'Só 15 vagas', titulo: 'Selo "Fundadora do GuiaTennis".', texto: 'Para os 15 primeiros donos de academia a chegar.' },
 };
@@ -176,6 +205,7 @@ const duvidas = {
   carrossel('carrossel-3-segunda-academias', academias);
   carrossel('carrossel-4-semana-que-vem-funcoes', funcoes);
   Object.entries(historias).forEach(([nome, s]) => lista.push([nome, stories(s), 1080, 1920]));
+  Object.entries(historiasDeVenda).forEach(([nome, s]) => lista.push([nome, storiesDeVenda(s), 1080, 1920]));
   Object.entries(ICONES).forEach(([nome, icone]) => lista.push([nome, capaDeDestaque(icone), 1080, 1920]));
   Object.entries(duvidas).forEach(([nome, s]) => lista.push([nome, stories(s), 1080, 1920]));
   const so = process.argv.slice(2);

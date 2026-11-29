@@ -54,6 +54,7 @@ Regra: se um vídeo vai repetir o que um carrossel já disse, ele mostra um **ca
 | **De quinta a sábado** | O convite às academias, uma a uma (abaixo, "Pré-lançamento") | — |
 | **Sexta, 18h** | Reels com você falando, **sem mostrar o site** ("Domingo, 18h") + Stories "Em que bairro você joga?" | `stories-3` |
 | **Sábado, 12h** | As 5 Stories de "Dúvidas", sem link; à tarde, os reposts das academias que entraram (prova social) | `duvidas-1` a `5` |
+| **Domingo, 11h** | Stories "É hoje" com a mesma figurinha de contagem regressiva de quinta (quem toca em "Lembrar" recebe o aviso às 18h), sem link | `stories-6-domingo-e-hoje` |
 | **Domingo, 18h** | O site abre sozinho. Carrossel "Chegou" + vídeo com você falando (o anúncio) + Stories com o link; depois, as respostas aos bairros, com o link de cada página. Fixar no perfil o carrossel de domingo e o de quinta | `carrossel-2-domingo-lancamento-1` a `7`, `stories-4` |
 | **Segunda, 12h** | Carrossel para academias + Stories + mensagem no WhatsApp para cada academia | `carrossel-3-segunda-academias-1` a `6`, `stories-5` |
 | **Semana que vem** | Carrossel "5 funções" (quarta), um Reels (terça, 18h: "Guia do bairro" se um bairro já tiver 3 fichas completas) e o vídeo para donos de academia (quinta, 18h) | `carrossel-4-semana-que-vem-funcoes-1` a `7` |

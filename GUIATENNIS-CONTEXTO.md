@@ -492,8 +492,10 @@ pré-lançamento saiu sozinha; a regra 334 pode sair do código). O que entrou d
   tem por perto" quando nenhum responde. As antigas ficaram resolvidas (SQL `20261130120000`).
 
 **Pendências com o Breno:** (1) depois do merge do #5: enviar o A1 no site de verdade e Configurar › Ligada ›
-Produção (nota fiscal); "Verificar domínio" na Meta; Pinterest ("Verificar" e o catálogo
-`/catalogo.csv?para=pinterest`); Search Console ("Inspeção de URL" numa página de bairro). (2) A verificação da
+Produção (nota fiscal); Pinterest ("Verificar" e o catálogo `/catalogo.csv?para=pinterest`; a metatag
+`p:domain_verify` que ele mandou em 30/11, `097120c54c74f05a6f16ba9b88dee4ed`, é a mesma que está no `<head>` do
+`index.html` desde o #5, linha 17: nada a mudar no site); Search Console ("Inspeção de URL" numa página de bairro).
+O domínio na Meta já está verificado (confirmado pelo Breno em 30/11). (2) A verificação da
 empresa na Meta (Central de Segurança; não reenviar). (3) Oferecido, sem resposta: o **aviso de entrega** do WhatsApp
 (webhook da Meta numa função do Netlify, para o Admin mostrar entregue/lido/falhou com o motivo; o Breno cola o
 endereço e a senha de verificação no painel da Meta e coloca a "Chave secreta do aplicativo" no Netlify).
@@ -656,9 +658,8 @@ suporte do Mercado Pago.
    (Admin › Compras e notas; uma nota de R$ 1 na produção restrita, sem valor fiscal); depois do merge, enviar o A1
    de novo no site de verdade, testar e **Configurar › Ligada › Produção**. Todo dia 1, o lembrete de baixar as
    notas no Emissor Nacional para a Contabilizei (até o dia 5) e da alíquota. "Baixar planilha do mês" (oferecido).
-7. **Domínio na Meta (24/11):** a metatag `facebook-domain-verification` está no `<head>` do `index.html`
-   (vale no guiatennis.com.br depois do merge; ou, sem esperar, o registro TXT no DNS); depois, "Verificar
-   domínio" em Gerenciador de Negócios › Domínios.
+7. **Domínio na Meta:** verificado (registro TXT e a metatag `facebook-domain-verification` no `<head>`;
+   confirmado pelo Breno em 30/11).
    **Empresa:** Mercado Pago no CNPJ regularizado (o Breno confirmou em 24/11) e, segundo ele, "tudo
    funcionando". Faltam: verificação da empresa na Meta (libera o código automático no WhatsApp e os
    anúncios), verificação de anunciante no Google Ads (ao anunciar), e-CNPJ A1 (só para a nota
@@ -669,7 +670,7 @@ suporte do Mercado Pago.
 10. Metas do admin: os valores iniciais são palpites; o Breno ajusta em "Editar as metas".
 11. Sem print na revisão visual: "Me ajude a decidir", "Como funciona" e o mapa (só o texto foi visto).
 12. **Depois do merge:** Search Console ("Inspeção de URL" numa página de bairro e "Solicitar
-    indexação"); Pinterest ("Verificar" e o catálogo `/catalogo.csv?para=pinterest`).
+    indexação"); Pinterest ("Verificar": a metatag já está no ar; e o catálogo `/catalogo.csv?para=pinterest`).
 
 ## 10. Regras recentes (uma linha cada)
 

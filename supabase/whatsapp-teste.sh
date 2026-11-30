@@ -43,12 +43,14 @@ if [ -n "${WHATSAPP_TOKEN:-}" ] && [ -n "${WHATSAPP_NUMERO_ID:-}" ]; then
   meta() { curl -sS -m 20 -G "https://graph.facebook.com/$versao/$1" -H "Authorization: Bearer $WHATSAPP_TOKEN" "${@:2}" || echo '{}'; }
   numero_json="$(meta "$WHATSAPP_NUMERO_ID" --data-urlencode "fields=display_phone_number,verified_name,name_status,status,quality_rating,code_verification_status,account_mode,messaging_limit_tier,platform_type,health_status")"
   conta="${WHATSAPP_CONTA_ID:-}"
-  conta_json='{}'; modelo_json='{}'
+  conta_json='{}'; modelo_json='{}'; analise_json='{}'
   if [ -n "$conta" ]; then
     conta_json="$(meta "$conta" --data-urlencode "fields=name,account_review_status,business_verification_status,currency,health_status")"
     modelo_json="$(meta "$conta/message_templates" --data-urlencode "name=$modelo" --data-urlencode "fields=name,status,category,language,rejected_reason,quality_score")"
+    # Enviadas e entregues nos últimos 3 dias (a análise de mensagens da Meta; pode atrasar algumas horas).
+    agora=$(date +%s); analise_json="$(meta "$conta" --data-urlencode "fields=analytics.start($((agora - 3*86400))).end($agora).granularity(DAY)")"
   fi
-  NUMERO_JSON="$numero_json" CONTA_JSON="$conta_json" MODELO_JSON="$modelo_json" python3 - <<'PY2'
+  NUMERO_JSON="$numero_json" CONTA_JSON="$conta_json" MODELO_JSON="$modelo_json" ANALISE_JSON="$analise_json" python3 - <<'PY2'
 import json, os
 def ler(k):
     try: return json.loads(os.environ.get(k) or "{}")
@@ -84,6 +86,15 @@ elif m:
         print(f" Modelo {x.get('name')} ({x.get('language')}): {x.get('status')} · categoria {x.get('category')}"
               + (f" · recusado: {x.get('rejected_reason')}" if x.get("rejected_reason") not in (None, "NONE") else "")
               + (f" · qualidade {x.get('quality_score', {}).get('score')}" if isinstance(x.get("quality_score"), dict) else ""))
+a = ler("ANALISE_JSON")
+pontos = ((a.get("analytics") or {}).get("data_points")) or []
+if a.get("error"): print(f" Análise: a Meta recusou a consulta: {a['error'].get('message')}")
+else:
+    import datetime
+    for d in pontos:
+        dia = datetime.datetime.utcfromtimestamp(int(d.get("start", 0))).strftime("%d/%m")
+        print(f" {dia}: {d.get('sent', 0)} enviadas, {d.get('delivered', 0)} entregues")
+    if not pontos: print(" Análise: sem envios registrados nos últimos 3 dias (a Meta pode demorar algumas horas para contar)")
 PY2
 fi
 

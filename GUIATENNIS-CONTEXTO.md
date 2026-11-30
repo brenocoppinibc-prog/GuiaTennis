@@ -493,7 +493,7 @@ pré-lançamento saiu sozinha; a regra 334 pode sair do código). O que entrou d
 
 **Pendências com o Breno:** (1) depois do merge do #5: enviar o A1 no site de verdade e Configurar › Ligada ›
 Produção (nota fiscal); Pinterest: **domínio verificado e Instagram associado em 30/11** (publicação automática
-ligada, na pasta "Social"; falta conferir se é o @guiatennis e cadastrar o catálogo `/catalogo.csv?para=pinterest`;
+ligada, na pasta "Social"; o catálogo `/catalogo.csv?para=pinterest` cadastrado em 30/11; falta conferir se é o @guiatennis;
 a metatag `p:domain_verify` fica no `<head>` do `index.html`, linha 17); Search Console ("Inspeção de URL" numa página de bairro).
 O domínio na Meta já está verificado (confirmado pelo Breno em 30/11). (2) A verificação da
 empresa na Meta (Central de Segurança; não reenviar). (3) Oferecido, sem resposta: o **aviso de entrega** do WhatsApp

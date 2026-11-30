@@ -473,8 +473,10 @@ sozinho vira "-", "Sob consulta"), numa linha
 "Só o envio de teste do código pelo WhatsApp"; `supabase/whatsapp-teste.sh`, hoje só na branch `ccr-4708b00d-iubilx`)
 chegou ao (11) 92745-6457: "Seu código de verificação é … Para sua segurança, não o compartilhe." com "Copiar código",
 vindo do +55 11 93333-4613. Na Meta: número conectado e no ar, modelo `codigo_guiatennis` aprovado (Autenticação),
-conta aprovada; a verificação da empresa segue em análise (conta "limitada", até 250 conversas por dia). Sugerido ao
-Breno: foto (logo), descrição, site e e-mail no perfil do número, para a conversa não aparecer só com o número.
+conta aprovada; a verificação da empresa segue em análise (conta "limitada", até 250 conversas por dia). O perfil do
+número (Sobre, Descrição, e-mail, sites, categoria e a foto com o logo) foi gravado pela API da Meta, porque o
+Gerenciador respondia "Couldn't save changes": `divulgacao/whatsapp-perfil.json` e `divulgacao/whatsapp-perfil.jpg`,
+rodando "Gravar o perfil do número do WhatsApp" no "Banco de dados" (`supabase/whatsapp-perfil.sh`).
 
 **Regra 342 (domingo, 29/11/2026): PR #6 (`ccr-4708b00d-iubilx`), entrou na `main` em 29/11 com o "já pode subir o modelo" do Breno.** A promoção na ficha passou de
 semanas para **dias, em pacotes** ("R$ 1,50 por dia… se vai aumentando os dias, diminui o valor"): 10 dias R$ 15,

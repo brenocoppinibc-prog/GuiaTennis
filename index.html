@@ -5448,6 +5448,9 @@ const PARTES_DO_BANCO = {
   jogadores: "a conta", buscas_salvas: "as buscas salvas", guardar_na_conta: "o que fica na conta",
   marcar_visita_da_conta: "a visita da conta", conversas_de_ajuda: "as conversas do chat",
 };
+function ehEspelhoDoMapaAberto(url) {
+  try { return /(^|\.)overpass|maps\.mail\.ru$/.test(new URL(url, location.href).hostname); } catch { return false; }
+}
 // Que serviço é cada endereço. Do banco vai o caminho (a função ou a
 // tabela); dos serviços de fora, só o nome (o caminho do CEP tem o CEP).
 function servicoDaFalha(url) {
@@ -5462,7 +5465,7 @@ function servicoDaFalha(url) {
   }
   if (/viacep/.test(host)) return { nome: "Serviço do CEP (ViaCEP)", parte: "o CEP", host, caminho: "" };
   if (/nominatim/.test(host)) return { nome: "Serviço de endereços (OpenStreetMap)", parte: "os endereços", host, caminho: "" };
-  if (/overpass/.test(host)) return { nome: "Mapa aberto (Overpass)", parte: "o mapa aberto", host, caminho: "" };
+  if (/overpass|maps\.mail\.ru/.test(host)) return { nome: "Mapa aberto (Overpass)", parte: "o mapa aberto", host, caminho: "" };
   if (/ibge\.gov\.br/.test(host)) return { nome: "Cidades do IBGE", parte: "as cidades do IBGE", host, caminho: "" };
   return { nome: host || "Rede", parte: host || "a rede", host, caminho: "" };
 }
@@ -5470,6 +5473,10 @@ function servicoDaFalha(url) {
 // falham. Fica guardado por alguns segundos para a tela adotar.
 function anotarFalhaDaRede(url, status, erro) {
   if (/\/rpc\/registrar_falha|\/passos_das_visitas/.test(url)) return;
+  // Os espelhos do mapa aberto são chamados juntos e vale o primeiro que responder (buscarPerto, pedirMapa): um
+  // espelho fora do ar não é falha do site (30/11/2026, Admin › Falhas: "maps.mail.ru respondeu com erro 504",
+  // "Sem resposta de overpass.kumi.systems"). Quem chama anota uma falha só quando nenhum responde.
+  if (ehEspelhoDoMapaAberto(url)) return;
   if (!status && document.visibilityState === "hidden") return;
   const s = servicoDaFalha(url);
   FALHAS.pendentes.push({
@@ -23293,6 +23300,10 @@ async function carregarPerto(c) {
     poiCacheGravar(c.id, itens);
   } catch (e) {
     state.perto[c.id] = { status: "erro", itens: [], motivo: (e && e.message) || "" };
+    // Nenhum espelho respondeu, nem na 2ª tentativa: uma falha só, com o motivo de cada um no detalhe.
+    if (!isAdmin) registrarFalha({ acao: "O que tem por perto", tipo: navigator.onLine === false ? "rede" : "servico", academia: c.id,
+      mensagem: navigator.onLine === false ? "O aparelho estava sem internet." : "Nenhum servidor do mapa aberto respondeu.",
+      detalhe: (e && e.message) || "", aviso: true });
   }
   if (state.page === "court" && state.selected && state.selected.id === c.id) atualizarPerto(c);
 }

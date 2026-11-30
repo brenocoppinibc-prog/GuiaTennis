@@ -23,13 +23,36 @@ on:
         type: choice
         options: [teste, real]
         default: teste
+      whatsapp_teste:
+        description: "Só o envio de teste do código pelo WhatsApp (não aplica o SQL)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   pull-requests: read
 
 jobs:
+  # Envio de teste do código pelo WhatsApp (30/11/2026): manda o modelo do código ao número de teste e mostra a
+  # resposta da Meta (supabase/whatsapp-teste.sh). Só à mão, com "Envio de teste do código pelo WhatsApp" marcado.
+  whatsapp_teste:
+    if: github.event_name == 'workflow_dispatch' && inputs.whatsapp_teste
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Envio de teste do código pelo WhatsApp no banco ${{ inputs.destino }}
+        env:
+          DESTINO: ${{ inputs.destino }}
+          BANCO_TESTE_URL: ${{ secrets.BANCO_TESTE_URL }}
+          BANCO_REAL_URL: ${{ secrets.BANCO_REAL_URL }}
+        run: |
+          if [ "$DESTINO" = real ]; then BANCO_URL="$BANCO_REAL_URL"; else BANCO_URL="$BANCO_TESTE_URL"; fi
+          if [ -z "$BANCO_URL" ]; then echo "::error::Falta o segredo do banco $DESTINO no GitHub."; exit 1; fi
+          command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+          BANCO_URL="$BANCO_URL" bash supabase/whatsapp-teste.sh "$DESTINO"
+
   aplicar:
+    if: github.event_name != 'workflow_dispatch' || !inputs.whatsapp_teste
     runs-on: ubuntu-latest
     env:
       DESTINO: ${{ github.event_name == 'push' && 'real' || inputs.destino || 'teste' }}

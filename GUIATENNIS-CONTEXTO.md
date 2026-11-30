@@ -492,9 +492,9 @@ pré-lançamento saiu sozinha; a regra 334 pode sair do código). O que entrou d
   tem por perto" quando nenhum responde. As antigas ficaram resolvidas (SQL `20261130120000`).
 
 **Pendências com o Breno:** (1) depois do merge do #5: enviar o A1 no site de verdade e Configurar › Ligada ›
-Produção (nota fiscal); Pinterest ("Verificar" e o catálogo `/catalogo.csv?para=pinterest`; a metatag
-`p:domain_verify` que ele mandou em 30/11, `097120c54c74f05a6f16ba9b88dee4ed`, é a mesma que está no `<head>` do
-`index.html` desde o #5, linha 17: nada a mudar no site); Search Console ("Inspeção de URL" numa página de bairro).
+Produção (nota fiscal); Pinterest: **domínio verificado e Instagram associado em 30/11** (publicação automática
+ligada, na pasta "Social"; falta conferir se é o @guiatennis e cadastrar o catálogo `/catalogo.csv?para=pinterest`;
+a metatag `p:domain_verify` fica no `<head>` do `index.html`, linha 17); Search Console ("Inspeção de URL" numa página de bairro).
 O domínio na Meta já está verificado (confirmado pelo Breno em 30/11). (2) A verificação da
 empresa na Meta (Central de Segurança; não reenviar). (3) Oferecido, sem resposta: o **aviso de entrega** do WhatsApp
 (webhook da Meta numa função do Netlify, para o Admin mostrar entregue/lido/falhou com o motivo; o Breno cola o

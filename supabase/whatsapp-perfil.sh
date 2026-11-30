@@ -32,5 +32,27 @@ mostra "$(consulta)" || true
 echo "Gravando o perfil de divulgacao/whatsapp-perfil.json…"
 mostra "$(curl -sS -m 20 -X POST "$url" -H "Authorization: Bearer $WHATSAPP_TOKEN" -H "Content-Type: application/json" \
   --data @divulgacao/whatsapp-perfil.json || echo '{}')"
+
+# A foto (30/11/2026: no Gerenciador, a foto não salvava): divulgacao/whatsapp-perfil.jpg (o logo, 640 × 640) pelo
+# envio em partes da Meta (Resumable Upload): o aplicativo do token, a sessão de envio, o arquivo e o perfil com o
+# "profile_picture_handle". Sem o arquivo, pula.
+foto=divulgacao/whatsapp-perfil.jpg
+if [ -f "$foto" ]; then
+  echo "Enviando a foto ($foto)…"
+  json() { python3 -c 'import json, sys; d = json.load(sys.stdin); print(d.get(sys.argv[1]) or "")' "$1"; }
+  app="$(curl -sS -m 20 "https://graph.facebook.com/$versao/app" -H "Authorization: Bearer $WHATSAPP_TOKEN" || echo '{}')"
+  app_id="$(printf '%s' "$app" | json id)"
+  if [ -z "$app_id" ]; then mostra "$app" || true; echo "::error::Não consegui descobrir o aplicativo do token."; exit 1; fi
+  sessao="$(curl -sS -m 20 -X POST "https://graph.facebook.com/$versao/$app_id/uploads" -H "Authorization: Bearer $WHATSAPP_TOKEN" \
+    --data-urlencode "file_name=whatsapp-perfil.jpg" --data-urlencode "file_length=$(stat -c %s "$foto")" --data-urlencode "file_type=image/jpeg" || echo '{}')"
+  sessao_id="$(printf '%s' "$sessao" | json id)"
+  if [ -z "$sessao_id" ]; then mostra "$sessao" || true; echo "::error::A Meta não abriu o envio da foto."; exit 1; fi
+  envio="$(curl -sS -m 60 -X POST "https://graph.facebook.com/$versao/$sessao_id" -H "Authorization: OAuth $WHATSAPP_TOKEN" \
+    -H "file_offset: 0" --data-binary @"$foto" || echo '{}')"
+  handle="$(printf '%s' "$envio" | json h)"
+  if [ -z "$handle" ]; then mostra "$envio" || true; echo "::error::A Meta não recebeu a foto."; exit 1; fi
+  mostra "$(curl -sS -m 20 -X POST "$url" -H "Authorization: Bearer $WHATSAPP_TOKEN" -H "Content-Type: application/json" \
+    --data "{\"messaging_product\": \"whatsapp\", \"profile_picture_handle\": \"$handle\"}" || echo '{}')"
+fi
 echo "Perfil depois:"
 mostra "$(consulta)"

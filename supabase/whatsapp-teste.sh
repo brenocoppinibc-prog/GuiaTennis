@@ -92,7 +92,7 @@ if a.get("error"): print(f" Análise: a Meta recusou a consulta: {a['error'].get
 else:
     import datetime
     for d in pontos:
-        dia = datetime.datetime.utcfromtimestamp(int(d.get("start", 0))).strftime("%d/%m")
+        dia = datetime.datetime.fromtimestamp(int(d.get("start", 0)), datetime.timezone.utc).strftime("%d/%m")
         print(f" {dia}: {d.get('sent', 0)} enviadas, {d.get('delivered', 0)} entregues")
     if not pontos: print(" Análise: sem envios registrados nos últimos 3 dias (a Meta pode demorar algumas horas para contar)")
 PY2

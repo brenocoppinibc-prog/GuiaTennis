@@ -23,13 +23,57 @@ on:
         type: choice
         options: [teste, real]
         default: teste
+      whatsapp_teste:
+        description: "Só o envio de teste do código pelo WhatsApp (não aplica o SQL)"
+        type: boolean
+        default: false
+      whatsapp_perfil:
+        description: "Só gravar o perfil do número do WhatsApp (divulgacao/whatsapp-perfil.json; não aplica o SQL)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   pull-requests: read
 
 jobs:
+  # Envio de teste do código pelo WhatsApp (30/11/2026): manda o modelo do código ao número de teste e mostra a
+  # resposta da Meta (supabase/whatsapp-teste.sh). Só à mão, com "Envio de teste do código pelo WhatsApp" marcado.
+  whatsapp_teste:
+    if: github.event_name == 'workflow_dispatch' && inputs.whatsapp_teste
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Envio de teste do código pelo WhatsApp no banco ${{ inputs.destino }}
+        env:
+          DESTINO: ${{ inputs.destino }}
+          BANCO_TESTE_URL: ${{ secrets.BANCO_TESTE_URL }}
+          BANCO_REAL_URL: ${{ secrets.BANCO_REAL_URL }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
+          # A conta do WhatsApp "GuiaTenni" (não é segredo; o ID aparece no Gerenciador do WhatsApp).
+          WHATSAPP_CONTA_ID: "1411995697158663"
+        run: |
+          if [ "$DESTINO" = real ]; then BANCO_URL="$BANCO_REAL_URL"; else BANCO_URL="$BANCO_TESTE_URL"; fi
+          if [ -z "$BANCO_URL" ]; then echo "::error::Falta o segredo do banco $DESTINO no GitHub."; exit 1; fi
+          command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+          BANCO_URL="$BANCO_URL" bash supabase/whatsapp-teste.sh "$DESTINO"
+
+  # O perfil do número que manda os códigos (Sobre, Descrição, e-mail, sites e categoria), pela API da Meta
+  # (supabase/whatsapp-perfil.sh). Só à mão, com "Gravar o perfil do número do WhatsApp" marcado.
+  whatsapp_perfil:
+    if: github.event_name == 'workflow_dispatch' && inputs.whatsapp_perfil
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Gravar o perfil do número do WhatsApp
+        env:
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
+        run: bash supabase/whatsapp-perfil.sh
+
   aplicar:
+    if: github.event_name != 'workflow_dispatch' || !(inputs.whatsapp_teste || inputs.whatsapp_perfil)
     runs-on: ubuntu-latest
     env:
       DESTINO: ${{ github.event_name == 'push' && 'real' || inputs.destino || 'teste' }}

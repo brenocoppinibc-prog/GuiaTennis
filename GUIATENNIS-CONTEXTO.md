@@ -10,14 +10,14 @@ inteiros:** procurar com `grep` só quando precisar de um detalhe
 ("regra 133", "seção 4" e afins nos comentários do código e do SQL apontam
 para o histórico).
 
-**Atualizado em:** 27/11/2026 (merge do PR #5 na `main`; ver o começo da seção 9)
+**Atualizado em:** 30/11/2026 (troca de chat; ver o começo da seção 9)
 
 | | |
 |---|---|
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR | **#5** (tudo de 30/09 a 27/11/2026) entrou na `main` em 27/11/2026; **#6** (regra 342, a promoção por dia) em 29/11/2026. Trabalho novo: branch nova a partir da `main` e PR novo |
+| PR | **#9** (`ccr-4708b00d-iubilx`), só este contexto, aberto em 30/11/2026: o chat novo continua nele (ou o Breno aprova). #5 (tudo de 30/09 a 27/11) entrou em 27/11; #6 (regra 342) em 29/11; #7 (WhatsApp) e #8 (regra 343) em 30/11. Trabalho novo: branch nova a partir da `main` e PR novo |
 | Prévia do PR | https://deploy-preview-5--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |
@@ -467,46 +467,46 @@ sozinho vira "-", "Sob consulta"), numa linha
   SQL novo (05/11: o da regra 209 não rodou). Conferir em Actions e, se faltar,
   rodar à mão no banco de teste (`banco.yml`, `destino: teste`, na branch do PR).
 
-## 9. Estado atual e pendências (29/11/2026)
+## 9. Estado atual e pendências (30/11/2026, troca de chat)
 
-**Falhas do mapa aberto (30/11/2026, regra 343).** Admin › Falhas mostrava "maps.mail.ru respondeu com erro 504",
-"Mapa aberto (Overpass) respondeu com erro 502" e "Sem resposta de overpass.kumi.systems": o "O que tem por perto"
-chama os 4 espelhos juntos e vale o primeiro que responde, então um espelho fora do ar não é falha. Agora não viram
-falha (`ehEspelhoDoMapaAberto`); quando nenhum responde (nem na 2ª tentativa), vai uma só, "O que tem por perto",
-com a academia e o motivo de cada espelho. As antigas ficaram resolvidas pelo SQL `20261130120000`. Teste:
-`testes/falhas-do-mapa-aberto.js` (5). O PR #7 (envio de teste e perfil do WhatsApp) entrou na `main` em 30/11.
+**Troca de chat (segunda, 30/11/2026).** Os PRs #5 a #8 entraram na `main`; o **PR #9** (branch
+`ccr-4708b00d-iubilx`) só traz este contexto e não muda o site: o chat novo continua nele e junta o próximo pedido. O site foi lançado no domingo, 29/11, às 18h (a página do
+pré-lançamento saiu sozinha; a regra 334 pode sair do código). O que entrou depois do #5:
+- **PR #6 (29/11), regra 342 — promoção na ficha por dia, em pacotes:** 10/20/30/60/90 dias por R$ 15/26/33/60/81
+  (R$ 1,50 por dia no menor; "Recomendado" nos 30, "Melhor preço por dia" nos 90), cartões com o preço regular
+  riscado, o preço por dia e "Economize"; Premium 15% a menos, sem arredondar (R$ 12,75 nos 10 dias; "se for
+  arredondar, 1 centavo a mais"); a 1ª promoção de cada academia com 7 dias grátis ("Experimente sem custo");
+  créditos com centavos (`envios_de_aviso` e `promocoes.pago` em numeric(12,2)); encerrar devolve os dias pagos que
+  faltam; o admin muda os pacotes em Admin › Leilões. O site não fala de arredondamento ("não precisa dizer isso no
+  site"). As funções de semanas continuam só para mudar o texto (pedem "Atualize a página").
+- **PR #7 (30/11) — WhatsApp do código:** funcionando nos dois bancos (o código chegou ao (11) 92745-6457 vindo do
+  +55 11 93333-4613, com "Copiar código"; na Meta, número conectado com qualidade verde, modelo
+  `codigo_guiatennis` aprovado em Autenticação, conta aprovada; **a verificação da empresa segue em análise**: conta
+  "limitada", até 250 pessoas por dia, e a conversa mostra o número em vez do nome). Em Actions › Banco de dados ›
+  Run workflow: **"Só o envio de teste do código pelo WhatsApp"** (`supabase/whatsapp-teste.sh`: a situação na Meta,
+  enviadas/entregues e a resposta, com o que fazer) e **"Só gravar o perfil do número do WhatsApp"**
+  (`supabase/whatsapp-perfil.sh`, com `divulgacao/whatsapp-perfil.json` e `.jpg`; o Gerenciador respondia "Couldn't
+  save changes"). O Breno não precisa mais mandar código à mão, salvo ficha sem WhatsApp, número fixo ou o WhatsApp
+  do sistema parado (Admin › Avisos por e-mail mostra).
+- **PR #8 (30/11), regra 343 — falhas do mapa aberto:** um espelho do Overpass fora do ar não vira falha; só "O que
+  tem por perto" quando nenhum responde. As antigas ficaram resolvidas (SQL `20261130120000`).
 
-**WhatsApp do código funcionando (30/11/2026).** O envio de teste (Actions › Banco de dados › Run workflow, com
-"Só o envio de teste do código pelo WhatsApp"; `supabase/whatsapp-teste.sh`, hoje só na branch `ccr-4708b00d-iubilx`)
-chegou ao (11) 92745-6457: "Seu código de verificação é … Para sua segurança, não o compartilhe." com "Copiar código",
-vindo do +55 11 93333-4613. Na Meta: número conectado e no ar, modelo `codigo_guiatennis` aprovado (Autenticação),
-conta aprovada; a verificação da empresa segue em análise (conta "limitada", até 250 conversas por dia). O perfil do
-número (Sobre, Descrição, e-mail, sites, categoria e a foto com o logo) foi gravado pela API da Meta, porque o
-Gerenciador respondia "Couldn't save changes": `divulgacao/whatsapp-perfil.json` e `divulgacao/whatsapp-perfil.jpg`,
-rodando "Gravar o perfil do número do WhatsApp" no "Banco de dados" (`supabase/whatsapp-perfil.sh`).
+**Pendências com o Breno:** (1) depois do merge do #5: enviar o A1 no site de verdade e Configurar › Ligada ›
+Produção (nota fiscal); "Verificar domínio" na Meta; Pinterest ("Verificar" e o catálogo
+`/catalogo.csv?para=pinterest`); Search Console ("Inspeção de URL" numa página de bairro). (2) A verificação da
+empresa na Meta (Central de Segurança; não reenviar). (3) Oferecido, sem resposta: o **aviso de entrega** do WhatsApp
+(webhook da Meta numa função do Netlify, para o Admin mostrar entregue/lido/falhou com o motivo; o Breno cola o
+endereço e a senha de verificação no painel da Meta e coloca a "Chave secreta do aplicativo" no Netlify).
+**Netlify:** em novembro, as publicações dos merges #5, #6 e #8 (15 créditos cada); o #7 não publicou.
 
-**Regra 342 (domingo, 29/11/2026): PR #6 (`ccr-4708b00d-iubilx`), entrou na `main` em 29/11 com o "já pode subir o modelo" do Breno.** A promoção na ficha passou de
-semanas para **dias, em pacotes** ("R$ 1,50 por dia… se vai aumentando os dias, diminui o valor"): 10 dias R$ 15,
-20 dias R$ 26, 30 dias R$ 33 ("Recomendado"), 60 dias R$ 60 e 90 dias R$ 81 ("Melhor preço por dia"), cada um com o
-preço regular riscado (os dias a R$ 1,50), o preço por dia e "Economize R$ …"; **Premium com 15% a menos em todos,
-sem arredondar** (R$ 12,75 nos 10 dias; "se for arredondar, 1 centavo a mais"); a **1ª promoção de cada academia com
-7 dias grátis** (uma vez por academia). Os **créditos passaram a ter centavos** (`envios_de_aviso` e `promocoes.pago`
-em numeric(12,2)). Encerrar devolve os dias pagos que ainda não começaram, pelo preço por dia pago (centavo de cima).
-O admin muda os pacotes e os dias grátis em Admin › Leilões. SQL `20261129120000_promocao_por_dia`; as funções de
-semanas continuam (o site de antes pede "Atualize a página"). O site não fala de arredondamento ("não precisa dizer isso no site"). Trabalho novo: branch nova a partir da `main` e PR novo.
+**Ambiente do Claude (30/11):** o servidor MCP do GitHub saiu: usar `gh api` (REST; o GraphQL é recusado, então
+`gh pr` não funciona). PR: `gh api repos/brenocoppinibc-prog/GuiaTennis/pulls -f title=… -f head=… -f base=main
+-F body=@arquivo`; merge (só com o "pode subir"): `gh api -X PUT …/pulls/N/merge -f merge_method=squash -f sha=…`;
+disparar o "Banco de dados": `gh api -X POST …/actions/workflows/banco.yml/dispatches -f ref=<branch> -f
+'inputs[destino]=teste'` (e `inputs[whatsapp_teste]=true` ou `inputs[whatsapp_perfil]=true`); logs:
+`gh api …/actions/jobs/<id>/logs`. Para esperar uma execução, um `until …; do sleep 5; done` em segundo plano.
 
-**Merge do PR #5 (sexta, 27/11/2026, à noite).** O Breno disse "pode subir" e o PR #5 entrou na `main`
-(squash): o site no ar passa a mostrar a página do pré-lançamento até domingo, 29/11, às 18h, e o "Banco de
-dados" aplica as 109 migrações novas no banco de verdade. **Antes do merge, ensaio local do modo `real`**: um
-Postgres 16 com o banco como ficou depois do PR #3 (as 3 primeiras migrações) e dados parecidos com os de
-verdade (8 publicadas, 3 pendentes, uma sem coordenada, nome repetido, avaliações e 1.673 cliques):
-`aplicar.sh real` aplicou as 109 sem erro, `configurar_emails`/`configurar_whatsapp` sem chave passaram, e o
-visitante lê as 8 academias, as estatísticas e o sitemap. **Depois do merge, com o Breno:** abrir o site em
-aba anônima (a página do lançamento), o código libera o site; A1 de novo no site de verdade e Configurar ›
-Ligada › Produção; "Verificar domínio" na Meta; Pinterest; Search Console depois das 18h de domingo. **Esteira do banco de verdade no merge: verde** (Actions › "Banco de dados" #328,
-20h58–21h08 UTC): as 109 aplicadas, "chave do Resend guardada", "token do WhatsApp guardado", modelo do e-mail
-do código trocado (6 números), "visitante lê as academias: 22 publicadas", "sitemap: 49 endereços (22 fichas,
-20 regiões, 4 do GuiaTennis Parceiros)". O texto abaixo é o da troca de chat, antes do merge.
+O texto abaixo é de antes (27/11); o que mudou está acima.
 
 **Troca de chat (sexta, 27/11, à noite).** O **PR #5** (`ccr-0a610d86-k6plx0` → `main`) tem tudo até a **regra
 341**: verde, prévia no ar, descrição em dia (passos até o 181; a descrição foi encurtada: 263 a 330 e os passos

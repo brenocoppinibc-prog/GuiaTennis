@@ -469,6 +469,13 @@ sozinho vira "-", "Sob consulta"), numa linha
 
 ## 9. Estado atual e pendências (29/11/2026)
 
+**Falhas do mapa aberto (30/11/2026, regra 343).** Admin › Falhas mostrava "maps.mail.ru respondeu com erro 504",
+"Mapa aberto (Overpass) respondeu com erro 502" e "Sem resposta de overpass.kumi.systems": o "O que tem por perto"
+chama os 4 espelhos juntos e vale o primeiro que responde, então um espelho fora do ar não é falha. Agora não viram
+falha (`ehEspelhoDoMapaAberto`); quando nenhum responde (nem na 2ª tentativa), vai uma só, "O que tem por perto",
+com a academia e o motivo de cada espelho. As antigas ficaram resolvidas pelo SQL `20261130120000`. Teste:
+`testes/falhas-do-mapa-aberto.js` (5). O PR #7 (envio de teste e perfil do WhatsApp) entrou na `main` em 30/11.
+
 **WhatsApp do código funcionando (30/11/2026).** O envio de teste (Actions › Banco de dados › Run workflow, com
 "Só o envio de teste do código pelo WhatsApp"; `supabase/whatsapp-teste.sh`, hoje só na branch `ccr-4708b00d-iubilx`)
 chegou ao (11) 92745-6457: "Seu código de verificação é … Para sua segurança, não o compartilhe." com "Copiar código",
@@ -725,6 +732,8 @@ mesmo histórico de 23/11 e nas descrições antigas do PR (`historico/PR5-descr
 - 341 (27/11) — "Tudo preenchido" com todas as informações do plano ("com horário, a apresentação, se estiver no Premium, tudo mais"): além de endereço, WhatsApp, horário, preço, quadras, comodidades e fotos, entram o Instagram (Completo e Premium), pelo menos 3 fotos (`FOTOS_MINIMAS_DA_FICHA`), a foto de cada opção do catálogo e a Apresentação (Premium); cancelamento e como chegar seguem do Completo; site e link de reserva ficam de fora (nem toda academia tem). Cada item novo tem a dica e leva à sua parte (`DICAS_DA_FICHA`). `testes/ficha-completa.js`, `testes/dicas-do-parceiros.js`.
 
 - 342 (29/11) — Promoção na ficha por dia, em pacotes ("R$ 1,50 por dia… se vai aumentando os dias, diminui o valor"; "siga com tudo a 15% e não precisa arredondar; se for arredondar, 1 centavo a mais"): 10/20/30/60/90 dias por R$ 15/26/33/60/81 em cartões como os planos do Spotify (preço regular riscado, por dia, "Economize", "Recomendado" nos 30 e "Melhor preço por dia" nos 90), Premium 15% a menos (R$ 12,75/22,10/28,05/51/68,85), a 1ª promoção com 7 dias grátis (`promocoes_gratis_usadas`), até 180 dias à frente, créditos com centavos, encerrar devolve os dias pagos que faltam; admin edita os pacotes (`mudar_pacotes_da_promocao`); funções novas `pacotes_da_promocao`, `promover_por_dias`, `salvar_promocao_por_dias`, `estimativa_de_alcance_por_dias`, `encerrar_promocao`, `reais()`; Ajuda, chat, planos e Termos (29/11/2026). SQL `20261129120000`. Testes: `promocoes.js` (58), `banco-emails.py` (seção "Promoção por dia").
+
+- 343 (30/11) — Falhas do mapa aberto ("corrija esses erros"): os espelhos do Overpass (kumi, overpass-api.de, private.coffee, maps.mail.ru) não viram falha um por um; só "O que tem por perto" quando nenhum responde, com a academia e os motivos no detalhe (admin logado não grava); `maps.mail.ru` entra como "Mapa aberto"; SQL `20261130120000` resolve as antigas. Teste `falhas-do-mapa-aberto.js`.
 
 ## 11. WhatsApp e mensagem para as academias
 

@@ -34,6 +34,59 @@ if [ "$pronto" != t ]; then
   exit 1
 fi
 
+# A situação na Meta (30/11/2026: "está com o pagamento lá ativo, mas não recebi a mensagem"): a Meta aceita o
+# pedido e só depois diz se entregou. Com os segredos do GitHub, pergunta à Meta pela saúde da conta, do número e
+# do modelo (health_status traz o que bloqueia o envio: pagamento, verificação, número), sem mostrar o token.
+if [ -n "${WHATSAPP_TOKEN:-}" ] && [ -n "${WHATSAPP_NUMERO_ID:-}" ]; then
+  versao="$(q -c "select versao from public.whatsapp_configuracao where id")"
+  modelo="$(q -c "select modelo from public.whatsapp_configuracao where id")"
+  meta() { curl -sS -m 20 -G "https://graph.facebook.com/$versao/$1" -H "Authorization: Bearer $WHATSAPP_TOKEN" "${@:2}" || echo '{}'; }
+  numero_json="$(meta "$WHATSAPP_NUMERO_ID" --data-urlencode "fields=display_phone_number,verified_name,name_status,status,quality_rating,code_verification_status,account_mode,messaging_limit_tier,platform_type,health_status")"
+  conta="${WHATSAPP_CONTA_ID:-}"
+  conta_json='{}'; modelo_json='{}'
+  if [ -n "$conta" ]; then
+    conta_json="$(meta "$conta" --data-urlencode "fields=name,account_review_status,business_verification_status,currency,health_status")"
+    modelo_json="$(meta "$conta/message_templates" --data-urlencode "name=$modelo" --data-urlencode "fields=name,status,category,language,rejected_reason,quality_score")"
+  fi
+  NUMERO_JSON="$numero_json" CONTA_JSON="$conta_json" MODELO_JSON="$modelo_json" python3 - <<'PY2'
+import json, os
+def ler(k):
+    try: return json.loads(os.environ.get(k) or "{}")
+    except Exception: return {}
+def saude(h):
+    linhas = []
+    for e in (h or {}).get("entities", []):
+        for x in e.get("errors", []) or []:
+            linhas.append(f"   - {e.get('entity_type')}: {x.get('error_description')} (erro {x.get('error_code')}). Solução: {x.get('possible_solution')}")
+    return linhas
+n, c, m = ler("NUMERO_JSON"), ler("CONTA_JSON"), ler("MODELO_JSON")
+print("Na Meta:")
+if n.get("error"): print(f" Número: a Meta recusou a consulta: {n['error'].get('message')}")
+elif n:
+    tel = str(n.get("display_phone_number", ""))
+    print(f" Número que manda: terminado em {tel[-4:] or '?'} · nome {n.get('verified_name')} ({n.get('name_status')}) · situação {n.get('status')}"
+          f" · modo {n.get('account_mode')} · qualidade {n.get('quality_rating')} · limite {n.get('messaging_limit_tier')} · plataforma {n.get('platform_type')}"
+          f" · verificação do código {n.get('code_verification_status')}")
+    h = n.get("health_status") or {}
+    if h: print(f" Pode mandar mensagem: {h.get('can_send_message')}")
+    for l in saude(h): print(l)
+if c.get("error"): print(f" Conta: a Meta recusou a consulta: {c['error'].get('message')}")
+elif c:
+    print(f" Conta do WhatsApp: {c.get('name')} · revisão {c.get('account_review_status')} · verificação da empresa {c.get('business_verification_status')} · moeda {c.get('currency')}")
+    h = c.get("health_status") or {}
+    if h: print(f" Conta pode mandar mensagem: {h.get('can_send_message')}")
+    for l in saude(h): print(l)
+if m.get("error"): print(f" Modelo: a Meta recusou a consulta: {m['error'].get('message')}")
+elif m:
+    lista = m.get("data") or []
+    if not lista: print(" Modelo: não encontrado nessa conta")
+    for x in lista:
+        print(f" Modelo {x.get('name')} ({x.get('language')}): {x.get('status')} · categoria {x.get('category')}"
+              + (f" · recusado: {x.get('rejected_reason')}" if x.get("rejected_reason") not in (None, "NONE") else "")
+              + (f" · qualidade {x.get('quality_score', {}).get('score')}" if isinstance(x.get("quality_score"), dict) else ""))
+PY2
+fi
+
 # O mesmo corpo do código da disputa (codigo_pelo_whatsapp): o código no texto e no botão "Copiar código".
 id="$(q <<'SQL'
 insert into public.whatsapp_a_enviar (para, origem, corpo)
@@ -63,7 +116,9 @@ select concat_ws(chr(31), coalesce(h.status_code::text, ''),
          coalesce(j -> 'error' ->> 'code', ''),
          coalesce(replace(j -> 'error' ->> 'message', chr(10), ' '), ''),
          coalesce(replace(j -> 'error' -> 'error_data' ->> 'details', chr(10), ' '), ''),
-         coalesce(replace(h.error_msg, chr(10), ' '), ''), case when h.timed_out then 'demorou demais' else '' end)
+         coalesce(replace(h.error_msg, chr(10), ' '), ''), case when h.timed_out then 'demorou demais' else '' end,
+         coalesce(right(j -> 'contacts' -> 0 ->> 'input', 4), ''), coalesce(right(j -> 'contacts' -> 0 ->> 'wa_id', 4), ''),
+         coalesce(length(j -> 'contacts' -> 0 ->> 'wa_id')::text, ''))
 from public.whatsapp_a_enviar w
 join net._http_response h on h.id = w.pedido_id
 cross join lateral (select case when coalesce(h.content, '') like '{%' then h.content::jsonb end as j) x
@@ -79,10 +134,11 @@ if [ -z "$resposta" ]; then
   echo "::error::A Meta não respondeu em 40 segundos. Rode de novo em alguns minutos."
   exit 1
 fi
-IFS=$'\x1f' read -r status situacao codigo mensagem detalhes erro_rede tempo <<<"$resposta"
+IFS=$'\x1f' read -r status situacao codigo mensagem detalhes erro_rede tempo para wa_id wa_tam <<<"$resposta"
 if [ "${status:-0}" -ge 200 ] && [ "${status:-0}" -lt 300 ]; then
   case "$situacao" in held_for_quality_assessment) situacao="em análise de qualidade pela Meta" ;; paused) situacao="pausada pela Meta" ;; *) situacao="aceita" ;; esac
   echo "Meta respondeu $status: mensagem $situacao. Confira o WhatsApp do número de teste."
+  [ -n "$wa_id" ] && echo "Para: o número terminado em $para; a Meta reconheceu o WhatsApp terminado em $wa_id ($wa_tam dígitos)."
   exit 0
 fi
 echo "Meta respondeu ${status:-sem código}${codigo:+ (erro $codigo)}: ${mensagem:-$erro_rede}${detalhes:+ — $detalhes}${tempo:+ ($tempo)}"

@@ -45,6 +45,10 @@ jobs:
           DESTINO: ${{ inputs.destino }}
           BANCO_TESTE_URL: ${{ secrets.BANCO_TESTE_URL }}
           BANCO_REAL_URL: ${{ secrets.BANCO_REAL_URL }}
+          WHATSAPP_TOKEN: ${{ secrets.WHATSAPP_TOKEN }}
+          WHATSAPP_NUMERO_ID: ${{ secrets.WHATSAPP_NUMERO_ID }}
+          # A conta do WhatsApp "GuiaTenni" (não é segredo; o ID aparece no Gerenciador do WhatsApp).
+          WHATSAPP_CONTA_ID: "1411995697158663"
         run: |
           if [ "$DESTINO" = real ]; then BANCO_URL="$BANCO_REAL_URL"; else BANCO_URL="$BANCO_TESTE_URL"; fi
           if [ -z "$BANCO_URL" ]; then echo "::error::Falta o segredo do banco $DESTINO no GitHub."; exit 1; fi

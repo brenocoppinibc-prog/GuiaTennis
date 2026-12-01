@@ -4301,17 +4301,32 @@ function limitesDoPlano(plano) {
 // A ficha como aparece no site: cortada pelo plano. O que a academia
 // guardou além disso continua no banco (c.integral) e volta se ela
 // aprimorar o plano; o formulário de edição usa o integral.
+// ---------- Telefone para ligar (regra 351) ----------
+// Pedido do Breno em 01/12/2026 ("tem uma academia que não tem WhatsApp… seria legal uma aba para telefone fixo"):
+// o telefone de ligação, fixo ou celular, com o DDD, como o "Ligar" do Perfil da Empresa no Google e do Booking.
+// Na ficha, o botão "Ligar" (tel:), em todos os planos. Só o admin preenche: o WhatsApp da academia passa pelo
+// código (regra 156), e o telefone não.
+function telefoneParaLigar(t) {
+  const d = digitosDoWhatsapp(t);
+  return whatsappValido(d) ? d : "";
+}
+function linkParaLigar(c) {
+  return c && c.telefone ? `tel:+55${c.telefone}` : "";
+}
 function aplicarPlano(c) {
   const l = limitesDoPlano(c.plano);
+  // Regra 350: sem WhatsApp nem telefone, a ficha mostra o contato que houver (Instagram, site ou reserva), em
+  // qualquer plano: o jogador nunca fica sem como falar com a academia.
+  const soOutroContato = !c.phone && !c.telefone;
   const integral = { photos: c.photos || [], amenities: c.amenities || [], instagram: c.instagram, site: c.site, reserva: c.reserva || "", acesso: c.acesso || {}, politica: c.politica || {}, catalogo: c.catalogo || [], sobre: c.sobre || "" };
   return {
     ...c,
     integral,
     photos: integral.photos.slice(0, l.fotos),
     amenities: integral.amenities.slice(0, l.comodidades),
-    instagram: l.contatos.includes("instagram") ? c.instagram : "",
-    site: l.contatos.includes("site") ? c.site : "",
-    reserva: l.contatos.includes("reserva") ? (c.reserva || "") : "",
+    instagram: l.contatos.includes("instagram") || soOutroContato ? c.instagram : "",
+    site: l.contatos.includes("site") || soOutroContato ? c.site : "",
+    reserva: l.contatos.includes("reserva") || soOutroContato ? (c.reserva || "") : "",
     acesso: l.chegada ? integral.acesso
       : (integral.acesso.estacionamentoRegra ? { estacionamentoRegra: integral.acesso.estacionamentoRegra } : {}),
     politica: l.cancelamento ? integral.politica : {},
@@ -4939,6 +4954,7 @@ function mapRow(row) {
     lat: numeroOuNulo(row.lat),
     lng: numeroOuNulo(row.lng),
     phone: row.phone,
+    telefone: telefoneParaLigar(row.telefone),
     instagram: row.instagram,
     site: row.site,
     reserva: linkDeReserva(row.reserva_link),
@@ -5013,6 +5029,7 @@ function toRow(f) {
     bairro: f.bairro, cidade: f.cidade, endereco: f.endereco,
     phone: f.phone, instagram: usuarioDoInstagram(f.instagram) ? "@" + usuarioDoInstagram(f.instagram) : String(f.instagram || "").trim(), site: linkDoSite(f.site) || String(f.site || "").trim(),
     reserva_link: linkDeReserva(f.reserva) || null,
+    telefone: telefoneParaLigar(f.telefone) || null,
     projeto_social: f.projetoSocialOn ? (String(f.projetoSocial || "").trim().slice(0, PROJETO_SOCIAL_MAX) || (isAdmin ? PROJETO_SOCIAL_PADRAO : null)) : null,
     tipo: f.tipo === "publica" ? "publica" : "academia",
     como_usar: f.tipo === "publica" ? (String(f.comoUsar || "").trim().slice(0, COMO_USAR_MAX) || null) : null,
@@ -5074,11 +5091,11 @@ async function carregarEstatisticasPublicas() {
 
 // O visitante só lê as colunas públicas. Quem pediu o cadastro e o WhatsApp
 // de quem avaliou ficam fechados no banco (SQL-SEGURANCA.sql) e só o admin vê.
-const COLUNAS_ACADEMIA_PUBLICAS = "id, name, address, numero, complemento, bairro, cidade, endereco, lat, lng, phone, instagram, site, reserva_link, projeto_social, tipo, como_usar, price_range, price_aula, price_locacao, amenities, modalidades, pisos, cobertura, quadras, photos, source, status, pago, plano, politica, acesso, horario, pausada, pausada_ate, pausada_pela_academia, confirmada, dados_atualizados_em, created_at, avisou_que_fechou_em, catalogo, sobre, whatsapp_em_confirmacao";
+const COLUNAS_ACADEMIA_PUBLICAS = "id, name, address, numero, complemento, bairro, cidade, endereco, lat, lng, phone, telefone, instagram, site, reserva_link, projeto_social, tipo, como_usar, price_range, price_aula, price_locacao, amenities, modalidades, pisos, cobertura, quadras, photos, source, status, pago, plano, politica, acesso, horario, pausada, pausada_ate, pausada_pela_academia, confirmada, dados_atualizados_em, created_at, avisou_que_fechou_em, catalogo, sobre, whatsapp_em_confirmacao";
 // Colunas que chegam ao banco pelo SQL automático. Na publicação, o site
 // pode ir para o ar um pouco antes do SQL: aí lê sem elas, em vez de cair
 // no "*", que o visitante não pode ler.
-const COLUNAS_ACADEMIA_NOVAS = ["confirmada", "pausada_pela_academia", "dados_atualizados_em", "avisou_que_fechou_em", "catalogo", "sobre", "whatsapp_em_confirmacao", "reserva_link", "projeto_social", "tipo", "como_usar"];
+const COLUNAS_ACADEMIA_NOVAS = ["confirmada", "pausada_pela_academia", "dados_atualizados_em", "avisou_que_fechou_em", "catalogo", "sobre", "whatsapp_em_confirmacao", "reserva_link", "projeto_social", "tipo", "como_usar", "telefone"];
 const COLUNAS_AVALIACAO_PUBLICAS = "id, academia_id, stars, comment, nome_autor, created_at, autor_oculto, editada_em";
 
 // Enquanto o banco não tiver alguma dessas colunas, a lista falha; aí lê
@@ -5761,7 +5778,7 @@ function errosNoPush() {
 // Celular ou tablet: tela de toque, sem mouse.
 function telaDeToque() { return !!(window.matchMedia && matchMedia("(hover: none) and (pointer: coarse)").matches); }
 const CAMPOS_DO_QUE_FALTA = [
-  [/forma de contato/, "#f-phone"], [/instagram/, "#f-instagram"], [/site/, "#f-site"], [/reserva/, "#f-reserva"], [/whatsapp/, "#f-phone"],
+  [/forma de contato/, "#f-phone"], [/^o telefone/, "#f-telefone"], [/instagram/, "#f-instagram"], [/site/, "#f-site"], [/reserva/, "#f-reserva"], [/whatsapp/, "#f-phone"],
   [/projeto social/, "#f-projeto-social"], [/sobre a academia/, "#f-sobre"],
   [/estacionamento/, "#register-overlay .reg-estac-falta, #f-estac-horas"],
   [/quadras/, "#register-overlay .reg-quadra-count"], [/modalidade/, "#register-overlay [data-reg-mod]"],
@@ -8238,6 +8255,7 @@ function atualizarSeo(c) {
     lugar.geo = { "@type": "GeoCoordinates", latitude: c.lat, longitude: c.lng };
   }
   if (c.phone) lugar.telephone = "+55" + digitosDoWhatsapp(c.phone);
+  else if (c.telefone) lugar.telephone = "+55" + c.telefone;
   const redes = [linkDoSite(c.site), linkDoInstagram(c.instagram)].filter(Boolean);
   if (redes.length) lugar.sameAs = redes;
   // A reserva online para o Google (regra 237): a ação de reservar leva ao sistema da academia.
@@ -24699,14 +24717,15 @@ function htOpcoes(c) {
             <span class="ht-quarto-val ${temPreco(o.faixa) ? "" : "sem-valor"}">${esc(precoTexto(o.faixa))}</span>
             <span class="ht-quarto-unit">${temPreco(o.faixa) ? esc(o.unidade) : SEM_PRECO_SUB}</span>
           </div>
-          ${c.phone ? `<a class="ht-quarto-bt" data-track="whatsapp" data-court="${c.id}" href="${waLinkDaOpcao(c, o)}" target="_blank" rel="noreferrer">Chamar no WhatsApp</a>` : ""}
+          ${c.phone ? `<a class="ht-quarto-bt" data-track="whatsapp" data-court="${c.id}" href="${waLinkDaOpcao(c, o)}" target="_blank" rel="noreferrer">Chamar no WhatsApp</a>`
+            : c.telefone ? `<a class="ht-quarto-bt bt-ligar" data-court="${c.id}" href="${linkParaLigar(c)}">Ligar</a>` : ""}
         </div>
       </article>`;
   };
   return `
     ${opcoes.length > 1 ? `<p class="ht-opcoes-n">Mostrando ${visiveis.length} de ${opcoes.length} opções</p>` : ""}
     <div class="ht-quartos" id="ht-quartos">${visiveis.map(cartao).join("")}</div>
-    ${c.phone ? "" : `<p class="ht-sec-sub" style="margin-top:12px">O telefone não foi incluído.</p>`}`;
+    ${c.phone || c.telefone || c.reserva ? "" : `<p class="ht-sec-sub" style="margin-top:12px">O telefone não foi incluído.</p>`}`;
 }
 
 // A escolha no alto de "Opções para jogar". Regra 185 (30/10/2026): a
@@ -25575,7 +25594,8 @@ function htCartaoContato(c) {
       ${botaoReservar(c, "cta-primary", "margin-top:12px")}
       ${c.phone
         ? `<a class="cta-btn ${c.reserva ? "cta-secondary" : "cta-primary"}" data-track="whatsapp" data-court="${c.id}" href="${waLink(c)}" target="_blank" rel="noreferrer" style="margin-top:${c.reserva ? 8 : 12}px">${icon('phone', 15, c.reserva ? 'var(--green)' : '#fff')} Chamar no WhatsApp</a>`
-        : (c.reserva ? "" : `<p class="ht-book-sub" style="margin-top:12px">O telefone não foi incluído.</p>`)}
+        : (c.reserva || c.telefone ? "" : `<p class="ht-book-sub" style="margin-top:12px">O telefone não foi incluído.</p>`)}
+      ${c.telefone ? `<a class="cta-btn ${c.phone || c.reserva ? "cta-secondary" : "cta-primary"} bt-ligar" data-court="${c.id}" href="${linkParaLigar(c)}" style="margin-top:8px">${icon('phone', 15, c.phone || c.reserva ? 'var(--green)' : '#fff')} Ligar ${esc(telefoneBonito(c.telefone))}</a>` : ""}
       <button type="button" class="cta-btn cta-secondary" data-nav="${c.id}" style="margin-top:8px">${icon('pin', 15, 'var(--green)')} Ver no mapa</button>
       <p class="ht-book-note">Você fala direto com a academia.</p>
     </div>`;
@@ -26030,6 +26050,7 @@ function renderCourtPage(c) {
                 <div class="cta-col" style="margin-top:0">
                   ${botaoReservar(c)}
                   ${c.phone ? `<a class="cta-btn ${c.reserva ? "cta-secondary" : "cta-primary"}" data-track="whatsapp" data-court="${c.id}" href="${waLink(c)}" target="_blank" rel="noreferrer">${icon('phone', 15, c.reserva ? 'var(--green)' : '#fff')} Chamar no WhatsApp</a>` : ""}
+                  ${c.telefone ? `<a class="cta-btn ${c.phone || c.reserva ? "cta-secondary" : "cta-primary"} bt-ligar" data-court="${c.id}" href="${linkParaLigar(c)}">${icon('phone', 15, c.phone || c.reserva ? 'var(--green)' : '#fff')} Ligar ${esc(telefoneBonito(c.telefone))}</a>` : ""}
                   ${linkDoSite(c.site) ? `<a class="cta-btn cta-secondary" data-track="site" data-court="${c.id}" href="${esc(linkDoSite(c.site))}" target="_blank" rel="noreferrer">${icon('globe', 15, 'var(--green)')} Ver site</a>` : ""}
                   ${linkDoInstagram(c.instagram) ? `<a class="cta-btn cta-secondary" data-track="instagram" data-court="${c.id}" href="${esc(linkDoInstagram(c.instagram))}" target="_blank" rel="noreferrer">${icon('instagram', 15, 'var(--green)')} ${esc(c.instagram)}</a>` : ""}
                   <button class="cta-btn cta-secondary" id="share-btn-3" data-court="${c.id}">${icon('share', 15, 'var(--green)')} Compartilhar</button>
@@ -26130,7 +26151,7 @@ function renderCourtPage(c) {
             <span class="court-cta-unit">quadra pública</span>
           </div>
           ${linkComoChegarHtml(c, "cta-btn cta-primary", `${icon('pin', 15, '#fff')} Como chegar`)}
-        </div>` : c.phone || c.reserva ? `
+        </div>` : c.phone || c.reserva || c.telefone ? `
         <div class="court-cta${c.reserva ? " court-cta-reserva" : ""}">
           <div class="court-cta-price">
             <span class="court-cta-val ${faixa ? "" : "sem-valor"}">${faixa ? esc(faixa.texto) : SEM_PRECO}</span>
@@ -26138,6 +26159,7 @@ function renderCourtPage(c) {
           </div>
           ${c.reserva ? `<a class="cta-btn cta-primary bt-reservar" data-track="reserva" data-court="${c.id}" data-reservar="${c.id}" href="${esc(c.reserva)}" target="_blank" rel="noopener noreferrer">Reservar</a>` : ""}
           ${c.phone ? `<a class="cta-btn ${c.reserva ? "cta-secondary" : "cta-primary"}" data-track="whatsapp" data-court="${c.id}" href="${waLink(c)}" target="_blank" rel="noreferrer">${c.reserva ? "WhatsApp" : "Chamar no WhatsApp"}</a>` : ""}
+          ${c.telefone && !c.phone ? `<a class="cta-btn ${c.reserva ? "cta-secondary" : "cta-primary"} bt-ligar" data-court="${c.id}" href="${linkParaLigar(c)}">Ligar</a>` : ""}
         </div>` : ""}
     </div>
   `;
@@ -26638,9 +26660,9 @@ const FALTA_MODALIDADE = "pelo menos uma modalidade (Aulas ou Locação de quadr
 // obrigatório: Instagram, site, WhatsApp ou número fixo"), basta um: WhatsApp, Instagram, site ou link de reserva.
 // A quadra pública não pede contato.
 const FALTA_LOCALIZACAO = "a localização (a rua e a cidade ou o ponto no mapa)";
-const FALTA_CONTATO = "uma forma de contato (WhatsApp, Instagram, site ou link de reserva)";
+const FALTA_CONTATO = "uma forma de contato (WhatsApp, telefone, Instagram, site ou link de reserva)";
 function temContato(f) {
-  return ["phone", "instagram", "site", "reserva"].some(k => !!String(f[k] || "").trim());
+  return ["phone", "telefone", "instagram", "site", "reserva"].some(k => !!String(f[k] || "").trim());
 }
 function temLocalizacao(f) {
   return (typeof f.__lat === "number" && typeof f.__lng === "number") || (!!String(f.address || "").trim() && !!String(f.cidade || "").trim());
@@ -26665,6 +26687,7 @@ function regFaltas(f, passo) {
   // O link de reserva (regra 237) só entra inteiro e com https.
   if (passo === "contato" && tem(f.reserva) && !linkDeReserva(f.reserva)) falta.push("o link de reserva completo, começando com https://");
   if (passo === "contato" && tem(f.phone) && !whatsappValido(f.phone)) falta.push("o WhatsApp com DDD (ex.: (11) 91234-5678)");
+  if (passo === "contato" && tem(f.telefone) && !telefoneParaLigar(f.telefone)) falta.push("o telefone com DDD (ex.: (11) 3333-4444)");
   if (passo === "contato" && tem(f.instagram) && !usuarioDoInstagram(f.instagram)) falta.push("o Instagram certo (ex.: @academia ou o link do perfil)");
   if (passo === "contato" && tem(f.site) && !linkDoSite(f.site)) falta.push("o endereço do site certo (ex.: academia.com.br)");
   if (passo === "dados") {
@@ -27227,10 +27250,14 @@ function regPassoHtml(id, f, obrigatorio) {
   }
 
   if (id === "contato") return `
-        ${isAdmin && !ehPublica(f) ? `<p class="footnote reg-um-contato" style="margin:0 0 12px">* Pelo menos uma forma de contato: WhatsApp, Instagram, site ou link de reserva.</p>` : ""}
+        ${isAdmin && !ehPublica(f) ? `<p class="footnote reg-um-contato" style="margin:0 0 12px">* Pelo menos uma forma de contato: WhatsApp, telefone, Instagram, site ou link de reserva.</p>` : ""}
         <label class="field-label" for="f-phone" style="margin-top:0">WhatsApp da academia${obrigatorio}</label>
         <input class="form-field" id="f-phone" inputmode="tel" placeholder="WhatsApp (com DDD)${obrigatorio}" value="${esc(f.phone)}" style="margin-top:0" />
         ${isAdmin || !contaAcademia ? "" : `<p class="footnote reg-whatsapp-dica">${esc(dicaDoWhatsappNoCadastro(f))}</p>`}
+        ${isAdmin ? `
+        <label class="field-label" for="f-telefone">Telefone para ligar</label>
+        <input class="form-field" id="f-telefone" inputmode="tel" placeholder="Telefone fixo ou celular (com DDD)" value="${esc(f.telefone || "")}" style="margin-top:0" />
+        <p class="footnote" style="margin-top:4px">Na ficha, vira o botão "Ligar". Para quem não atende pelo WhatsApp.</p>` : ""}
         <label class="field-label" for="f-instagram">Instagram${etiquetaDoPlano(f, l => l.contatos.includes("instagram"))}</label>
         <input class="form-field" id="f-instagram" placeholder="Instagram (@academia ou o link do perfil)" value="${esc(f.instagram)}" style="margin-top:0" />
         <label class="field-label" for="f-site">Site${etiquetaDoPlano(f, l => l.contatos.includes("site"))}</label>
@@ -33652,7 +33679,7 @@ function attachEvents() {
   const acessoEnt = document.getElementById("f-acesso-entrada");
   if (acessoEnt) acessoEnt.oninput = (e) => { acessoForm(window.__form).entrada = e.target.value; };
 
-  bindFormField("f-phone", "phone"); bindFormField("f-instagram", "instagram");
+  bindFormField("f-phone", "phone"); bindFormField("f-instagram", "instagram"); bindFormField("f-telefone", "telefone");
   bindFormField("f-site", "site");
   bindFormField("f-reserva", "reserva");
 
@@ -34039,6 +34066,7 @@ function abrirEdicaoDaFicha(c, opcoes = {}) {
     instagram: integral.instagram || "",
     site: integral.site || "",
     reserva: integral.reserva || "",
+    telefone: c.telefone || "",
     photos: [...(integral.photos || (c.photoUrl ? [c.photoUrl] : []))],
     politica: politicaParaForm({ ...c, politica: integral.politica }),
     acesso: { ...JSON.parse(JSON.stringify(integral.acesso || {})), ...acessoDe({ ...c, acesso: integral.acesso, amenities: integral.amenities }) },
@@ -34343,7 +34371,7 @@ async function doSearch(opcoes = {}) {
 // falhar — e avisa o admin com o SQL que resolve. Mesmo caminho do "plano".
 function faltaColunaNova(erro) {
   const m = ((erro && erro.message) || "").toLowerCase();
-  return m.includes("reserva_link") || m.includes("projeto_social") || m.includes("como_usar") || m.includes("politica") || m.includes("acesso") || m.includes("horario") || m.includes("confirmada") || m.includes("catalogo") || m.includes("sobre");
+  return m.includes("reserva_link") || m.includes("telefone") || m.includes("projeto_social") || m.includes("como_usar") || m.includes("politica") || m.includes("acesso") || m.includes("horario") || m.includes("confirmada") || m.includes("catalogo") || m.includes("sobre");
 }
 
 function avisarSqlColunas() {
@@ -34495,8 +34523,9 @@ async function doRegisterSubmit() {
     }
     try {
       let { error } = await sb.from('academias').update(payload).eq('id', f.__editingId);
-      if (error && /reserva_link/i.test(error.message || "")) {
+      if (error && /reserva_link|telefone/i.test(error.message || "")) {
         delete payload.reserva_link;
+        delete payload.telefone;
         ({ error } = await sb.from('academias').update(payload).eq('id', f.__editingId));
       }
       if (error && faltaColunaNova(error)) {
@@ -34508,6 +34537,7 @@ async function doRegisterSubmit() {
         delete semNovas.catalogo;
         delete semNovas.sobre;
         delete semNovas.reserva_link;
+        delete semNovas.telefone;
       delete semNovas.projeto_social;
       delete semNovas.tipo;
       delete semNovas.como_usar;
@@ -34602,8 +34632,9 @@ async function doRegisterSubmit() {
       return q;
     };
     let { data, error } = await enviar(payload);
-    if (error && /reserva_link/i.test(error.message || "")) {
+    if (error && /reserva_link|telefone/i.test(error.message || "")) {
       delete payload.reserva_link;
+      delete payload.telefone;
       ({ data, error } = await enviar(payload));
     }
     if (error && faltaColunaNova(error)) {
@@ -34615,6 +34646,7 @@ async function doRegisterSubmit() {
       delete semNovas.catalogo;
       delete semNovas.sobre;
       delete semNovas.reserva_link;
+      delete semNovas.telefone;
       delete semNovas.projeto_social;
       delete semNovas.tipo;
       delete semNovas.como_usar;

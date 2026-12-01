@@ -25135,9 +25135,10 @@ function itensDaGrade(g) {
   const out = [];
   // Regra 345 (01/12/2026: "como eu só vou preencher se tem aula para adulto
   // ou para criança, mesmo não preenchendo os formatos deve aparecer… sob
-  // consulta… se não preencher nada, não aparece"): adultos ou a faixa das
-  // crianças escolhidos sem formato entram como "Aula" (ou "Aula infantil")
-  // "Sob consulta"; sem nada escolhido, a aula não entra.
+  // consulta"): adultos ou a faixa das crianças escolhidos sem formato entram
+  // como "Aula" (ou "Aula infantil") "Sob consulta". Sem nada escolhido, o
+  // catálogo fica sem a aula, e a ficha mostra a "Aula" da modalidade marcada,
+  // "Sob consulta" (opcoesPreco).
   const aula = (bloco, extra) => {
     const antes = out.length;
     aulaDosCartoes(bloco, extra);
@@ -25259,17 +25260,17 @@ function opcoesPreco(c) {
         resumo: crianca ? "crianca" : i.tipo, nomeResumo: crianca ? "Aula infantil" : nomeDoItem(i),
       };
     });
-    // A locação marcada sem item continua aparecendo, sob consulta. A aula,
-    // desde a regra 345, só com o preço de antes: marcada sem nada escolhido,
-    // não aparece.
-    if (mods.includes("aulas_proprias") && c.priceAula && !cat.some(i => tipoDoItem(i).grupo === "aula"))
-      out.unshift({ nome: "Aula", desc: "Aula com professor da academia", faixa: c.priceAula, assunto: "as aulas", unidade: "por aula", curto: " por aula", grupo: "aula", tipo: "aula", cobranca: "avulsa", publico: "", filtro: "Aula", resumo: "aula", nomeResumo: "Aula" });
+    // A modalidade marcada sem item continua aparecendo, sob consulta (regra
+    // 345, 01/12/2026: "sim, mas facilita aos parceiros"): marcar Aulas já
+    // basta, como o serviço sem preço do Perfil da Empresa no Google.
+    if (mods.includes("aulas_proprias") && !cat.some(i => tipoDoItem(i).grupo === "aula"))
+      out.unshift({ nome: "Aula", desc: "Aula com professor da academia", faixa: c.priceAula || "", assunto: "as aulas", unidade: "por aula", curto: " por aula", grupo: "aula", tipo: "aula", cobranca: "avulsa", publico: "", filtro: "Aula", resumo: "aula", nomeResumo: "Aula" });
     if (mods.includes("locacao") && !cat.some(i => tipoDoItem(i).grupo === "locacao"))
       out.push({ nome: "Locação", desc: "Aluguel da quadra por hora", faixa: "", assunto: "alugar a quadra", unidade: "por hora", curto: " por hora", grupo: "locacao", tipo: "locacao", cobranca: "avulsa", publico: "", filtro: "Locação", resumo: "locacao", nomeResumo: "Locação" });
     return out;
   }
   const out = [];
-  const temAula = !!c.priceAula;
+  const temAula = !!c.priceAula || mods.includes("aulas_proprias");
   const temLoc = !!c.priceLocacao || mods.includes("locacao");
   const porHora = { unidade: "por hora", curto: " por hora", cobranca: "avulsa", publico: "" };
   if (temAula) out.push({ nome: "Aula", desc: "Aula com professor da academia", faixa: c.priceAula || "", assunto: "as aulas", grupo: "aula", tipo: "aula", filtro: "Aula", resumo: "aula", nomeResumo: "Aula", ...porHora });
@@ -26288,6 +26289,7 @@ function editorDasAulas(f) {
   return `
     <p class="field-label" style="margin-top:0">Para quem são as aulas que vocês oferecem?</p>
     <div class="chip-row cat-publicos">${publico("adulto", "Adultos")}${publico("crianca", "Crianças")}</div>
+    ${g.adulto.on || g.crianca.on ? "" : `<p class="footnote cat-pular">Se preferir, complete depois: até lá, a ficha mostra a aula como "Sob consulta".</p>`}
     <div class="cat-tabela" id="cat-tabela">
       ${g.adulto.on ? `
         <section class="cat-bloco" data-cat-bloco="adulto">
@@ -28905,7 +28907,7 @@ const CHAT_DETALHES_PC = [
     r: x => "Em Minha ficha › Editar a ficha, na parte Fotos: envie, troque a ordem e escolha a de capa. "
       + (x.c ? `No ${x.nome}, a ficha mostra até ${x.l.fotos} fotos${x.l.fotos < FOTOS_MAXIMO ? `; no Completo e no Premium, ${FOTOS_MAXIMO}` : ""}.` : `O Básico mostra 3 fotos; o Completo e o Premium, ${FOTOS_MAXIMO}.`) },
   { id: "pc-preco", t: "Preço", p: ["preco", "valor da aula", "valor da hora", "hora aula", "quanto cobro", "sob consulta", "catalogo", "aula infantil", "aula para criancas", "aulas para criancas", "idade", "intervalo", "faixa de preco", "valor mensal", "aula mensal", "locacao mensal"], nao: ["plano", "planos", "premium", "completo", "basico", "mensalidade", "guiatennis"],
-    r: () => "Em Minha ficha › Editar a ficha, na parte Modalidades, marque Aulas e/ou Locação de quadra: a parte de cada uma aparece em seguida. Logo abaixo, em \"A academia também oferece\", marque Locação para eventos, Ranking ou Projeto social: cada um ganha a sua parte em seguida (eventos e ranking com o valor e, no Premium, a foto; o projeto social com o texto de como participar) e aparece na ficha, em \"Também oferece\", com o WhatsApp para o jogador perguntar, e nos filtros da busca. Na parte Aulas: escolha para quem são (adultos, crianças ou os dois; nas crianças, uma faixa de idade para cada turma, com \"Adicionar faixa de idade\"), os formatos (individual, em dupla, em grupo) e, em cada um, os valores avulso e mensal, os dois por aula, e a foto. Na parte Locação: escolha avulsa e/ou mensal, com o valor por hora e a foto de cada uma. Cada valor pode ser um número, com os centavos depois da vírgula (ex.: 150,50), ou um intervalo (ex.: 150 a 200, que a ficha mostra como \"R$ 150 a 200\"). Cada opção aparece como um cartão na ficha, com o WhatsApp já sobre ela. Sem valor, a ficha mostra \"Sob consulta\" e o jogador combina com vocês: na aula, quando nenhum formato é escolhido ou os dois valores ficam em branco (com um preenchido, o outro em branco não aparece; para ele aparecer \"Sob consulta\", escreva 0 ou -); na locação, a avulsa ou a mensal marcada sem valor." },
+    r: () => "Em Minha ficha › Editar a ficha, na parte Modalidades, marque Aulas e/ou Locação de quadra: a parte de cada uma aparece em seguida. Logo abaixo, em \"A academia também oferece\", marque Locação para eventos, Ranking ou Projeto social: cada um ganha a sua parte em seguida (eventos e ranking com o valor e, no Premium, a foto; o projeto social com o texto de como participar) e aparece na ficha, em \"Também oferece\", com o WhatsApp para o jogador perguntar, e nos filtros da busca. Na parte Aulas: escolha para quem são (adultos, crianças ou os dois; nas crianças, uma faixa de idade para cada turma, com \"Adicionar faixa de idade\"), os formatos (individual, em dupla, em grupo) e, em cada um, os valores avulso e mensal, os dois por aula, e a foto. Na parte Locação: escolha avulsa e/ou mensal, com o valor por hora e a foto de cada uma. Cada valor pode ser um número, com os centavos depois da vírgula (ex.: 150,50), ou um intervalo (ex.: 150 a 200, que a ficha mostra como \"R$ 150 a 200\"). Cada opção aparece como um cartão na ficha, com o WhatsApp já sobre ela. Sem valor, a ficha mostra \"Sob consulta\" e o jogador combina com vocês: na aula, quando ainda não há nada escolhido (marcar Aulas já basta), quando nenhum formato é escolhido ou quando os dois valores ficam em branco (com um preenchido, o outro em branco não aparece; para ele aparecer \"Sob consulta\", escreva 0 ou -); na locação, a avulsa ou a mensal marcada sem valor." },
   { id: "pc-horario", t: "Horário", p: ["horario", "horarios", "funcionamento", "que horas"],
     r: () => "Em Minha ficha › Editar a ficha, na parte Horário: os dias e as horas em que a academia funciona." },
   { id: "pc-quadras", t: "Quadras", p: ["quadra", "quadras", "saibro", "rapida", "coberta", "piso"],

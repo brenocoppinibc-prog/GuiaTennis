@@ -117,11 +117,18 @@ const texto = (page, sel) => page.evaluate((sel) => (document.querySelector(sel)
   ok(g.a && !g.af && !g.antiga && g.c && g.f === '6-12:0', 'ao reabrir, adultos e a faixa de 6 a 12 voltam escolhidos, sem formato e sem o cartão "Aula" do preço antigo — ' + JSON.stringify(g));
 
   ok(await page.evaluate(() => !faltasDaFicha({ ...decorate(state.allCourts.find(x => x.name === 'Academia Sem Formato')), plano: 'premium', catalogo: [{ tipo: 'aula', cobranca: '', preco: '' }] }).includes('Fotos das opções')), 'no Premium, a "Aula" sem formato (sem cartão para a foto) não pede "Fotos das opções"');
-  // Aulas marcada, sem nada escolhido: a aula não aparece.
+  // Aulas marcada, sem nada escolhido ("sim, mas facilita aos parceiros"): a
+  // ficha mostra a "Aula" "Sob consulta", e a parte Aulas diz que dá para completar depois.
   await nova('Academia Sem Nada');
+  await irParte(page, 'precos');
+  const pular = await page.evaluate(() => ({ dica: document.querySelector('.cat-pular')?.innerText || '', bt: document.getElementById('reg-continuar')?.innerText || '' }));
+  ok(pular.dica === 'Se preferir, complete depois: até lá, a ficha mostra a aula como "Sob consulta".' && pular.bt === 'Pular', 'sem nada escolhido em Aulas, a dica de completar depois e o botão "Pular" — ' + JSON.stringify(pular));
+  await page.click('[data-cat-publico="adulto"]');
+  ok(!(await page.$('.cat-pular')), 'escolhendo Adultos, a dica sai');
+  await page.click('[data-cat-publico="adulto"]');
   await irParte(page, 'locacao');
   await page.click('[data-cat-cobranca="avulsa"]');
   r = await salvarEVer('Academia Sem Nada');
-  ok(r.banco === 'locacao:avulsa=consulta' && !r.cartoes.some(x => x.startsWith('Aula')) && r.cartoes.some(x => x.startsWith('Locação')), 'sem adultos nem crianças escolhidos, a aula não aparece na ficha; a locação, sim — ' + JSON.stringify(r));
+  ok(r.banco === 'locacao:avulsa=consulta' && (r.cartoes.find(x => x.startsWith('Aula')) || '').includes('Sob consulta') && r.cartoes.some(x => x.startsWith('Locação')), 'sem adultos nem crianças escolhidos, a ficha mostra a "Aula" "Sob consulta" (Aulas marcada já basta) e a locação — ' + JSON.stringify(r));
   await browser.close();
 })().catch(e => { console.error(e); process.exit(1); });

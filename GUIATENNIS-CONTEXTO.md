@@ -473,11 +473,12 @@ sozinho vira "-", "Sob consulta"), numa linha
 de aula escolhido sem valor nenhum entra "Sob consulta", sem a cobrança (como na regra 169); com um valor, a outra
 cobrança em branco não entra (0 ou - continua "Sob consulta"); a locação marcada (avulsa ou mensal) sem valor também.
 Adultos ou a faixa das crianças escolhidos **sem formato** entram como "Aula" / "Aula infantil" (com a idade) "Sob
-consulta" (tipo `aula`, que ganhou `infantil`); sem adultos nem crianças escolhidos, a aula não entra e a ficha não
-mostra a "Aula" da modalidade marcada (`opcoesPreco`: só com o `price_aula` de antes; em 01/12, as 8 publicadas com
-Aulas e sem aula no catálogo tinham `price_aula`). Saiu o aviso "Sem valor" (Alterar/Seguir) ao continuar; o aviso
+consulta" (tipo `aula`, que ganhou `infantil`). Sem adultos nem crianças escolhidos, o catálogo fica sem a aula e a
+ficha mostra a "Aula" da modalidade marcada, "Sob consulta" (`opcoesPreco`, como antes): o Breno chegou a pedir que
+não aparecesse, mas a busca por "Aulas" (pelas modalidades) contradizia; escolheu "o que mais facilita aos
+parceiros": marcar Aulas já basta, com a dica "Se preferir, complete depois…" (`.cat-pular`) e o botão "Pular". Saiu o aviso "Sem valor" (Alterar/Seguir) ao continuar; o aviso
 fica na nota embaixo dos valores ("sem formato escolhido ou sem valor nenhum…") e no chat de ajuda. O admin já
-cadastrava só com o nome (`regPedeTudo`). Teste `aula-sem-valor.js` (14); `catalogo.js` (99, com o "Continuar" da
+cadastrava só com o nome (`regPedeTudo`). Teste `aula-sem-valor.js` (16); `catalogo.js` (99, com o "Continuar" da
 edição, que já falhava, trocado por `irParaPasso`). A "Aula" sem formato não tem cartão de foto: fica fora de "Fotos das
 opções" do Premium (`faltasDaFicha`). Prévia: deploy-preview-9. Sem SQL.
 Bateria completa em 01/12: **2.793 verificações**, 10 falhas, todas iguais na `main` (de antes da 344): `avaliacao-editada`,
@@ -755,7 +756,7 @@ mesmo histórico de 23/11 e nas descrições antigas do PR (`historico/PR5-descr
 
 - 344 (01/12) — Aula e locação sem valor no catálogo ("como admin, não deixe algumas informações serem obrigatórias… ao selecionar a aula de adulto ou criança, mesmo sem colocar valor, aparecer no catálogo"): o formato sem valor nenhum entra "Sob consulta", sem a cobrança; com um valor, a outra em branco não entra; a locação marcada sem valor, "Sob consulta"; sem o aviso "Sem valor" (`valoresEmBranco`, `irAoPrimeiroValorVazio` e o "Seguir assim" saíram); `itensDaGrade` e `gradeDosItens` (a aula sem cobrança volta em branco). Teste `aula-sem-valor.js`.
 
-- 345 (01/12) — Aula sem formato ("como eu só vou preencher se tem aula para adulto ou para criança, mesmo não preenchendo os formatos deve aparecer… sob consulta. Mas avisar… Se não preencher nada, não aparece na lista"): adultos ou a faixa das crianças sem formato entram como "Aula" / "Aula infantil" "Sob consulta" (`itensDaGrade`; `gradeDosItens` lê de volta sem o cartão do preço antigo); sem nada escolhido, não entra, e `opcoesPreco` só mostra a "Aula" da modalidade com o `price_aula` de antes; o aviso vai na nota dos valores e no chat de ajuda. Teste `aula-sem-valor.js`.
+- 345 (01/12) — Aula sem formato ("como eu só vou preencher se tem aula para adulto ou para criança, mesmo não preenchendo os formatos deve aparecer… sob consulta. Mas avisar"): adultos ou a faixa das crianças sem formato entram como "Aula" / "Aula infantil" "Sob consulta" (`itensDaGrade`; `gradeDosItens` lê de volta sem o cartão do preço antigo); o aviso vai na nota dos valores e no chat de ajuda. Sem nada escolhido ("sim, mas facilita aos parceiros"), a ficha mostra a "Aula" da modalidade marcada, "Sob consulta", com a dica de completar depois; a "Aula" sem formato fica fora de "Fotos das opções". Teste `aula-sem-valor.js` (16).
 
 ## 11. WhatsApp e mensagem para as academias
 

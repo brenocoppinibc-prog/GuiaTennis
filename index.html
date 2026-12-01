@@ -3841,6 +3841,16 @@
     .pre-tela { grid-template-columns: 1fr 280px; align-items: center; gap: 40px; }
     .pre-tela:nth-of-type(even) figcaption { order: 2; }
   }
+  /* Regra 347: academia que já está no Guia (cadastro) e a lista "Para cadastrar" do Admin. */
+  .reg-repetida { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; padding: 10px 12px; border: 1px solid rgba(192,57,43,0.35); border-radius: 12px; background: rgba(192,57,43,0.06); font-size: 14px; line-height: 1.45; }
+  .reg-repetida p { margin: 0; }
+  .reg-repetida p + p { margin-top: 2px; color: var(--muted); }
+  .reg-repetida .inline-link { display: inline-block; margin-top: 6px; font-weight: 700; }
+  .reg-repetida svg { flex-shrink: 0; margin-top: 2px; }
+  .mapa-bloco .mapa-busca { margin-top: 18px; }
+  .mapa-resumo { margin: 18px 0 4px; font-size: 15px; color: var(--muted); }
+  .mapa-resumo strong { color: var(--text); }
+  .mapa-fora { display: inline-block; margin-top: 10px; font-size: 13px; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -12971,9 +12981,11 @@ function mensagemDaPessoa(nova) {
 function numeroBonito(n) {
   return Number(n || 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 }
+// "01/12" de "2026-12-01" (ou de uma data com hora). Havia duas funções com este nome (a da viagem embaixo
+// valia para as duas e quebrava com a data com hora); ficou uma só (01/12/2026, regra 347).
 function diaCurto(iso) {
-  const [a, m, d] = String(iso).slice(0, 10).split("-");
-  return `${d}/${m}`;
+  const [, m, d] = String(iso || "").slice(0, 10).split("-");
+  return d && m ? `${d}/${m}` : "";
 }
 // Variação contra o período anterior, como "+20%" do Google Business.
 function variacao(agora, antes) {
@@ -18973,10 +18985,6 @@ function somarDias(iso, n) {
   const [a, m, d] = iso.split("-").map(Number);
   return diaISO(new Date(a, m - 1, d + n));
 }
-function diaCurto(iso) {
-  const [, m, d] = String(iso || "").split("-");
-  return d && m ? `${d}/${m}` : "";
-}
 // Viagens que ainda não acabaram, da mais próxima para a mais distante.
 function lerViagens() {
   const lista = lerDaConta("viagens", []);
@@ -23518,14 +23526,43 @@ function consultaMapa(lat, lng, raioKm) {
   return `[out:json][timeout:25];(nwr["sport"~"tennis"]["name"](${perto});nwr["leisure"="sports_centre"]["name"~"t[eê]nis",i](${perto}););out tags center 150;`;
 }
 
-async function pedirMapa(consulta) {
+// Regra 347: a cidade de São Paulo inteira, pelo retângulo dela (mais leve que procurar a área pelo nome); se não
+// voltar de uma vez, em 4 partes, uma de cada vez.
+const MAPA_CIDADE = { nome: "São Paulo", caixa: [-24.01, -46.83, -23.36, -46.36] };
+const MAPA_ESPERA_CIDADE = 45000;
+const MAPA_POR_VEZ = 30;
+const MAPA_FORA_KEY = "guiatennis_mapa_fora_v1";
+function consultaMapaNaCaixa([sul, oeste, norte, leste]) {
+  const caixa = `${sul},${oeste},${norte},${leste}`;
+  return `[out:json][timeout:60];(nwr["sport"~"tennis"]["name"](${caixa});nwr["leisure"="sports_centre"]["name"~"t[eê]nis",i](${caixa}););out tags center 500;`;
+}
+// O nome sem as palavras que toda academia tem ("Academia", "Tennis", "Arena"…), para achar a mesma com outro nome.
+const PALAVRAS_COMUNS_DO_NOME = new Set(["academia", "academy", "tenis", "tennis", "de", "da", "do", "das", "dos", "e", "arena", "center", "centro", "escola", "quadra", "quadras", "sport", "sports", "esporte", "esportes", "the", "clube", "club"]);
+function nucleoDoNome(n) {
+  return nomeComparavel(n).split(" ").filter(p => p && !PALAVRAS_COMUNS_DO_NOME.has(p)).join(" ");
+}
+function nomesParecidos(a, b) {
+  const x = nucleoDoNome(a), y = nucleoDoNome(b);
+  if (!x || !y) return nomeComparavel(a) === nomeComparavel(b) && !!nomeComparavel(a);
+  if (x === y) return true;
+  const [curto, longo] = x.length <= y.length ? [x, y] : [y, x];
+  return curto.length >= 4 && ` ${longo} `.includes(` ${curto} `);
+}
+function mapaForaLer() {
+  try { return new Set(JSON.parse(localStorage.getItem(MAPA_FORA_KEY) || "[]")); } catch { return new Set(); }
+}
+function mapaForaGravar(osm) {
+  try { const fora = mapaForaLer(); fora.add(osm); localStorage.setItem(MAPA_FORA_KEY, JSON.stringify([...fora].slice(-500))); } catch { /* sem espaço: some só nesta visita */ }
+}
+
+async function pedirMapa(consulta, espera = MAPA_ESPERA) {
   const motivos = [];
   const cortes = [];
   try {
     return await Promise.any(POI_SERVIDORES.map((url, i) => {
       const corte = new AbortController();
       cortes.push(corte);
-      return pedirOverpass(url, consulta, i === 0 ? "POST" : "GET", corte, MAPA_ESPERA).catch(e => {
+      return pedirOverpass(url, consulta, i === 0 ? "POST" : "GET", corte, espera).catch(e => {
         motivos.push(`${url.replace(/^https:\/\//, "").split("/")[0]}: ${e.message}`);
         throw e;
       });
@@ -23557,6 +23594,8 @@ function candidatosDoMapa(elementos) {
     const chave = `${nomeComparavel(nome)}|${lat.toFixed(3)}|${lng.toFixed(3)}`;
     if (vistos.has(chave)) return;
     vistos.add(chave);
+    // Cada quadra do mesmo lugar pode estar no mapa separada: uma vez só (mesmo nome a até 500 m).
+    if (itens.some(x => nomeComparavel(x.name) === nomeComparavel(nome) && haversineKm(x.lat, x.lng, lat, lng) < 0.5)) return;
     itens.push({
       osm: `${el.type}/${el.id}`,
       name: nome, lat, lng,
@@ -23566,23 +23605,42 @@ function candidatosDoMapa(elementos) {
       phone: t.phone || t["contact:phone"] || t["contact:whatsapp"] || "",
       site: t.website || t["contact:website"] || "",
       instagram: t["contact:instagram"] || "",
+      publica: /\b(parque|pra[cç]a|ceu|centro esportivo|cde|cdc)\b/i.test(nome) || t.access === "public",
     });
   });
   return itens.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }
 
 // Tira o que já está no guia (publicada ou pendente): a menos de 200 m ou
-// com o mesmo nome.
+// com o nome parecido (regra 347: sem "Academia", "Tennis" e afins) a até
+// 2 km (a mesma rede em outro bairro é outra academia); e o que o admin
+// marcou como "Não é academia".
+function mesmaAcademia(nome, lat, lng, c, raioDoPonto) {
+  const km = typeof lat === "number" && typeof c.lat === "number" && typeof c.lng === "number" ? haversineKm(lat, lng, c.lat, c.lng) : null;
+  return (km !== null && km < raioDoPonto) || (nomesParecidos(nome, c.name) && (km === null || km < 2));
+}
+function jaNoGuia(i) {
+  return [...(state.allCourts || []), ...(state.pending || [])].find(c => mesmaAcademia(i.name, i.lat, i.lng, c, 0.2)) || null;
+}
 function foraDoGuia(candidatos) {
-  const noGuia = [...state.allCourts, ...(state.pending || [])];
-  return (candidatos || []).filter(i => {
-    const nome = nomeComparavel(i.name);
-    return !noGuia.some(c => {
-      const perto = typeof c.lat === "number" && typeof c.lng === "number" && haversineKm(i.lat, i.lng, c.lat, c.lng) < 0.2;
-      const n = nomeComparavel(c.name);
-      return perto || (n && (n === nome || (n.length > 5 && nome.includes(n)) || (nome.length > 5 && n.includes(nome))));
-    });
-  });
+  const fora = mapaForaLer();
+  return (candidatos || []).filter(i => !fora.has(i.osm) && !jaNoGuia(i));
+}
+// "Não preencher igual" (regra 347): academia nova parecida com uma que já está no Guia, a menos de 100 m do ponto
+// do mapa ou com o nome parecido a até 2 km (sem o ponto, só pelo nome). Vale para o admin e para o Parceiros.
+function academiasJaNoGuia(f) {
+  if (!f || f.__editingId || ehPublica(f) || !String(f.name || "").trim()) return [];
+  const lista = [...(state.allCourts || []), ...(isAdmin ? (state.pending || []) : [])];
+  return lista.filter(c => c && !ehPublica(c) && mesmaAcademia(f.name, f.__lat, f.__lng, c, 0.1)).slice(0, 3);
+}
+function avisoDeRepetidaHtml(f) {
+  const r = academiasJaNoGuia(f);
+  if (!r.length) return "";
+  return `<div class="reg-repetida">${icon('warning', 15, 'var(--red)')}<div>
+      <p><strong>Já está no GuiaTennis:</strong> ${r.map(c => `${esc(c.name)}${c.bairro ? ` (${esc(c.bairro)})` : ""}`).join(", ")}.</p>
+      <p>Confira antes de cadastrar, para não repetir.</p>
+      <a class="inline-link" href="${caminhoDaFicha(r[0])}" target="_blank" rel="noreferrer">Ver a ficha</a>
+    </div></div>`;
 }
 
 // CEP pelo ViaCEP; bairro, cidade ou endereço pelo mapa aberto — o mesmo
@@ -23594,12 +23652,63 @@ async function pontoDaRegiao(regiao) {
   catch { return geocodeAddress(regiao); }
 }
 
+async function carregarCidadeNoMapa() {
+  if (!isAdmin || (state.mapa || {}).status === "carregando") return;
+  const redesenhar = () => { if (state.showAdminPanel || state.page === "admin") render(); };
+  state.mapa = { ...(state.mapa || {}), modo: "cidade", regiao: "", status: "carregando", itens: [], erro: "", parte: "", mostrar: MAPA_POR_VEZ, incompleta: false };
+  redesenhar();
+  const [sul, oeste, norte, leste] = MAPA_CIDADE.caixa;
+  let elementos = [];
+  let incompleta = false;
+  try {
+    elementos = (await pedirMapa(consultaMapaNaCaixa(MAPA_CIDADE.caixa), MAPA_ESPERA_CIDADE)).elements || [];
+  } catch {
+    const meioLat = (sul + norte) / 2, meioLng = (oeste + leste) / 2;
+    const partes = [[sul, oeste, meioLat, meioLng], [sul, meioLng, meioLat, leste], [meioLat, oeste, norte, meioLng], [meioLat, meioLng, norte, leste]];
+    let falhas = 0;
+    for (let k = 0; k < partes.length; k++) {
+      state.mapa = { ...state.mapa, parte: `${k + 1} de ${partes.length}` };
+      redesenhar();
+      try { elementos.push(...((await pedirMapa(consultaMapaNaCaixa(partes[k]), MAPA_ESPERA_CIDADE)).elements || [])); }
+      catch { falhas++; }
+    }
+    if (falhas === partes.length) { state.mapa = { ...state.mapa, status: "erro", erro: "mapa", parte: "" }; redesenhar(); return; }
+    incompleta = falhas > 0;
+  }
+  const itens = candidatosDoMapa(elementos).map(it => ({ ...it, cidade: it.cidade || MAPA_CIDADE.nome }));
+  state.mapa = { ...state.mapa, status: "ok", itens, parte: "", incompleta };
+  redesenhar();
+}
+
+// O "Cadastrar" da lista: o formulário do admin já com o nome, o endereço, o ponto e os contatos do mapa (o
+// endereço que o mapa não tem vem do ponto). O admin confere, completa o básico e publica.
+async function cadastrarDoMapa(osm) {
+  const i = ((state.mapa && state.mapa.itens) || []).find(x => x.osm === osm);
+  if (!i) return;
+  let end = { rua: i.rua, numero: i.numero, bairro: i.bairro, cidade: i.cidade, cep: i.cep };
+  if (!end.rua || !end.bairro) {
+    try {
+      const r = await Promise.race([enderecoDoPonto(i.lat, i.lng), new Promise((_, nao) => setTimeout(() => nao(new Error("demorou")), 5000))]);
+      end = { rua: end.rua || r.rua, numero: end.numero || r.numero, bairro: end.bairro || r.bairro, cidade: end.cidade || r.cidade, cep: end.cep || r.cep };
+    } catch { /* abre com o que o mapa tem; o admin completa */ }
+  }
+  const tel = whatsappDe(i.phone);
+  window.__form = { name: i.name, cep: (end.cep || "").replace(/\D/g, ""), address: end.rua || "", numero: end.numero || "", complemento: "", bairro: end.bairro || "", cidade: end.cidade || "",
+    quadras: {}, amenities: [], modalidades: [], priceAula: "", priceLocacao: "", phone: tel && whatsappValido(tel) ? tel : "", instagram: i.instagram || "", site: i.site || "",
+    photos: [], politica: {}, acesso: {}, horario: {}, tipo: i.publica ? "publica" : "academia", comoUsar: "",
+    __lat: i.lat, __lng: i.lng, __pontoDoMapa: true };
+  state.showRegister = true;
+  state.registerStatus = "idle";
+  state.regPasso = 0;
+  render();
+}
+
 async function carregarMapaAberto() {
   const m = state.mapa || {};
   const regiao = (m.regiao || "").trim();
   const raio = m.raio || 5;
   if (!isAdmin || !regiao || m.status === "carregando") return;
-  state.mapa = { ...m, status: "carregando", itens: [], erro: "" };
+  state.mapa = { ...m, modo: "regiao", status: "carregando", itens: [], erro: "", mostrar: MAPA_POR_VEZ, incompleta: false };
   render();
   let ponto;
   try {
@@ -23637,34 +23746,6 @@ async function enderecoDoPonto(lat, lng) {
   };
 }
 
-async function adicionarDoMapa(osm) {
-  const item = ((state.mapa && state.mapa.itens) || []).find(i => i.osm === osm);
-  if (!item) return;
-  let end = { rua: item.rua, numero: item.numero, bairro: item.bairro, cidade: item.cidade, cep: item.cep };
-  if (!end.rua || !end.bairro || !end.cidade) {
-    try {
-      const r = await enderecoDoPonto(item.lat, item.lng);
-      end = { rua: end.rua || r.rua, numero: end.numero || r.numero, bairro: end.bairro || r.bairro, cidade: end.cidade || r.cidade, cep: end.cep || r.cep };
-    } catch { /* entra sem endereço escrito; o admin completa na edição */ }
-  }
-  const rua = [end.rua, end.numero].filter(Boolean).join(", ");
-  const corpo = {
-    name: item.name,
-    address: end.rua, numero: end.numero, bairro: end.bairro, cidade: end.cidade,
-    endereco: [rua, [end.bairro, end.cidade].filter(Boolean).join(", ")].filter(Boolean).join(" - "),
-    lat: item.lat, lng: item.lng,
-    phone: (item.phone || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, ""),
-    site: item.site, instagram: item.instagram,
-    source: "osm", status: "pending", confirmada: false,
-  };
-  let { error } = await sb.from('academias').insert(corpo);
-  if (error && faltaColunaNova(error)) {
-    delete corpo.confirmada;
-    ({ error } = await sb.from('academias').insert(corpo));
-  }
-  if (error) throw error;
-  await loadEverything();
-}
 
 // Convite que o Breno manda, ele mesmo, para a academia achada no mapa.
 function conviteAcademia(nome) {
@@ -23679,41 +23760,52 @@ function whatsappDe(telefone) {
 function blocoMapaAberto() {
   const m = state.mapa || {};
   const raio = m.raio || 5;
-  const itens = m.status === "ok" ? foraDoGuia(m.itens) : [];
+  const cidade = m.modo === "cidade";
+  const todos = m.status === "ok" ? (m.itens || []) : [];
+  const itens = foraDoGuia(todos);
+  const noGuia = todos.filter(i => jaNoGuia(i)).length;
+  const mostrar = m.mostrar || MAPA_POR_VEZ;
+  const carregando = m.status === "carregando";
   return `
     <div class="mapa-bloco">
-      <p class="sheet-title display" style="font-size:18px;margin-top:28px">Academias no mapa que ainda não estão no Guia</p>
-      <p class="subtitle" style="margin-top:4px">Do OpenStreetMap, o mapa aberto. Digite uma região e fale com cada academia antes de adicionar.</p>
+      <h2 class="adm-h2">Academias para cadastrar</h2>
+      <p class="adm-nota">Do OpenStreetMap, o mapa aberto: as academias de tênis que ainda não estão no Guia, sem clubes, condomínios e escolas. Toque em "Cadastrar" para abrir a ficha já com o nome, o endereço, o ponto e o telefone do mapa.</p>
+      <button type="button" class="cta-btn cta-primary adm-botao" id="mapa-cidade" ${carregando ? "disabled" : ""}>${carregando && cidade ? `${bolaGirando(16)} Procurando em São Paulo${m.parte ? ` (parte ${m.parte})` : ""}…` : `${icon('search', 15, '#fff')} Ver a cidade de São Paulo inteira`}</button>
       <form id="mapa-form" class="mapa-busca" autocomplete="off">
-        <input class="form-field" id="mapa-regiao" placeholder="Bairro, cidade ou CEP" value="${esc(m.regiao || "")}" />
+        <label class="field-label" for="mapa-regiao">Ou procure perto de uma região</label>
+        <input class="form-field" id="mapa-regiao" placeholder="Bairro, cidade ou CEP" value="${esc(m.modo === "regiao" ? m.regiao || "" : "")}" style="margin-top:0" />
         <div class="chip-row" style="margin-top:8px">
           ${MAPA_RAIOS.map(r => `<button type="button" class="chip small ${raio === r ? "active" : ""}" data-mapa-raio="${r}">Até ${r} km</button>`).join("")}
         </div>
-        <button type="submit" class="cta-btn cta-primary" style="margin-top:10px" ${m.status === "carregando" ? "disabled" : ""}>${m.status === "carregando" ? bolaGirando(16) + " Procurando no mapa…" : "Procurar academias"}</button>
+        <button type="submit" class="cta-btn cta-secondary" style="margin-top:10px" ${carregando ? "disabled" : ""}>${carregando && !cidade ? bolaGirando(16) + " Procurando no mapa…" : "Procurar academias"}</button>
       </form>
       ${m.status === "erro" ? `<p class="pending-detail" style="margin-top:12px">${m.erro === "regiao"
         ? "Não achei essa região. Escreva o bairro e a cidade, por exemplo: Moema, São Paulo."
-        : "O mapa está lento agora. Espere um pouco e toque em Procurar academias de novo."}</p>` : ""}
-      ${m.status === "ok" ? `<p class="pending-detail" style="margin-top:12px">${itens.length ? `${itens.length} ${plural(itens.length, "academia", "academias")} até ${raio} km de ${esc(m.regiao)}, da mais perto para a mais longe.` : `Nenhuma academia de tênis nova no mapa até ${raio} km de ${esc(m.regiao)}. Tente um raio maior ou outra região.`}</p>` : ""}
-      ${itens.slice(0, 40).map(i => {
+        : "O mapa aberto está lento agora. Espere um pouco e tente de novo."}</p>` : ""}
+      ${m.status === "ok" ? `<p class="mapa-resumo">${itens.length
+        ? `<strong>${itens.length} ${plural(itens.length, "academia para cadastrar", "academias para cadastrar")}</strong> ${cidade ? "na cidade de São Paulo" : `até ${raio} km de ${esc(m.regiao)}, da mais perto para a mais longe`}`
+        : `<strong>Nenhuma academia para cadastrar</strong> ${cidade ? "na cidade de São Paulo" : `até ${raio} km de ${esc(m.regiao)}`}`}${noGuia ? ` · ${noGuia} do mapa já ${noGuia === 1 ? "está" : "estão"} no Guia` : ""}.</p>
+        ${m.incompleta ? `<p class="adm-nota">Uma parte da cidade não respondeu agora; toque em "Ver a cidade de São Paulo inteira" de novo daqui a pouco para completar a lista.</p>` : ""}` : ""}
+      ${itens.slice(0, mostrar).map(i => {
         const wa = whatsappDe(i.phone);
         const endereco = [[i.rua, i.numero].filter(Boolean).join(", "), i.bairro, i.cidade].filter(Boolean).join(" - ");
         const google = `https://www.google.com/search?q=${encodeURIComponent([i.name, i.bairro || i.cidade || m.regiao, "tênis"].filter(Boolean).join(" "))}`;
         return `
         <div class="pending-item">
           <p class="pending-name display">${esc(i.name)}</p>
-          <p class="pending-detail">${esc(endereco || "Endereço a completar")} · ${distanceText(i.km)}</p>
-          <p class="pending-detail">${wa ? `WhatsApp/telefone: ${esc(i.phone)}` : "Sem telefone no mapa"}</p>
+          <p class="pending-detail">${esc(endereco || "Endereço a completar")}${typeof i.km === "number" ? ` · ${distanceText(i.km)}` : ""}</p>
+          <p class="pending-detail">${wa ? `WhatsApp/telefone: ${esc(i.phone)}` : "Sem telefone no mapa"}${i.publica ? " · Parece quadra pública" : ""}</p>
           <div class="mapa-acoes">
-            ${wa ? `<a class="cta-btn cta-primary" href="https://wa.me/55${wa}?text=${encodeURIComponent(conviteAcademia(i.name))}" target="_blank" rel="noreferrer">${icon('whatsapp', 15, '#fff')} Chamar no WhatsApp</a>`
+            <button type="button" class="cta-btn cta-primary" data-mapa-cadastrar="${esc(i.osm)}">${icon('plus', 15, '#fff')} ${i.publica ? "Cadastrar como quadra pública" : "Cadastrar"}</button>
+            ${wa ? `<a class="cta-btn cta-secondary" href="https://wa.me/55${wa}?text=${encodeURIComponent(conviteAcademia(i.name))}" target="_blank" rel="noreferrer">${icon('whatsapp', 15, 'var(--green)')} Chamar no WhatsApp</a>`
                  : `<a class="cta-btn cta-secondary" href="${google}" target="_blank" rel="noreferrer">${icon('search', 15, 'var(--green)')} Procurar o telefone</a>`}
-            <button class="cta-btn cta-secondary" data-mapa-add="${esc(i.osm)}">Adicionar como pendente</button>
             <a class="cta-btn cta-secondary" href="https://www.openstreetmap.org/${esc(i.osm)}" target="_blank" rel="noreferrer">Ver no mapa</a>
           </div>
+          <button type="button" class="inline-link mapa-fora" data-mapa-fora="${esc(i.osm)}">Não é academia</button>
         </div>`;
       }).join("")}
-      ${itens.length > 40 ? `<p class="footnote">Mostrando as 40 mais perto de ${itens.length}.</p>` : ""}
-      <p class="footnote" style="margin-top:12px">Dados © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">colaboradores do OpenStreetMap</a>. Telefone que não estiver no mapa: procure um por um, no site ou perfil da própria academia.</p>
+      ${itens.length > mostrar ? `<button type="button" class="cta-btn cta-secondary adm-botao" id="mapa-mais">Mostrar mais ${Math.min(MAPA_POR_VEZ, itens.length - mostrar)} (de ${itens.length})</button>` : ""}
+      <p class="footnote" style="margin-top:12px">Dados © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">colaboradores do OpenStreetMap</a>. O mapa aberto não tem todas as academias: as que faltarem, cadastre em Academias › Adicionar academia. Telefone que não estiver no mapa: procure no site ou no perfil da própria academia.</p>
     </div>`;
 }
 
@@ -26630,6 +26722,7 @@ function regPontoHtml(f) {
   const tem = typeof f.__lat === "number" && typeof f.__lng === "number";
   const situacao = f.__pontoManual ? "✓ Ponto ajustado por você."
     : f.__pontoAtual ? "É o ponto que aparece hoje na ficha. Se não for a entrada, arraste o alfinete ou toque no lugar certo."
+    : f.__pontoDoMapa ? "Ponto do mapa aberto. Se não for a entrada, arraste o alfinete ou toque no lugar certo."
     : f.__pontoExato ? "Achado pelo número. Se não for a entrada, arraste o alfinete ou toque no lugar certo."
     : "O mapa não achou o número exato: arraste o alfinete ou toque na entrada da academia.";
   return `
@@ -26654,7 +26747,7 @@ async function buscarPontoDaFicha() {
   try {
     const g = await geocodeFormAddress(f);
     if (g.grosso) throw new Error("só o bairro");
-    Object.assign(f, { __lat: g.lat, __lng: g.lng, __pontoExato: !!g.exato, __pontoManual: false, __pontoAtual: false });
+    Object.assign(f, { __lat: g.lat, __lng: g.lng, __pontoExato: !!g.exato, __pontoManual: false, __pontoAtual: false, __pontoDoMapa: false });
   } catch (e) {
     state.regPontoErro = "Não achei esse endereço no mapa. Confira a rua, o número e a cidade.";
   }
@@ -26665,7 +26758,7 @@ async function buscarPontoDaFicha() {
 function moverPontoDaFicha(lat, lng) {
   const f = window.__form;
   if (!f || !isFinite(lat) || !isFinite(lng)) return;
-  Object.assign(f, { __lat: lat, __lng: lng, __pontoManual: true, __pontoAtual: false });
+  Object.assign(f, { __lat: lat, __lng: lng, __pontoManual: true, __pontoAtual: false, __pontoDoMapa: false });
   const s = document.getElementById("reg-ponto-s");
   if (s) { s.textContent = "✓ Ponto ajustado por você."; s.classList.add("ok"); }
 }
@@ -27059,6 +27152,7 @@ function regPassoHtml(id, f, obrigatorio) {
         <textarea class="form-field" id="f-como-usar" rows="3" maxlength="${COMO_USAR_MAX}" style="resize:none;margin-top:0" placeholder="Ex.: chegue e jogue; nos fins de semana, agende no parque. Leve a própria rede.">${esc(f.comoUsar || "")}</textarea>` : ""}
         <label class="field-label" for="f-name">${ehPublica(f) ? "Nome do lugar" : "Nome da academia"}</label>
         <input class="form-field" id="f-name" placeholder="Nome da academia/quadra *" value="${esc(f.name)}" style="margin-top:0" />
+        ${!isEditing ? `<div id="reg-repetida">${avisoDeRepetidaHtml(f)}</div>` : ""}
         <p class="field-label">Endereço</p>
         ${!isEditing ? `<input class="form-field" id="f-cep" inputmode="numeric" placeholder="CEP" value="${esc(f.cep || '')}" style="margin-top:0" />` : ""}
         <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px">
@@ -28609,7 +28703,9 @@ function mensagemParaGuardar(m, ultima) {
 }
 // O que volta do banco passa pelo mesmo filtro: só caminhos e assuntos que o
 // chat conhece.
-function mensagemDoBanco(m) {
+// Antes "mensagemDoBanco", o mesmo nome da função das mensagens de erro do banco: esta valia para as duas, e o
+// convite e o acesso da academia mostravam o texto genérico em vez da regra do banco (01/12/2026, regra 347).
+function mensagemDoChatGuardada(m) {
   if (m && m.de === "equipe" && typeof m.texto === "string" && typeof m.id === "string") return { de: "equipe", id: m.id, texto: m.texto.slice(0, 2000), em: m.em || null };
   if (!m || (m.de !== "eu" && m.de !== "gt") || typeof m.texto !== "string") return null;
   const out = { de: m.de, texto: m.texto.slice(0, 2000) };
@@ -28620,7 +28716,7 @@ function mensagemDoBanco(m) {
   return out;
 }
 function conversaDoBanco(r) {
-  const msgs = r && Array.isArray(r.mensagens) ? r.mensagens.map(mensagemDoBanco).filter(Boolean) : [];
+  const msgs = r && Array.isArray(r.mensagens) ? r.mensagens.map(mensagemDoChatGuardada).filter(Boolean) : [];
   if (!r || !r.id || !msgs.length) return null;
   return { id: r.id, titulo: String(r.titulo || "").slice(0, 80) || "Conversa", msgs, em: r.atualizada_em, resolvida: r.resolvida === true };
 }
@@ -30088,6 +30184,9 @@ const ADMIN_ABAS = [
   { aba: "avisos", t: "Avisos", ic: "sino", sub: "Tudo o que falta você fazer e todos os avisos que chegaram para você." },
   { aba: "pendencias", t: "Pendências", ic: "clipboard", sub: "Academias para aprovar ou reabrir, pedidos, WhatsApp, problemas, denúncias, fichas paradas e academias que fecharam." },
   { aba: "academias", t: "Academias", ic: "predio", sub: "Todas as academias do Guia: situação, plano, nota e movimento dos últimos 30 dias." },
+  // Regra 347 (01/12/2026: "preciso que funcione uma lista de academias de SP que não estão no site e não preencher
+  // igual"), como o "Adicionar empresa" do Google Maps, que confere se o lugar já existe antes de criar outro.
+  { aba: "cadastrar", t: "Para cadastrar", ic: "plus", sub: "As academias de tênis do mapa aberto que ainda não estão no Guia. Cadastre cada uma sem repetir." },
   { aba: "acessos", t: "Acessos ao Parceiros", ic: "key", sub: "Quem administra cada academia no GuiaTennis Parceiros." },
   { aba: "jogadores", t: "Contas de jogador", ic: "pessoa", sub: "Quem tem conta no GuiaTennis, os avisos ligados e as buscas salvas." },
   // Um lugar só para os e-mails das contas excluídas (pedido do Breno em
@@ -30117,7 +30216,7 @@ const ADMIN_ABAS = [
   // Falhas do site (pedido do Breno em 11/10/2026: "eu preciso saber em
   // algum lugar se alguma ação do site apresentou falha ou não").
   { aba: "falhas", t: "Falhas do site", ic: "warning", sub: "O que não funcionou para quem usa o site." },
-  { aba: "ferramentas", t: "Ferramentas", ic: "ajustes", sub: "QR code do site, coordenadas do mapa e academias do mapa aberto." },
+  { aba: "ferramentas", t: "Ferramentas", ic: "ajustes", sub: "QR code do site e coordenadas do mapa." },
 ];
 function abaDoAdmin(aba) {
   return ADMIN_ABAS.some(x => x.aba === aba) ? aba : "inicio";
@@ -31508,7 +31607,6 @@ function admFerramentasHtml() {
       ${state.localizando ? `<p class="adm-nota">Colocando no mapa: ${state.localizando.feito} de ${state.localizando.total}…</p>` : ""}
       ${!state.localizando && (state.naoLocalizadas || []).length ? `<p class="adm-nota">Não achei no mapa: <strong>${esc(state.naoLocalizadas.join(", "))}</strong>. Confira o endereço em "Editar" e salve.</p>` : ""}
     </section>
-    <section class="adm-bloco">${blocoMapaAberto()}</section>
     <section class="adm-bloco">
       <h2 class="adm-h2">Banco de dados</h2>
       <p class="adm-nota">${USANDO_BANCO_DE_TESTE ? "Este site está no banco de teste: nada daqui aparece no guiatennis.com.br." : "Este site está no banco de verdade (guiatennis.com.br)."} O SQL novo entra sozinho pelo GitHub: no banco de teste com o PR, no de verdade quando o PR sobe.</p>
@@ -31878,6 +31976,7 @@ function renderPainelAdmin() {
     inicio: admInicioHtml, metas: admMetasHtml, avisos: admAvisosHtml, pendencias: admPendenciasHtml, academias: admAcademiasHtml,
     jogadores: admJogadoresHtml, excluidas: admExcluidasHtml, avaliacoes: admAvaliacoesHtml, acessos: admAcessosHtml, estatisticas: () => `<section class="adm-bloco adm-estat">${conteudoDasEstatisticas()}</section>`,
     percursos: () => `<section class="adm-bloco">${conteudoDosPercursos()}</section>`, emails: admEmailsHtml, nota: admNotaHtml, chat: admChatHtml, compras: admComprasHtml, leiloes: admLeiloesHtml, falhas: admFalhasHtml, ferramentas: admFerramentasHtml,
+    cadastrar: () => `<section class="adm-bloco">${blocoMapaAberto()}</section>`,
   }[aba]();
   const item = (x) => `<a href="/admin${x.aba === "inicio" ? "" : "/" + x.aba}" class="adm-nav-i ${x.aba === aba ? "ativo" : ""}" data-adm-aba="${x.aba}" ${x.aba === aba ? 'aria-current="page"' : ""}>${icon(x.ic, 18, 'currentColor')}<span>${x.t}</span>${contagem[x.aba] ? `<span class="adm-nav-n">${contagem[x.aba]}</span>` : ""}</a>`;
   return `
@@ -33441,14 +33540,19 @@ function attachEvents() {
       if ((state.mapa.regiao || "").trim()) carregarMapaAberto(); else render();
     };
   });
-  document.querySelectorAll("[data-mapa-add]").forEach(el => {
+  const mapaCidade = document.getElementById("mapa-cidade");
+  if (mapaCidade) mapaCidade.onclick = () => carregarCidadeNoMapa();
+  const mapaMais = document.getElementById("mapa-mais");
+  if (mapaMais) mapaMais.onclick = () => { state.mapa = { ...state.mapa, mostrar: (state.mapa.mostrar || MAPA_POR_VEZ) + MAPA_POR_VEZ }; render(); };
+  document.querySelectorAll("[data-mapa-cadastrar]").forEach(el => {
     el.onclick = async () => {
       el.disabled = true;
-      el.textContent = "Adicionando...";
-      try { await adicionarDoMapa(el.dataset.mapaAdd); }
-      catch (e) { avisarFalha("adicionar a academia do mapa aberto", e, "Não foi possível adicionar: " + (e.message || e)); }
-      render();
+      el.innerHTML = `${bolaGirando(15)} Abrindo…`;
+      await cadastrarDoMapa(el.dataset.mapaCadastrar);
     };
+  });
+  document.querySelectorAll("[data-mapa-fora]").forEach(el => {
+    el.onclick = () => { mapaForaGravar(el.dataset.mapaFora); mostrarPush("Tirado da lista."); render(); };
   });
   document.querySelectorAll("[data-reject]").forEach(el => {
     el.onclick = async () => {
@@ -34026,7 +34130,12 @@ function bindFormField(id, key) {
     // Mudou o endereço: o ponto que o mapa achou antes não vale mais (o
     // que a academia arrastou fica, até ela pedir de novo).
     if (["address", "numero", "bairro", "cidade"].includes(key) && !f.__pontoManual && typeof f.__lat === "number") {
-      Object.assign(f, { __lat: null, __lng: null, __pontoExato: false, __pontoAtual: false });
+      Object.assign(f, { __lat: null, __lng: null, __pontoExato: false, __pontoAtual: false, __pontoDoMapa: false });
+    }
+    // Regra 347: o aviso de academia que já está no Guia acompanha o nome e o endereço.
+    if (["name", "address", "numero", "bairro", "cidade"].includes(key)) {
+      const caixa = document.getElementById("reg-repetida");
+      if (caixa) caixa.innerHTML = avisoDeRepetidaHtml(f);
     }
   };
 }
@@ -34251,6 +34360,15 @@ function montarEndereco(f) {
 // plano (precisaEscolherPlano) — uma vez; a escolha fica em __planoEscolhido.
 function enviarFormulario() {
   const f = window.__form;
+  // Regra 347 ("não preencher igual"): academia nova parecida com uma do Guia pergunta antes de salvar.
+  const parecida = !f.__editingId && !f.__repetidaOk && academiasJaNoGuia(f)[0];
+  if (parecida) {
+    mostrarEscolha(`${parecida.name} já está no GuiaTennis. Cadastrar mesmo assim?`, [
+      { t: "Ver a ficha", fn: () => window.open(caminhoDaFicha(parecida), "_blank", "noopener") },
+      { t: "Cadastrar mesmo assim", fn: () => { f.__repetidaOk = true; enviarFormulario(); } },
+    ]);
+    return;
+  }
   // Fora da revisão, salvar leva à prévia da ficha; só ali salva de verdade.
   if (!state.regPlanoTela && regPassoAtual().i < REG_PASSOS.length - 1) { irParaPasso(REG_PASSOS.length - 1, false); return; }
   // Faltando o obrigatório, o envio segue e cobra o que falta, como antes;

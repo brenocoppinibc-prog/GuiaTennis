@@ -67,23 +67,23 @@ const abrirFicha = (page, id) => page.evaluate((id) => {
   ok(up.confirmada === true, 'marcar "confirmadas pela academia" grava confirmada — ' + up.confirmada);
   await browser.close();
 
-  // Admin: procura por região no mapa aberto, sem clube e sem o que já está no guia
-  // O mapa aberto fica nas Ferramentas do painel do admin (06/10/2026).
+  // Admin: procura por região no mapa aberto, sem clube e sem o que já está no guia.
+  // Desde a regra 347 (01/12/2026), na aba "Para cadastrar", com "Cadastrar" já preenchido.
   ({ browser, page } = await abrir({ admin: true, overpass: MAPA }));
   // Sem a faixa "Modo admin" (08/10/2026): o painel abre pelo menu.
   await page.click('#menu-btn');
   await page.click('.menu-drawer [data-menu="painel-admin"]');
   await page.waitForTimeout(200);
   await page.click('#adm-menu-btn');
-  await page.click('.adm-nav [data-adm-aba="ferramentas"]');
+  await page.click('.adm-nav [data-adm-aba="cadastrar"]');
   await page.waitForTimeout(400);
   let nomes = await page.evaluate(() => [...document.querySelectorAll('.mapa-bloco .pending-name')].map(e => e.innerText.trim()));
-  ok(!nomes.length && await page.isVisible('#mapa-regiao'), 'painel abre sem consultar o mapa, com o campo da região');
+  ok(!nomes.length && await page.isVisible('#mapa-regiao') && await page.isVisible('#mapa-cidade'), 'a aba abre sem consultar o mapa, com "Ver a cidade de São Paulo inteira" e o campo da região');
   await page.fill('#mapa-regiao', 'Pinheiros');
   await page.click('#mapa-form button[type=submit]');
   await page.waitForTimeout(1500);
   nomes = await page.evaluate(() => [...document.querySelectorAll('.mapa-bloco .pending-name')].map(e => e.innerText.trim()));
-  ok(nomes.join() === 'Academia Nova de Tênis', 'região mostra só a academia nova — ' + nomes.join(' | '));
+  ok(nomes.join() === 'Academia Nova de Tênis', 'região mostra só a academia nova, uma vez (sem o clube e sem a que já está no Guia) — ' + nomes.join(' | '));
   const acoes = await page.evaluate(() => {
     const item = document.querySelector('.mapa-bloco .pending-item');
     return { texto: item.innerText, wa: item.querySelector('a[href^="https://wa.me/"]')?.getAttribute('href') || '' };
@@ -92,25 +92,30 @@ const abrirFicha = (page, id) => page.evaluate((id) => {
   ok(acoes.wa.startsWith('https://wa.me/551133334444?text=') && decodeURIComponent(acoes.wa).includes('Quero colocar a Academia Nova de Tênis no Guia'), 'botão de WhatsApp da academia com o convite pronto');
   const credito = await page.evaluate(() => document.querySelector('.mapa-bloco')?.innerText.includes('colaboradores do OpenStreetMap'));
   ok(credito, 'lista do mapa dá o crédito ao OpenStreetMap');
-  await page.click('[data-mapa-add]');
+  await page.click('[data-mapa-cadastrar]');
+  await page.waitForTimeout(800);
+  const form = await page.evaluate(() => { const f = window.__form || {}; return { aberto: !!state.showRegister, nome: f.name, rua: f.address, numero: f.numero, bairro: f.bairro, cidade: f.cidade, phone: f.phone, lat: f.__lat, ponto: document.getElementById('reg-ponto-s')?.innerText || '' }; });
+  ok(form.aberto && form.nome === 'Academia Nova de Tênis' && form.rua === 'Rua Nova' && form.numero === '10' && form.bairro === 'Butantã' && form.cidade === 'São Paulo' && form.phone === '1133334444' && form.lat === -23.55,
+    '"Cadastrar" abre o cadastro com nome, endereço, telefone e o ponto do mapa — ' + JSON.stringify(form));
+  ok(form.ponto.startsWith('Ponto do mapa aberto.'), 'o ponto diz que veio do mapa aberto — ' + form.ponto);
+  await salvarFicha(page);
   await page.waitForTimeout(1200);
   const nova = await page.evaluate(() => window.__db.academias.find(a => a.name === 'Academia Nova de Tênis'));
-  ok(nova && nova.status === 'pending' && nova.source === 'osm' && nova.confirmada === false, 'adicionar do mapa cria pendente, do mapa e ficha básica — ' + JSON.stringify(nova && { status: nova.status, source: nova.source, confirmada: nova.confirmada }));
-  ok(nova && nova.endereco === 'Rua Nova, 10 - Butantã, São Paulo' && nova.phone === '1133334444', 'endereço e telefone vêm do mapa — ' + (nova && nova.endereco + ' · ' + nova.phone));
+  ok(nova && nova.status === 'published' && nova.phone === '1133334444' && nova.lat === -23.55, 'o admin publica a academia do mapa, com o telefone e o ponto — ' + JSON.stringify(nova && { status: nova.status, phone: nova.phone, lat: nova.lat }));
+  await page.evaluate(() => { state.showRegister = false; window.__form = null; irAdmin('cadastrar'); });
+  await page.waitForTimeout(300);
   nomes = await page.evaluate(() => [...document.querySelectorAll('.mapa-bloco .pending-name')].map(e => e.innerText.trim()));
-  await page.evaluate(() => irAdmin('pendencias'));
-  await page.waitForTimeout(200);
-  const pendente = await page.evaluate(() => document.getElementById('painel-admin')?.innerText.includes('Veio do mapa aberto'));
-  ok(!nomes.length && pendente, 'depois de adicionar, sai da lista do mapa e aparece nas pendentes');
+  const resumo = await page.evaluate(() => document.querySelector('.mapa-resumo')?.innerText || '');
+  ok(!nomes.length && resumo.includes('Nenhuma academia para cadastrar') && resumo.includes('2 do mapa já estão no Guia'), 'depois de cadastrar, sai da lista e entra na conta do que já está no Guia — ' + resumo);
   await browser.close();
 
   // Mapa sem resposta e região que não existe: mensagem clara
-  ({ browser, page } = await abrir({ admin: true, q: 'admin/ferramentas' }));
+  ({ browser, page } = await abrir({ admin: true, q: 'admin/cadastrar' }));
   await page.fill('#mapa-regiao', 'Pinheiros');
   await page.click('#mapa-form button[type=submit]');
   await page.waitForTimeout(1500);
   let aviso = await page.evaluate(() => document.querySelector('.mapa-bloco')?.innerText || '');
-  ok(aviso.includes('O mapa está lento agora') && !aviso.includes('Não deu certo'), 'mapa sem resposta: pede para tentar de novo em palavras simples');
+  ok(aviso.includes('O mapa aberto está lento agora') && !aviso.includes('Não deu certo'), 'mapa sem resposta: pede para tentar de novo em palavras simples');
   await page.route('**/nominatim.openstreetmap.org/search**', r => r.fulfill({ contentType: 'application/json', body: '[]' }));
   await page.fill('#mapa-regiao', 'Lugar Que Não Existe');
   await page.click('#mapa-form button[type=submit]');

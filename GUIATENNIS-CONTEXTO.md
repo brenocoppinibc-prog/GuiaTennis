@@ -17,7 +17,7 @@ para o histórico).
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR | **#9** (`ccr-4708b00d-iubilx`), o contexto e as regras 344 a 346, aberto em 30/11/2026: o chat novo continua nele (ou o Breno aprova). #5 (tudo de 30/09 a 27/11) entrou em 27/11; #6 (regra 342) em 29/11; #7 (WhatsApp) e #8 (regra 343) em 30/11. Trabalho novo: branch nova a partir da `main` e PR novo |
+| PR | **#10** (`ccr-8a97eceb-9lqkk6`), regra 347 ("Para cadastrar"), aberto em 01/12/2026. #9 (regras 344 a 346) entrou em 01/12; #5 (tudo de 30/09 a 27/11) em 27/11; #6 (regra 342) em 29/11; #7 (WhatsApp) e #8 (regra 343) em 30/11. Trabalho novo: no PR aberto ou, sem ele, branch nova a partir da `main` e PR novo |
 | Prévia do PR | https://deploy-preview-5--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |
@@ -469,7 +469,22 @@ sozinho vira "-", "Sob consulta"), numa linha
 
 ## 9. Estado atual e pendências (01/12/2026)
 
-**PR #9 (01/12/2026), regras 344 e 345 — aula e locação sem valor ou sem formato aparecem "Sob consulta":** o formato
+**PR #10 (01/12/2026), regra 347 — "Para cadastrar":** aba nova no Admin (saiu das Ferramentas) com as academias de
+tênis do mapa aberto que não estão no Guia: **"Ver a cidade de São Paulo inteira"** (o retângulo da cidade,
+`MAPA_CIDADE`; sem resposta, em 4 partes, avisando a parte que faltou) ou perto de uma região (como antes); 30 por vez
+com "Mostrar mais"; o resumo "N academias para cadastrar · M do mapa já estão no Guia"; sem clube, condomínio e
+escola; a do parque/praça aparece como "Parece quadra pública". **"Cadastrar"** abre o cadastro do admin já com nome,
+endereço (o que falta vem do ponto, pelo Nominatim), WhatsApp (se válido), site, Instagram e o ponto do mapa ("Ponto
+do mapa aberto…", `__pontoDoMapa`); saiu o "Adicionar como pendente" (`adicionarDoMapa`). "Não é academia" tira da
+lista (no navegador, `guiatennis_mapa_fora_v1`). **Não repetir:** a mesma academia = a menos de 200 m (100 m no
+cadastro) ou com o nome parecido (`nucleoDoNome` tira "Academia", "Tennis", "Arena"…) a até 2 km (a mesma rede em
+outro bairro é outra); no cadastro novo (admin e Parceiros), o aviso "Já está no GuiaTennis…" embaixo do nome, na hora
+(`academiasJaNoGuia`, `#reg-repetida`), e ao salvar "… Cadastrar mesmo assim?". Corrigidos dois nomes de função
+repetidos (uma anulava a outra): `mensagemDoBanco` (a do chat virou `mensagemDoChatGuardada`; as regras do banco no
+convite e no acesso da academia voltam a aparecer) e `diaCurto` (uma só, que aceita data com hora). Testes
+`para-cadastrar.js` (14) e `ficha-basica.js` (41). Sem SQL.
+
+**PR #9 (entrou em 01/12/2026), regras 344 e 345 — aula e locação sem valor ou sem formato aparecem "Sob consulta":** o formato
 de aula escolhido sem valor nenhum entra "Sob consulta", sem a cobrança (como na regra 169); com um valor, a outra
 cobrança em branco não entra (0 ou - continua "Sob consulta"); a locação marcada (avulsa ou mensal) sem valor também.
 Adultos ou a faixa das crianças escolhidos **sem formato** entram como "Aula" / "Aula infantil" (com a idade) "Sob
@@ -767,6 +782,8 @@ mesmo histórico de 23/11 e nas descrições antigas do PR (`historico/PR5-descr
 - 345 (01/12) — Aula sem formato ("como eu só vou preencher se tem aula para adulto ou para criança, mesmo não preenchendo os formatos deve aparecer… sob consulta. Mas avisar"): adultos ou a faixa das crianças sem formato entram como "Aula" / "Aula infantil" "Sob consulta" (`itensDaGrade`; `gradeDosItens` lê de volta sem o cartão do preço antigo); o aviso vai na nota dos valores e no chat de ajuda. Sem nada escolhido ("sim, mas facilita aos parceiros"), a ficha mostra a "Aula" da modalidade marcada, "Sob consulta", com a dica de completar depois; a "Aula" sem formato fica fora de "Fotos das opções". Teste `aula-sem-valor.js` (16).
 
 - 346 (01/12) — "Tudo preenchido" detalhe por detalhe ("usa as regras de marketing e design para fazer o tudo preenchido e funcionar detalhe por detalhe, até dos formatos e fotos"): "Modalidades e formatos" na lista; "Preço" e "Fotos das opções" opção por opção, com o nome do que falta; "Fotos" com quantas faltam; cada item leva ao campo (`detalhesDaFicha`, `irAoCampoDoCadastro`); a foto vale para a linha. Teste `tudo-preenchido-detalhe.js`.
+
+- 347 (01/12) — "Para cadastrar" ("preciso que funcione uma lista de academias de SP que não estão no site e não preencher igual"): aba no Admin com a cidade de São Paulo inteira pelo mapa aberto, sem o que já está no Guia, "Cadastrar" já preenchido, "Não é academia"; no cadastro novo, o aviso de academia repetida e a pergunta ao salvar; corrigidos `mensagemDoBanco` e `diaCurto` repetidos. Teste `para-cadastrar.js`.
 
 ## 11. WhatsApp e mensagem para as academias
 

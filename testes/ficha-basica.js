@@ -147,13 +147,13 @@ const abrirFicha = (page, id) => page.evaluate((id) => {
   ({ browser, page } = await abrir({ admin: true }));
   await page.evaluate((f) => { window.__form = JSON.parse(JSON.stringify(f)); state.showRegister = true; state.registerStatus = 'idle'; render(); }, FORM_VAZIO);
   await irParte(page, 'contato');
-  const whats = await page.evaluate(() => document.getElementById('f-phone').placeholder);
+  const whats = await page.evaluate(() => document.querySelector('.reg-um-contato')?.innerText || '');
   await irParte(page, 'revisar');
   const formAdmin = await page.evaluate(() => ({
     nota: document.querySelector('#register-overlay .reg-passo').innerText,
     aceite: !!document.getElementById('f-consent'),
   }));
-  ok(whats.includes('*') && !formAdmin.aceite && formAdmin.nota.includes('Só o nome, a localização e o WhatsApp são obrigatórios'), 'formulário do admin: sem aceite; obrigatórios só o nome, a localização e o WhatsApp — ' + formAdmin.nota.slice(-120));
+  ok(whats === '* Pelo menos uma forma de contato: WhatsApp, Instagram, site ou link de reserva.' && !formAdmin.aceite && formAdmin.nota.includes('Só o nome, a localização e uma forma de contato são obrigatórios'), 'formulário do admin: sem aceite; obrigatórios só o nome, a localização e uma forma de contato (regra 350) — ' + whats);
   await irParte(page, 'dados');
   ok(await page.evaluate(() => document.getElementById('register-submit')?.innerText.trim() === 'Revisar e publicar'), 'admin tem o atalho em qualquer parte: "Revisar e publicar"');
   await page.fill('#f-name', 'Academia Só Nome');
@@ -165,12 +165,13 @@ const abrirFicha = (page, id) => page.evaluate((id) => {
   await salvarFicha(page);
   await page.waitForTimeout(800);
   const cobra = await page.evaluate(() => ({ erro: document.querySelector('.form-error')?.innerText || '', gravou: window.__db.academias.some(a => a.name === 'Academia Só Nome') }));
-  ok(!cobra.gravou && cobra.erro.includes('a localização (a rua e a cidade ou o ponto no mapa)') && cobra.erro.includes('WhatsApp'), 'só com o nome, o admin não publica: falta a localização e o WhatsApp — ' + cobra.erro);
-  await page.evaluate(() => { Object.assign(window.__form, { address: 'Rua Nova', cidade: 'São Paulo', phone: '11912345678' }); state.registerStatus = 'idle'; state.regPasso = REG_PASSOS.length - 1; render(); });
+  ok(!cobra.gravou && cobra.erro.includes('a localização (a rua e a cidade ou o ponto no mapa)') && cobra.erro.includes('uma forma de contato (WhatsApp, Instagram, site ou link de reserva)'), 'só com o nome, o admin não publica: falta a localização e uma forma de contato — ' + cobra.erro);
+  // Regra 350: a academia que só tem reserva online entra com o link de reserva, sem WhatsApp.
+  await page.evaluate(() => { Object.assign(window.__form, { address: 'Rua Nova', cidade: 'São Paulo', reserva: 'https://reservas.exemplo.com.br/academia' }); state.registerStatus = 'idle'; state.regPasso = REG_PASSOS.length - 1; render(); });
   await salvarFicha(page);
   await page.waitForTimeout(1500);
   const soNome = await page.evaluate(() => window.__db.academias.find(a => a.name === 'Academia Só Nome'));
-  ok(soNome && soNome.status === 'published' && soNome.phone === '11912345678', 'com a rua, a cidade e o WhatsApp, o admin publica o resto em branco — ' + JSON.stringify(soNome && { status: soNome.status, phone: soNome.phone }));
+  ok(soNome && soNome.status === 'published' && !soNome.phone && soNome.reserva_link === 'https://reservas.exemplo.com.br/academia', 'com a rua, a cidade e só o link de reserva, o admin publica o resto em branco — ' + JSON.stringify(soNome && { status: soNome.status, phone: soNome.phone, reserva: soNome.reserva_link }));
   await browser.close();
   ({ browser, page } = await abrir());
   await page.evaluate((f) => { saveVisitor({ nome: 'Visitante', contato: '11999999999' }); window.__form = JSON.parse(JSON.stringify(f)); state.showRegister = true; state.registerStatus = 'idle'; render(); }, FORM_VAZIO);

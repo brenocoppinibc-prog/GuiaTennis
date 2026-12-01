@@ -392,7 +392,7 @@ sozinho vira "-", "Sob consulta"), numa linha
   academia, avaliacoes, respostas, … })` monta o cenário; `sem*` finge o
   banco antigo. Mudou o banco? Ensinar o mesmo ao `mock.js`.
 - **Bateria completa:** `bash testes/rodar-todos.sh` (~15 minutos; em segundo plano). Último
-  resultado (23/11/2026, regra 327): **2.794 verificações** (as 3 falhas, de testes com a ordem antiga, ajustadas), nos arquivos do navegador
+  resultado (01/12/2026, regra 345): **2.793 verificações**, 10 falhas antigas, iguais na `main` (lista na seção 9). Antes (23/11/2026, regra 327): **2.794 verificações**, nos arquivos do navegador
   mais `onde.mjs`, `pagamento.mjs`, `cnpj.mjs`, `catalogo-meta.mjs` e `regiao.mjs`. O `falhas.txt`
   sempre aparece na lista (força erros de propósito).
 - **Gramática:** `testes/gramatica/` (LanguageTool pt-BR pelo Maven; o passo a passo no `LEIA.md`).
@@ -479,8 +479,11 @@ Aulas e sem aula no catálogo tinham `price_aula`). Saiu o aviso "Sem valor" (Al
 fica na nota embaixo dos valores ("sem formato escolhido ou sem valor nenhum…") e no chat de ajuda. O admin já
 cadastrava só com o nome (`regPedeTudo`). Teste `aula-sem-valor.js` (13); `catalogo.js` (99, com o "Continuar" da
 edição, que já falhava, trocado por `irParaPasso`). Prévia: deploy-preview-9. Sem SQL.
-Falhas antigas (iguais na `main`, de antes da 344): `cadastro-sair-e-revisao.js:103` (o `register-submit` não existe
-na edição aberta pela revisão) e `oferece.js:91` (Enter na parte Eventos não passa para o Ranking).
+Bateria completa em 01/12: **2.793 verificações**, 10 falhas, todas iguais na `main` (de antes da 344): `avaliacao-editada`,
+`dados-para-nota` e `pixel-da-meta` (a data da Privacidade), `cadastro` (o * de Modalidades na edição),
+`fotos-ponto-e-aviso` (3), `plano-na-ficha` e `cadastro-sair-e-revisao`/`confianca-na-ficha` (a edição aberta pela
+revisão tem "Confirmar", sem `register-submit`), `oferece` (Enter em Eventos) e `sem-explicacao` (o texto das
+Promoções por dia); `nota-fiscal.mjs` e `pagamento.mjs` pedem o `node-forge` (`npm install` na raiz).
 
 **Troca de chat (segunda, 30/11/2026).** Os PRs #5 a #8 entraram na `main`; o **PR #9** (branch
 `ccr-4708b00d-iubilx`) junta este contexto e as regras 344 e 345: o chat novo continua nele. O site foi lançado no domingo, 29/11, às 18h (a página do

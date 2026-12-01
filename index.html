@@ -10373,7 +10373,8 @@ function faltasDaFicha(c) {
   if (lim.contatos.includes("instagram") && !String(c.instagram || "").trim()) faltas.push("Instagram");
   if (!temHorario(c)) faltas.push("Horário");
   if (!opcoesPreco(c).some(o => temPreco(o.faixa))) faltas.push("Preço");
-  if (lim.fotosDoCatalogo && (c.catalogo || []).some(i => i && typeof i === "object" && !i.foto)) faltas.push("Fotos das opções");
+  // A "Aula" sem formato (regra 345) não tem cartão nem foto no cadastro: fica fora.
+  if (lim.fotosDoCatalogo && (c.catalogo || []).some(i => i && typeof i === "object" && !i.foto && !(i.tipo === "aula" && !i.cobranca))) faltas.push("Fotos das opções");
   if (limitesDoPlano(c.plano).cancelamento && !temPolitica(c)) faltas.push("Cancelamento");
   if (!totalQuadras(c)) faltas.push("Quadras");
   if (!(c.amenities || []).length) faltas.push("Comodidades");

@@ -116,6 +116,7 @@ const texto = (page, sel) => page.evaluate((sel) => (document.querySelector(sel)
   const g = await page.evaluate(() => { const g = gradeDosItens(window.__db.academias.find(x => x.name === 'Academia Sem Formato').catalogo, ['aulas_proprias']); return { a: g.adulto.on, af: g.adulto.formatos.length, antiga: g.antiga, c: g.crianca.on, f: g.crianca.faixas.map(x => x.de + '-' + x.ate + ':' + x.formatos.length).join() }; });
   ok(g.a && !g.af && !g.antiga && g.c && g.f === '6-12:0', 'ao reabrir, adultos e a faixa de 6 a 12 voltam escolhidos, sem formato e sem o cartão "Aula" do preço antigo — ' + JSON.stringify(g));
 
+  ok(await page.evaluate(() => !faltasDaFicha({ ...decorate(state.allCourts.find(x => x.name === 'Academia Sem Formato')), plano: 'premium', catalogo: [{ tipo: 'aula', cobranca: '', preco: '' }] }).includes('Fotos das opções')), 'no Premium, a "Aula" sem formato (sem cartão para a foto) não pede "Fotos das opções"');
   // Aulas marcada, sem nada escolhido: a aula não aparece.
   await nova('Academia Sem Nada');
   await irParte(page, 'locacao');

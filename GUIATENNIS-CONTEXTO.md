@@ -477,8 +477,9 @@ consulta" (tipo `aula`, que ganhou `infantil`); sem adultos nem crianças escolh
 mostra a "Aula" da modalidade marcada (`opcoesPreco`: só com o `price_aula` de antes; em 01/12, as 8 publicadas com
 Aulas e sem aula no catálogo tinham `price_aula`). Saiu o aviso "Sem valor" (Alterar/Seguir) ao continuar; o aviso
 fica na nota embaixo dos valores ("sem formato escolhido ou sem valor nenhum…") e no chat de ajuda. O admin já
-cadastrava só com o nome (`regPedeTudo`). Teste `aula-sem-valor.js` (13); `catalogo.js` (99, com o "Continuar" da
-edição, que já falhava, trocado por `irParaPasso`). Prévia: deploy-preview-9. Sem SQL.
+cadastrava só com o nome (`regPedeTudo`). Teste `aula-sem-valor.js` (14); `catalogo.js` (99, com o "Continuar" da
+edição, que já falhava, trocado por `irParaPasso`). A "Aula" sem formato não tem cartão de foto: fica fora de "Fotos das
+opções" do Premium (`faltasDaFicha`). Prévia: deploy-preview-9. Sem SQL.
 Bateria completa em 01/12: **2.793 verificações**, 10 falhas, todas iguais na `main` (de antes da 344): `avaliacao-editada`,
 `dados-para-nota` e `pixel-da-meta` (a data da Privacidade), `cadastro` (o * de Modalidades na edição),
 `fotos-ponto-e-aviso` (3), `plano-na-ficha` e `cadastro-sair-e-revisao`/`confianca-na-ficha` (a edição aberta pela

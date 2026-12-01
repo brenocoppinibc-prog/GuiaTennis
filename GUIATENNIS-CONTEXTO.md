@@ -494,7 +494,8 @@ pré-lançamento saiu sozinha; a regra 334 pode sair do código). O que entrou d
 **Pendências com o Breno:** (1) depois do merge do #5: enviar o A1 no site de verdade e Configurar › Ligada ›
 Produção (nota fiscal); Pinterest: **domínio verificado e Instagram associado em 30/11** (publicação automática
 ligada, na pasta "Social"; o catálogo `/catalogo.csv?para=pinterest` cadastrado em 30/11; falta conferir se é o @guiatennis;
-a metatag `p:domain_verify` fica no `<head>` do `index.html`, linha 17); Search Console ("Inspeção de URL" numa página de bairro).
+a metatag `p:domain_verify` fica no `<head>` do `index.html`, linha 17); Search Console: `sitemap.xml` enviado em 01/12 (cobre cidades, bairros e academias; a "Inspeção de URL" é
+opcional, só para 3 a 5 páginas principais).
 O domínio na Meta já está verificado (confirmado pelo Breno em 30/11). (2) A verificação da
 empresa na Meta (Central de Segurança; não reenviar). (3) Oferecido, sem resposta: o **aviso de entrega** do WhatsApp
 (webhook da Meta numa função do Netlify, para o Admin mostrar entregue/lido/falhou com o motivo; o Breno cola o
@@ -669,8 +670,7 @@ suporte do Mercado Pago.
 9. Promover: ajustar com os números reais (mínimo de R$ 30 por mil, 3 vezes por dia, qualidade 0,80).
 10. Metas do admin: os valores iniciais são palpites; o Breno ajusta em "Editar as metas".
 11. Sem print na revisão visual: "Me ajude a decidir", "Como funciona" e o mapa (só o texto foi visto).
-12. **Depois do merge:** Search Console ("Inspeção de URL" numa página de bairro e "Solicitar
-    indexação"); Pinterest ("Verificar": a metatag já está no ar; e o catálogo `/catalogo.csv?para=pinterest`).
+12. Search Console (sitemap enviado em 01/12) e Pinterest (domínio, Instagram e catálogo em 30/11): feitos.
 
 ## 10. Regras recentes (uma linha cada)
 

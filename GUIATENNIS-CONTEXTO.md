@@ -17,7 +17,7 @@ para o histórico).
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR | **#11** (`ccr-8a97eceb-9lqkk6`), regra 348, aberto em 01/12/2026. #10 (regra 347) e #9 (regras 344 a 346) entraram em 01/12; #5 (tudo de 30/09 a 27/11) em 27/11; #6 (regra 342) em 29/11; #7 (WhatsApp) e #8 (regra 343) em 30/11. Trabalho novo: no PR aberto ou, sem ele, branch nova a partir da `main` e PR novo |
+| PR | **#11** (`ccr-8a97eceb-9lqkk6`), regras 348 e 349, aberto em 01/12/2026. #10 (regra 347) e #9 (regras 344 a 346) entraram em 01/12; #5 (tudo de 30/09 a 27/11) em 27/11; #6 (regra 342) em 29/11; #7 (WhatsApp) e #8 (regra 343) em 30/11. Trabalho novo: no PR aberto ou, sem ele, branch nova a partir da `main` e PR novo |
 | Prévia do PR | https://deploy-preview-5--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |
@@ -469,13 +469,16 @@ sozinho vira "-", "Sob consulta"), numa linha
 
 ## 9. Estado atual e pendências (01/12/2026)
 
-**PR #11 (01/12/2026), regra 348:** (1) **repetida só com o nome igual** ("deixe só se o nome for igual para não ser
+**PR #11 (01/12/2026), regras 348 e 349:** (1) **repetida só com o nome igual** ("deixe só se o nome for igual para não ser
 repetida"): `mesmaAcademia(nome, c)` compara o `nomeComparavel` (sem maiúsculas, acentos e pontuação), na lista "Para
 cadastrar" e no aviso do cadastro; saíram o ponto perto (200 m/100 m) e o nome parecido (`nucleoDoNome`,
 `nomesParecidos`). (2) **Projeto social sem texto para o admin** ("se coloca projeto, pede para preencher… eu não
 consigo"): o admin marca sem o texto (sem o *), e a ficha mostra `PROJETO_SOCIAL_PADRAO` ("Pergunte à academia como
 participar.") com o WhatsApp; ao editar, a frase volta como campo vazio; a academia continua tendo que escrever o
-dela. Teste `para-cadastrar.js` (18). Sem SQL.
+dela. Teste `para-cadastrar.js` (18). (3) **Regra 349 — no admin, obrigatórios só o nome, a localização e o
+WhatsApp** ("de resto, tudo não precisa preencher"): `temLocalizacao` (o ponto no mapa ou a rua e a cidade; o site acha
+o ponto ao salvar) e o WhatsApp (menos na quadra pública), com o * e a legenda, na criação e na edição; o resto segue
+opcional. `ficha-basica.js` (42). Sem SQL.
 
 **PR #10 (entrou em 01/12/2026), regra 347 — "Para cadastrar":** aba nova no Admin (saiu das Ferramentas) com as academias de
 tênis do mapa aberto que não estão no Guia: **"Ver a cidade de São Paulo inteira"** (o retângulo da cidade,
@@ -794,6 +797,8 @@ mesmo histórico de 23/11 e nas descrições antigas do PR (`historico/PR5-descr
 - 347 (01/12) — "Para cadastrar" ("preciso que funcione uma lista de academias de SP que não estão no site e não preencher igual"): aba no Admin com a cidade de São Paulo inteira pelo mapa aberto, sem o que já está no Guia, "Cadastrar" já preenchido, "Não é academia"; no cadastro novo, o aviso de academia repetida e a pergunta ao salvar; corrigidos `mensagemDoBanco` e `diaCurto` repetidos. Teste `para-cadastrar.js`.
 
 - 348 (01/12) — Repetida só com o nome igual ("deixe só se o nome for igual para não ser repetida") e o projeto social sem texto para o admin ("se coloca projeto, pede para preencher… eu não consigo preencher"): `mesmaAcademia` pelo nome; `PROJETO_SOCIAL_PADRAO` na ficha até a academia escrever. Teste `para-cadastrar.js`.
+
+- 349 (01/12) — No admin, obrigatórios só o nome, a localização e o WhatsApp ("de resto, tudo não precisa preencher"): `FALTA_LOCALIZACAO`, `temLocalizacao`; a quadra pública sem o WhatsApp. Teste `ficha-basica.js`.
 
 ## 11. WhatsApp e mensagem para as academias
 

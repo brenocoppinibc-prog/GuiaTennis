@@ -5766,7 +5766,7 @@ const CAMPOS_DO_QUE_FALTA = [
   [/estacionamento/, "#register-overlay .reg-estac-falta, #f-estac-horas"],
   [/quadras/, "#register-overlay .reg-quadra-count"], [/modalidade/, "#register-overlay [data-reg-mod]"],
   [/aceite|termos/, "#f-consent"], [/declaração/, "#f-declaro, #pc-declaro"],
-  [/endereço/, "#f-address, #f-numero, #f-bairro, #f-cidade"], [/^(o )?nome$/, "#f-name"],
+  [/endereço/, "#f-address, #f-numero, #f-bairro, #f-cidade"], [/localização/, "#f-address, #f-cidade"], [/^(o )?nome$/, "#f-name"],
 ];
 function campoDoQueFalta(texto) {
   const itens = String(texto || "").toLowerCase().replace(/^(preencha|falta preencher):\s*/, "").replace(/\.$/, "").split(/,\s*/);
@@ -26632,6 +26632,13 @@ function regPedeTudo(f) {
   return !isAdmin && !f.__editingId;
 }
 const FALTA_MODALIDADE = "pelo menos uma modalidade (Aulas ou Locação de quadra)";
+// Regra 349 (01/12/2026: "no admin, não deixe obrigatório, além do nome, WhatsApp, localização. Só isso. De resto,
+// tudo não precisa preencher"): a localização é o ponto no mapa ou a rua e a cidade (o site acha o ponto ao salvar);
+// a quadra pública não tem WhatsApp.
+const FALTA_LOCALIZACAO = "a localização (a rua e a cidade ou o ponto no mapa)";
+function temLocalizacao(f) {
+  return (typeof f.__lat === "number" && typeof f.__lng === "number") || (!!String(f.address || "").trim() && !!String(f.cidade || "").trim());
+}
 // O texto de "Sobre a academia" (regra 189, 30/10/2026: "a academia conte
 // o diferencial delas junto a estrutura que eles possuem com um limite de
 // caracteres, acho que 750 está bom"): 750, como a descrição do Perfil da
@@ -26657,7 +26664,10 @@ function regFaltas(f, passo) {
   if (passo === "dados") {
     if (!tem(f.name)) falta.push("nome");
     if (regPedeTudo(f) && !(tem(f.address) && tem(f.numero) && tem(f.bairro) && tem(f.cidade))) falta.push("endereço completo");
+    // Regra 349: no admin, além do nome, só a localização e o WhatsApp.
+    if (isAdmin && !temLocalizacao(f)) falta.push(FALTA_LOCALIZACAO);
   }
+  if (passo === "contato" && isAdmin && !ehPublica(f) && !tem(f.phone)) falta.push("WhatsApp");
   // Grátis e pago marcados: dizer como funciona é obrigatório, também na
   // edição (pedido do Breno em 21/10/2026: "deixe obrigatório explicar o
   // porquê de dois tipos de estacionamento"). O admin segue só com o nome.
@@ -27150,13 +27160,13 @@ function regPassoHtml(id, f, obrigatorio) {
         <p class="field-label">Endereço</p>
         ${!isEditing ? `<input class="form-field" id="f-cep" inputmode="numeric" placeholder="CEP" value="${esc(f.cep || '')}" style="margin-top:0" />` : ""}
         <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px">
-          <input class="form-field" id="f-address" placeholder="Endereço (rua)${obrigatorio}" value="${esc(f.address)}" style="margin-top:10px" />
+          <input class="form-field" id="f-address" placeholder="Endereço (rua)${obrigatorio || (isAdmin ? " *" : "")}" value="${esc(f.address)}" style="margin-top:10px" />
           <input class="form-field" id="f-numero" placeholder="Número${obrigatorio}" value="${esc(f.numero || '')}" style="margin-top:10px" />
         </div>
         <input class="form-field" id="f-complemento" placeholder="Complemento (opcional)" value="${esc(f.complemento || '')}" />
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <input class="form-field" id="f-bairro" placeholder="Bairro" value="${esc(f.bairro)}" />
-          <input class="form-field" id="f-cidade" placeholder="Cidade" value="${esc(f.cidade)}" />
+          <input class="form-field" id="f-cidade" placeholder="Cidade${isAdmin ? " *" : ""}" value="${esc(f.cidade)}" />
         </div>
         ${state.cepStatus === "loading" ? `<p class="footnote">${bolaGirando(14)} Buscando o endereço pelo CEP…</p>` : ""}
         ${state.cepStatus === "error" ? `<p class="footnote" style="color:var(--red)">CEP não encontrado — preencha manualmente.</p>` : ""}
@@ -27211,8 +27221,8 @@ function regPassoHtml(id, f, obrigatorio) {
   }
 
   if (id === "contato") return `
-        <label class="field-label" for="f-phone" style="margin-top:0">WhatsApp da academia${obrigatorio}</label>
-        <input class="form-field" id="f-phone" inputmode="tel" placeholder="WhatsApp (com DDD)${obrigatorio}" value="${esc(f.phone)}" style="margin-top:0" />
+        <label class="field-label" for="f-phone" style="margin-top:0">WhatsApp da academia${obrigatorio || (isAdmin ? " *" : "")}</label>
+        <input class="form-field" id="f-phone" inputmode="tel" placeholder="WhatsApp (com DDD)${obrigatorio || (isAdmin ? " *" : "")}" value="${esc(f.phone)}" style="margin-top:0" />
         ${isAdmin || !contaAcademia ? "" : `<p class="footnote reg-whatsapp-dica">${esc(dicaDoWhatsappNoCadastro(f))}</p>`}
         <label class="field-label" for="f-instagram">Instagram${etiquetaDoPlano(f, l => l.contatos.includes("instagram"))}</label>
         <input class="form-field" id="f-instagram" placeholder="Instagram (@academia ou o link do perfil)" value="${esc(f.instagram)}" style="margin-top:0" />
@@ -27289,7 +27299,7 @@ function regPassoHtml(id, f, obrigatorio) {
   // ela, e o que falta aparece ao tentar confirmar, como nas outras partes).
   return `
         ${previaDaFicha(f)}
-        ${isAdmin && !isEditing ? `<p class="footnote">Só o nome é obrigatório. O resto você completa quando quiser, em Editar academia.</p>` : ""}
+        ${isAdmin && !isEditing ? `<p class="footnote">${ehPublica(f) ? "Só o nome e a localização são obrigatórios" : "Só o nome, a localização e o WhatsApp são obrigatórios"}. O resto você completa quando quiser, em Editar academia.</p>` : ""}
         ${isAdmin ? `
           <label class="consent-row">
             <input type="checkbox" id="f-confirmada" ${f.confirmada ? "checked" : ""} />
@@ -27540,7 +27550,7 @@ function renderRegisterSheet() {
 
         <h2 class="sheet-title display reg-titulo">${passo.titulo}${passo.id === "cancelamento" ? etiquetaDoPlano(f, l => l.cancelamento) : passo.id === "chegada" ? etiquetaDoPlano(f, l => l.chegada) : ""}</h2>
         <p class="subtitle reg-porque">${passo.porque}</p>
-        ${passo.id === "dados" || (passo.id === "modalidades" && !isAdmin) || (obrigatorio && ["quadras", "contato"].includes(passo.id)) ? `<p class="reg-legenda">* Obrigatório</p>` : ""}
+        ${passo.id === "dados" || (passo.id === "modalidades" && !isAdmin) || (obrigatorio && ["quadras", "contato"].includes(passo.id)) || (isAdmin && passo.id === "contato" && !ehPublica(f)) ? `<p class="reg-legenda">* Obrigatório</p>` : ""}
 
         <div class="reg-passo" data-passo="${passo.id}">
           ${regPassoHtml(passo.id, f, obrigatorio)}
@@ -34419,6 +34429,17 @@ async function doRegisterSubmit() {
       render();
       return;
     }
+    // Regra 349: no admin, a localização e o WhatsApp também na edição.
+    const faltaDoAdmin = isAdmin ? [...regFaltas(f, "dados").filter(x => x !== "nome"), ...regFaltas(f, "contato").filter(x => x === "WhatsApp")] : [];
+    if (faltaDoAdmin.length) {
+      state.registerError = `Preencha: ${faltaDoAdmin.join(", ")}.`;
+      state.registerStatus = "error";
+      state.regPasso = REG_PASSOS.findIndex(x => x.id === (faltaDoAdmin[0] === "WhatsApp" ? "contato" : "dados"));
+      state.regFaltaVisivel = true;
+      render();
+      mostrarEscolha(`Falta preencher: ${faltaDoAdmin.join(", ")}.`, [{ t: "Corrigir", fn: () => irAoQueFalta(state.registerError) }]);
+      return;
+    }
     if (regFaltas(f, "projeto").length) {
       state.registerError = `Preencha: ${regFaltas(f, "projeto").join(", ")}.`;
       state.registerStatus = "error";
@@ -34517,12 +34538,16 @@ async function doRegisterSubmit() {
     return;
   }
 
-  // O admin publica com o que tiver e completa depois; só o nome é preciso,
-  // porque o banco não aceita academia sem nome. Quem pede cadastro pelo
-  // site continua mandando o essencial.
+  // O admin publica com o nome, a localização e o WhatsApp (regra 349) e
+  // completa o resto depois. Quem pede cadastro pelo site continua mandando
+  // o essencial.
   const missing = [];
   if (!f.name.trim()) missing.push("nome");
   missing.push(...regFaltas(f, "contato").filter(x => x !== "WhatsApp"));
+  if (isAdmin) {
+    if (!temLocalizacao(f)) missing.push(FALTA_LOCALIZACAO);
+    if (!ehPublica(f) && !String(f.phone || "").trim()) missing.push("WhatsApp");
+  }
   if (!isAdmin) {
     if (!f.address.trim() || !f.numero.trim() || !f.bairro.trim() || !f.cidade.trim()) missing.push("endereço completo");
     if (!f.phone.trim()) missing.push("WhatsApp");

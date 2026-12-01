@@ -141,7 +141,8 @@ const abrirFicha = (page, id) => page.evaluate((id) => {
   ok(semFoto.ficha.lugares === 0 && !semFoto.ficha.texto && semFoto.ficha.nome, 'ficha sem foto começa direto no nome, sem "Foto em breve"');
   await browser.close();
 
-  // Admin publica academia só com o nome; quem pede pelo site ainda preenche o essencial
+  // Admin publica academia com o nome, a localização e o WhatsApp (regra 349, 01/12/2026: "no admin, não deixe
+  // obrigatório, além do nome, WhatsApp, localização"); quem pede pelo site ainda preenche o essencial
   const FORM_VAZIO = { name: "", cep: "", address: "", numero: "", complemento: "", bairro: "", cidade: "", quadras: {}, amenities: [], modalidades: [], priceAula: "", priceLocacao: "", phone: "", instagram: "", site: "", photos: [], politica: {}, acesso: {}, horario: {} };
   ({ browser, page } = await abrir({ admin: true }));
   await page.evaluate((f) => { window.__form = JSON.parse(JSON.stringify(f)); state.showRegister = true; state.registerStatus = 'idle'; render(); }, FORM_VAZIO);
@@ -152,7 +153,7 @@ const abrirFicha = (page, id) => page.evaluate((id) => {
     nota: document.querySelector('#register-overlay .reg-passo').innerText,
     aceite: !!document.getElementById('f-consent'),
   }));
-  ok(!whats.includes('*') && !formAdmin.aceite && formAdmin.nota.includes('Só o nome é obrigatório'), 'formulário do admin: sem asteriscos e sem aceite, só o nome é obrigatório');
+  ok(whats.includes('*') && !formAdmin.aceite && formAdmin.nota.includes('Só o nome, a localização e o WhatsApp são obrigatórios'), 'formulário do admin: sem aceite; obrigatórios só o nome, a localização e o WhatsApp — ' + formAdmin.nota.slice(-120));
   await irParte(page, 'dados');
   ok(await page.evaluate(() => document.getElementById('register-submit')?.innerText.trim() === 'Revisar e publicar'), 'admin tem o atalho em qualquer parte: "Revisar e publicar"');
   await page.fill('#f-name', 'Academia Só Nome');
@@ -162,9 +163,14 @@ const abrirFicha = (page, id) => page.evaluate((id) => {
   ok(await page.evaluate(() => regPassoAtual().passo.id === 'revisar' && !!document.getElementById('reg-previa') && !window.__db.academias.some(a => a.name === 'Academia Só Nome')),
     'o atalho leva à prévia da ficha, sem publicar ainda');
   await salvarFicha(page);
+  await page.waitForTimeout(800);
+  const cobra = await page.evaluate(() => ({ erro: document.querySelector('.form-error')?.innerText || '', gravou: window.__db.academias.some(a => a.name === 'Academia Só Nome') }));
+  ok(!cobra.gravou && cobra.erro.includes('a localização (a rua e a cidade ou o ponto no mapa)') && cobra.erro.includes('WhatsApp'), 'só com o nome, o admin não publica: falta a localização e o WhatsApp — ' + cobra.erro);
+  await page.evaluate(() => { Object.assign(window.__form, { address: 'Rua Nova', cidade: 'São Paulo', phone: '11912345678' }); state.registerStatus = 'idle'; state.regPasso = REG_PASSOS.length - 1; render(); });
+  await salvarFicha(page);
   await page.waitForTimeout(1500);
   const soNome = await page.evaluate(() => window.__db.academias.find(a => a.name === 'Academia Só Nome'));
-  ok(soNome && soNome.status === 'published' && soNome.endereco === null, 'admin publica só com o nome — ' + JSON.stringify(soNome && { status: soNome.status, endereco: soNome.endereco }));
+  ok(soNome && soNome.status === 'published' && soNome.phone === '11912345678', 'com a rua, a cidade e o WhatsApp, o admin publica o resto em branco — ' + JSON.stringify(soNome && { status: soNome.status, phone: soNome.phone }));
   await browser.close();
   ({ browser, page } = await abrir());
   await page.evaluate((f) => { saveVisitor({ nome: 'Visitante', contato: '11999999999' }); window.__form = JSON.parse(JSON.stringify(f)); state.showRegister = true; state.registerStatus = 'idle'; render(); }, FORM_VAZIO);

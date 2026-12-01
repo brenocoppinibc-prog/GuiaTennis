@@ -11,7 +11,7 @@ const texto = (page, sel) => page.evaluate((sel) => (document.querySelector(sel)
 (async () => {
   const { browser, page } = await abrir({ admin: true });
   await page.evaluate(() => {
-    window.__form = { name: "", cep: "", address: "", numero: "", complemento: "", bairro: "", cidade: "", quadras: {}, amenities: [], modalidades: [], priceAula: "", priceLocacao: "", phone: "", instagram: "", site: "", photos: [], politica: {}, acesso: {}, horario: {}, tipo: "academia", comoUsar: "" };
+    window.__form = { name: "", cep: "", address: "Rua das Quadras", numero: "", complemento: "", bairro: "", cidade: "São Paulo", quadras: {}, amenities: [], modalidades: [], priceAula: "", priceLocacao: "", phone: "11912345678", instagram: "", site: "", photos: [], politica: {}, acesso: {}, horario: {}, tipo: "academia", comoUsar: "" };
     state.showRegister = true; state.registerStatus = "idle"; state.regPasso = 0;
     render();
   });
@@ -78,7 +78,7 @@ const texto = (page, sel) => page.evaluate((sel) => (document.querySelector(sel)
   const { browser, page } = await abrir({ admin: true });
   const nova = async (nome) => {
     await page.evaluate((nome) => {
-      window.__form = { name: nome, cep: "", address: "", numero: "", complemento: "", bairro: "", cidade: "", quadras: {}, amenities: [], modalidades: [], priceAula: "", priceLocacao: "", phone: "", instagram: "", site: "", photos: [], politica: {}, acesso: {}, horario: {}, tipo: "academia", comoUsar: "" };
+      window.__form = { name: nome, cep: "", address: "Rua das Quadras", numero: "", complemento: "", bairro: "", cidade: "São Paulo", quadras: {}, amenities: [], modalidades: [], priceAula: "", priceLocacao: "", phone: "11912345678", instagram: "", site: "", photos: [], politica: {}, acesso: {}, horario: {}, tipo: "academia", comoUsar: "" };
       state.showRegister = true; state.registerStatus = "idle"; state.regPasso = 0; state.page = 'home';
       render();
     }, nome);

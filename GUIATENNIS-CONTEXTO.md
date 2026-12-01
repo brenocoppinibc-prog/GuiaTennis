@@ -10,14 +10,14 @@ inteiros:** procurar com `grep` só quando precisar de um detalhe
 ("regra 133", "seção 4" e afins nos comentários do código e do SQL apontam
 para o histórico).
 
-**Atualizado em:** 27/11/2026 (merge do PR #5 na `main`; ver o começo da seção 9)
+**Atualizado em:** 30/11/2026 (troca de chat; ver o começo da seção 9)
 
 | | |
 |---|---|
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR | **#5** (tudo de 30/09 a 27/11/2026) entrou na `main` em 27/11/2026; **#6** (regra 342, a promoção por dia) em 29/11/2026. Trabalho novo: branch nova a partir da `main` e PR novo |
+| PR | **#9** (`ccr-4708b00d-iubilx`), o contexto e as regras 344 a 346, aberto em 30/11/2026: o chat novo continua nele (ou o Breno aprova). #5 (tudo de 30/09 a 27/11) entrou em 27/11; #6 (regra 342) em 29/11; #7 (WhatsApp) e #8 (regra 343) em 30/11. Trabalho novo: branch nova a partir da `main` e PR novo |
 | Prévia do PR | https://deploy-preview-5--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |
@@ -392,7 +392,7 @@ sozinho vira "-", "Sob consulta"), numa linha
   academia, avaliacoes, respostas, … })` monta o cenário; `sem*` finge o
   banco antigo. Mudou o banco? Ensinar o mesmo ao `mock.js`.
 - **Bateria completa:** `bash testes/rodar-todos.sh` (~15 minutos; em segundo plano). Último
-  resultado (23/11/2026, regra 327): **2.794 verificações** (as 3 falhas, de testes com a ordem antiga, ajustadas), nos arquivos do navegador
+  resultado (01/12/2026, regra 346): **2.808 verificações**, 10 falhas antigas, iguais na `main` (lista na seção 9). Antes (23/11/2026, regra 327): **2.794 verificações**, nos arquivos do navegador
   mais `onde.mjs`, `pagamento.mjs`, `cnpj.mjs`, `catalogo-meta.mjs` e `regiao.mjs`. O `falhas.txt`
   sempre aparece na lista (força erros de propósito).
 - **Gramática:** `testes/gramatica/` (LanguageTool pt-BR pelo Maven; o passo a passo no `LEIA.md`).
@@ -467,46 +467,75 @@ sozinho vira "-", "Sob consulta"), numa linha
   SQL novo (05/11: o da regra 209 não rodou). Conferir em Actions e, se faltar,
   rodar à mão no banco de teste (`banco.yml`, `destino: teste`, na branch do PR).
 
-## 9. Estado atual e pendências (29/11/2026)
+## 9. Estado atual e pendências (01/12/2026)
 
-**Falhas do mapa aberto (30/11/2026, regra 343).** Admin › Falhas mostrava "maps.mail.ru respondeu com erro 504",
-"Mapa aberto (Overpass) respondeu com erro 502" e "Sem resposta de overpass.kumi.systems": o "O que tem por perto"
-chama os 4 espelhos juntos e vale o primeiro que responde, então um espelho fora do ar não é falha. Agora não viram
-falha (`ehEspelhoDoMapaAberto`); quando nenhum responde (nem na 2ª tentativa), vai uma só, "O que tem por perto",
-com a academia e o motivo de cada espelho. As antigas ficaram resolvidas pelo SQL `20261130120000`. Teste:
-`testes/falhas-do-mapa-aberto.js` (5). O PR #7 (envio de teste e perfil do WhatsApp) entrou na `main` em 30/11.
+**PR #9 (01/12/2026), regras 344 e 345 — aula e locação sem valor ou sem formato aparecem "Sob consulta":** o formato
+de aula escolhido sem valor nenhum entra "Sob consulta", sem a cobrança (como na regra 169); com um valor, a outra
+cobrança em branco não entra (0 ou - continua "Sob consulta"); a locação marcada (avulsa ou mensal) sem valor também.
+Adultos ou a faixa das crianças escolhidos **sem formato** entram como "Aula" / "Aula infantil" (com a idade) "Sob
+consulta" (tipo `aula`, que ganhou `infantil`). Sem adultos nem crianças escolhidos, o catálogo fica sem a aula e a
+ficha mostra a "Aula" da modalidade marcada, "Sob consulta" (`opcoesPreco`, como antes): o Breno chegou a pedir que
+não aparecesse, mas a busca por "Aulas" (pelas modalidades) contradizia; escolheu "o que mais facilita aos
+parceiros": marcar Aulas já basta, com a dica "Se preferir, complete depois…" (`.cat-pular`) e o botão "Pular". Saiu o aviso "Sem valor" (Alterar/Seguir) ao continuar; o aviso
+fica na nota embaixo dos valores ("sem formato escolhido ou sem valor nenhum…") e no chat de ajuda. O admin já
+cadastrava só com o nome (`regPedeTudo`). Teste `aula-sem-valor.js` (16); `catalogo.js` (99, com o "Continuar" da
+edição, que já falhava, trocado por `irParaPasso`). A "Aula" sem formato não tem cartão de foto: fica fora de "Fotos das
+opções" do Premium (`faltasDaFicha`). Prévia: deploy-preview-9. Sem SQL.
+**Regra 346 (01/12) — "Tudo preenchido" detalhe por detalhe:** item novo **"Modalidades e formatos"** (para quem são
+as aulas, os formatos de cada bloco, a locação avulsa ou mensal); "Preço" conta o valor de cada opção ("Sem valor: Aula
+em grupo avulsa e Locação mensal.") e "Fotos das opções" (Premium) a foto de cada opção, que vale para a linha inteira
+(antes, a mensal sem a foto repetida contava como faltando); "Fotos" diz quantas faltam. Cada item leva à parte **e ao
+campo** (`detalhesDaFicha` → `{ s, passo, campo }`, `data-campo`, `irAoCampoDoCadastro`; no celular, sem abrir o
+teclado); o "Completar a ficha" do Painel também (`atributosDoQueFalta`). A dica do Parceiros dos formatos vem antes da do preço. Teste `tudo-preenchido-detalhe.js` (11);
+`dicas-do-parceiros.js` ajustado (18).
 
-**WhatsApp do código funcionando (30/11/2026).** O envio de teste (Actions › Banco de dados › Run workflow, com
-"Só o envio de teste do código pelo WhatsApp"; `supabase/whatsapp-teste.sh`, hoje só na branch `ccr-4708b00d-iubilx`)
-chegou ao (11) 92745-6457: "Seu código de verificação é … Para sua segurança, não o compartilhe." com "Copiar código",
-vindo do +55 11 93333-4613. Na Meta: número conectado e no ar, modelo `codigo_guiatennis` aprovado (Autenticação),
-conta aprovada; a verificação da empresa segue em análise (conta "limitada", até 250 conversas por dia). O perfil do
-número (Sobre, Descrição, e-mail, sites, categoria e a foto com o logo) foi gravado pela API da Meta, porque o
-Gerenciador respondia "Couldn't save changes": `divulgacao/whatsapp-perfil.json` e `divulgacao/whatsapp-perfil.jpg`,
-rodando "Gravar o perfil do número do WhatsApp" no "Banco de dados" (`supabase/whatsapp-perfil.sh`).
+Bateria completa em 01/12 (depois da 346): **2.808 verificações**, 10 falhas, todas iguais na `main` (de antes da 344): `avaliacao-editada`,
+`dados-para-nota` e `pixel-da-meta` (a data da Privacidade), `cadastro` (o * de Modalidades na edição),
+`fotos-ponto-e-aviso` (3), `plano-na-ficha` e `cadastro-sair-e-revisao`/`confianca-na-ficha` (a edição aberta pela
+revisão tem "Confirmar", sem `register-submit`), `oferece` (Enter em Eventos) e `sem-explicacao` (o texto das
+Promoções por dia); `nota-fiscal.mjs` e `pagamento.mjs` pedem o `node-forge` (`npm install` na raiz).
 
-**Regra 342 (domingo, 29/11/2026): PR #6 (`ccr-4708b00d-iubilx`), entrou na `main` em 29/11 com o "já pode subir o modelo" do Breno.** A promoção na ficha passou de
-semanas para **dias, em pacotes** ("R$ 1,50 por dia… se vai aumentando os dias, diminui o valor"): 10 dias R$ 15,
-20 dias R$ 26, 30 dias R$ 33 ("Recomendado"), 60 dias R$ 60 e 90 dias R$ 81 ("Melhor preço por dia"), cada um com o
-preço regular riscado (os dias a R$ 1,50), o preço por dia e "Economize R$ …"; **Premium com 15% a menos em todos,
-sem arredondar** (R$ 12,75 nos 10 dias; "se for arredondar, 1 centavo a mais"); a **1ª promoção de cada academia com
-7 dias grátis** (uma vez por academia). Os **créditos passaram a ter centavos** (`envios_de_aviso` e `promocoes.pago`
-em numeric(12,2)). Encerrar devolve os dias pagos que ainda não começaram, pelo preço por dia pago (centavo de cima).
-O admin muda os pacotes e os dias grátis em Admin › Leilões. SQL `20261129120000_promocao_por_dia`; as funções de
-semanas continuam (o site de antes pede "Atualize a página"). O site não fala de arredondamento ("não precisa dizer isso no site"). Trabalho novo: branch nova a partir da `main` e PR novo.
+**Troca de chat (segunda, 30/11/2026).** Os PRs #5 a #8 entraram na `main`; o **PR #9** (branch
+`ccr-4708b00d-iubilx`) junta este contexto e as regras 344 e 345: o chat novo continua nele. O site foi lançado no domingo, 29/11, às 18h (a página do
+pré-lançamento saiu sozinha; a regra 334 pode sair do código). O que entrou depois do #5:
+- **PR #6 (29/11), regra 342 — promoção na ficha por dia, em pacotes:** 10/20/30/60/90 dias por R$ 15/26/33/60/81
+  (R$ 1,50 por dia no menor; "Recomendado" nos 30, "Melhor preço por dia" nos 90), cartões com o preço regular
+  riscado, o preço por dia e "Economize"; Premium 15% a menos, sem arredondar (R$ 12,75 nos 10 dias; "se for
+  arredondar, 1 centavo a mais"); a 1ª promoção de cada academia com 7 dias grátis ("Experimente sem custo");
+  créditos com centavos (`envios_de_aviso` e `promocoes.pago` em numeric(12,2)); encerrar devolve os dias pagos que
+  faltam; o admin muda os pacotes em Admin › Leilões. O site não fala de arredondamento ("não precisa dizer isso no
+  site"). As funções de semanas continuam só para mudar o texto (pedem "Atualize a página").
+- **PR #7 (30/11) — WhatsApp do código:** funcionando nos dois bancos (o código chegou ao (11) 92745-6457 vindo do
+  +55 11 93333-4613, com "Copiar código"; na Meta, número conectado com qualidade verde, modelo
+  `codigo_guiatennis` aprovado em Autenticação, conta aprovada; **a verificação da empresa segue em análise**: conta
+  "limitada", até 250 pessoas por dia, e a conversa mostra o número em vez do nome). Em Actions › Banco de dados ›
+  Run workflow: **"Só o envio de teste do código pelo WhatsApp"** (`supabase/whatsapp-teste.sh`: a situação na Meta,
+  enviadas/entregues e a resposta, com o que fazer) e **"Só gravar o perfil do número do WhatsApp"**
+  (`supabase/whatsapp-perfil.sh`, com `divulgacao/whatsapp-perfil.json` e `.jpg`; o Gerenciador respondia "Couldn't
+  save changes"). O Breno não precisa mais mandar código à mão, salvo ficha sem WhatsApp, número fixo ou o WhatsApp
+  do sistema parado (Admin › Avisos por e-mail mostra).
+- **PR #8 (30/11), regra 343 — falhas do mapa aberto:** um espelho do Overpass fora do ar não vira falha; só "O que
+  tem por perto" quando nenhum responde. As antigas ficaram resolvidas (SQL `20261130120000`).
 
-**Merge do PR #5 (sexta, 27/11/2026, à noite).** O Breno disse "pode subir" e o PR #5 entrou na `main`
-(squash): o site no ar passa a mostrar a página do pré-lançamento até domingo, 29/11, às 18h, e o "Banco de
-dados" aplica as 109 migrações novas no banco de verdade. **Antes do merge, ensaio local do modo `real`**: um
-Postgres 16 com o banco como ficou depois do PR #3 (as 3 primeiras migrações) e dados parecidos com os de
-verdade (8 publicadas, 3 pendentes, uma sem coordenada, nome repetido, avaliações e 1.673 cliques):
-`aplicar.sh real` aplicou as 109 sem erro, `configurar_emails`/`configurar_whatsapp` sem chave passaram, e o
-visitante lê as 8 academias, as estatísticas e o sitemap. **Depois do merge, com o Breno:** abrir o site em
-aba anônima (a página do lançamento), o código libera o site; A1 de novo no site de verdade e Configurar ›
-Ligada › Produção; "Verificar domínio" na Meta; Pinterest; Search Console depois das 18h de domingo. **Esteira do banco de verdade no merge: verde** (Actions › "Banco de dados" #328,
-20h58–21h08 UTC): as 109 aplicadas, "chave do Resend guardada", "token do WhatsApp guardado", modelo do e-mail
-do código trocado (6 números), "visitante lê as academias: 22 publicadas", "sitemap: 49 endereços (22 fichas,
-20 regiões, 4 do GuiaTennis Parceiros)". O texto abaixo é o da troca de chat, antes do merge.
+**Pendências com o Breno:** (1) depois do merge do #5: enviar o A1 no site de verdade e Configurar › Ligada ›
+Produção (nota fiscal); Pinterest: **domínio verificado e Instagram associado em 30/11** (publicação automática
+ligada, na pasta "Social"; o catálogo `/catalogo.csv?para=pinterest` cadastrado em 30/11; falta conferir se é o @guiatennis;
+a metatag `p:domain_verify` fica no `<head>` do `index.html`, linha 17); Search Console: `sitemap.xml` enviado em 01/12 (cobre cidades, bairros e academias; a "Inspeção de URL" é
+opcional, só para 3 a 5 páginas principais).
+O domínio na Meta já está verificado (confirmado pelo Breno em 30/11). (2) A verificação da
+empresa na Meta (Central de Segurança; não reenviar). (3) Oferecido, sem resposta: o **aviso de entrega** do WhatsApp
+(webhook da Meta numa função do Netlify, para o Admin mostrar entregue/lido/falhou com o motivo; o Breno cola o
+endereço e a senha de verificação no painel da Meta e coloca a "Chave secreta do aplicativo" no Netlify).
+**Netlify:** em novembro, as publicações dos merges #5, #6 e #8 (15 créditos cada); o #7 não publicou.
+
+**Ambiente do Claude (30/11):** o servidor MCP do GitHub saiu: usar `gh api` (REST; o GraphQL é recusado, então
+`gh pr` não funciona). PR: `gh api repos/brenocoppinibc-prog/GuiaTennis/pulls -f title=… -f head=… -f base=main
+-F body=@arquivo`; merge (só com o "pode subir"): `gh api -X PUT …/pulls/N/merge -f merge_method=squash -f sha=…`;
+disparar o "Banco de dados": `gh api -X POST …/actions/workflows/banco.yml/dispatches -f ref=<branch> -f
+'inputs[destino]=teste'` (e `inputs[whatsapp_teste]=true` ou `inputs[whatsapp_perfil]=true`); logs:
+`gh api …/actions/jobs/<id>/logs`. Para esperar uma execução, um `until …; do sleep 5; done` em segundo plano.
+
+O texto abaixo é de antes (27/11); o que mudou está acima.
 
 **Troca de chat (sexta, 27/11, à noite).** O **PR #5** (`ccr-0a610d86-k6plx0` → `main`) tem tudo até a **regra
 341**: verde, prévia no ar, descrição em dia (passos até o 181; a descrição foi encurtada: 263 a 330 e os passos
@@ -656,9 +685,8 @@ suporte do Mercado Pago.
    (Admin › Compras e notas; uma nota de R$ 1 na produção restrita, sem valor fiscal); depois do merge, enviar o A1
    de novo no site de verdade, testar e **Configurar › Ligada › Produção**. Todo dia 1, o lembrete de baixar as
    notas no Emissor Nacional para a Contabilizei (até o dia 5) e da alíquota. "Baixar planilha do mês" (oferecido).
-7. **Domínio na Meta (24/11):** a metatag `facebook-domain-verification` está no `<head>` do `index.html`
-   (vale no guiatennis.com.br depois do merge; ou, sem esperar, o registro TXT no DNS); depois, "Verificar
-   domínio" em Gerenciador de Negócios › Domínios.
+7. **Domínio na Meta:** verificado (registro TXT e a metatag `facebook-domain-verification` no `<head>`;
+   confirmado pelo Breno em 30/11).
    **Empresa:** Mercado Pago no CNPJ regularizado (o Breno confirmou em 24/11) e, segundo ele, "tudo
    funcionando". Faltam: verificação da empresa na Meta (libera o código automático no WhatsApp e os
    anúncios), verificação de anunciante no Google Ads (ao anunciar), e-CNPJ A1 (só para a nota
@@ -668,8 +696,7 @@ suporte do Mercado Pago.
 9. Promover: ajustar com os números reais (mínimo de R$ 30 por mil, 3 vezes por dia, qualidade 0,80).
 10. Metas do admin: os valores iniciais são palpites; o Breno ajusta em "Editar as metas".
 11. Sem print na revisão visual: "Me ajude a decidir", "Como funciona" e o mapa (só o texto foi visto).
-12. **Depois do merge:** Search Console ("Inspeção de URL" numa página de bairro e "Solicitar
-    indexação"); Pinterest ("Verificar" e o catálogo `/catalogo.csv?para=pinterest`).
+12. Search Console (sitemap enviado em 01/12) e Pinterest (domínio, Instagram e catálogo em 30/11): feitos.
 
 ## 10. Regras recentes (uma linha cada)
 
@@ -734,6 +761,12 @@ mesmo histórico de 23/11 e nas descrições antigas do PR (`historico/PR5-descr
 - 342 (29/11) — Promoção na ficha por dia, em pacotes ("R$ 1,50 por dia… se vai aumentando os dias, diminui o valor"; "siga com tudo a 15% e não precisa arredondar; se for arredondar, 1 centavo a mais"): 10/20/30/60/90 dias por R$ 15/26/33/60/81 em cartões como os planos do Spotify (preço regular riscado, por dia, "Economize", "Recomendado" nos 30 e "Melhor preço por dia" nos 90), Premium 15% a menos (R$ 12,75/22,10/28,05/51/68,85), a 1ª promoção com 7 dias grátis (`promocoes_gratis_usadas`), até 180 dias à frente, créditos com centavos, encerrar devolve os dias pagos que faltam; admin edita os pacotes (`mudar_pacotes_da_promocao`); funções novas `pacotes_da_promocao`, `promover_por_dias`, `salvar_promocao_por_dias`, `estimativa_de_alcance_por_dias`, `encerrar_promocao`, `reais()`; Ajuda, chat, planos e Termos (29/11/2026). SQL `20261129120000`. Testes: `promocoes.js` (58), `banco-emails.py` (seção "Promoção por dia").
 
 - 343 (30/11) — Falhas do mapa aberto ("corrija esses erros"): os espelhos do Overpass (kumi, overpass-api.de, private.coffee, maps.mail.ru) não viram falha um por um; só "O que tem por perto" quando nenhum responde, com a academia e os motivos no detalhe (admin logado não grava); `maps.mail.ru` entra como "Mapa aberto"; SQL `20261130120000` resolve as antigas. Teste `falhas-do-mapa-aberto.js`.
+
+- 344 (01/12) — Aula e locação sem valor no catálogo ("como admin, não deixe algumas informações serem obrigatórias… ao selecionar a aula de adulto ou criança, mesmo sem colocar valor, aparecer no catálogo"): o formato sem valor nenhum entra "Sob consulta", sem a cobrança; com um valor, a outra em branco não entra; a locação marcada sem valor, "Sob consulta"; sem o aviso "Sem valor" (`valoresEmBranco`, `irAoPrimeiroValorVazio` e o "Seguir assim" saíram); `itensDaGrade` e `gradeDosItens` (a aula sem cobrança volta em branco). Teste `aula-sem-valor.js`.
+
+- 345 (01/12) — Aula sem formato ("como eu só vou preencher se tem aula para adulto ou para criança, mesmo não preenchendo os formatos deve aparecer… sob consulta. Mas avisar"): adultos ou a faixa das crianças sem formato entram como "Aula" / "Aula infantil" "Sob consulta" (`itensDaGrade`; `gradeDosItens` lê de volta sem o cartão do preço antigo); o aviso vai na nota dos valores e no chat de ajuda. Sem nada escolhido ("sim, mas facilita aos parceiros"), a ficha mostra a "Aula" da modalidade marcada, "Sob consulta", com a dica de completar depois; a "Aula" sem formato fica fora de "Fotos das opções". Teste `aula-sem-valor.js` (16).
+
+- 346 (01/12) — "Tudo preenchido" detalhe por detalhe ("usa as regras de marketing e design para fazer o tudo preenchido e funcionar detalhe por detalhe, até dos formatos e fotos"): "Modalidades e formatos" na lista; "Preço" e "Fotos das opções" opção por opção, com o nome do que falta; "Fotos" com quantas faltam; cada item leva ao campo (`detalhesDaFicha`, `irAoCampoDoCadastro`); a foto vale para a linha. Teste `tudo-preenchido-detalhe.js`.
 
 ## 11. WhatsApp e mensagem para as academias
 

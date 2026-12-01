@@ -26567,7 +26567,7 @@ function editorDoProjetoSocial(f) {
         <textarea class="form-field" id="f-projeto-social" rows="3" maxlength="${PROJETO_SOCIAL_MAX}" style="resize:none;margin-top:0" placeholder="Ex.: aulas gratuitas para crianças de 8 a 14 anos, às terças e quintas.">${esc(f.projetoSocial || "")}</textarea>
         <p class="footnote reg-projeto-conta" id="f-projeto-social-conta" style="text-align:right;margin-top:4px">${String(f.projetoSocial || "").length}/${PROJETO_SOCIAL_MAX}</p>
         <p class="footnote" style="margin-top:2px">Sem preço, promoção, plano, matrícula, telefone ou link.</p>
-        ${isAdmin ? `<p class="footnote" style="margin-top:2px">Em branco, a ficha mostra "${PROJETO_SOCIAL_PADRAO}", com o WhatsApp, até a academia escrever o dela.</p>` : ""}`;
+        ${isAdmin ? `<p class="footnote" style="margin-top:2px">Em branco, a ficha mostra "${PROJETO_SOCIAL_PADRAO}", com o WhatsApp, até a academia escrever o próprio texto.</p>` : ""}`;
 }
 function editorDaLocacao(f) {
   const g = gradeDoCatalogo(f);

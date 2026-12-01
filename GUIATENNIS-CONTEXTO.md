@@ -481,7 +481,7 @@ cadastro) ou com o nome parecido (`nucleoDoNome` tira "Academia", "Tennis", "Are
 outro bairro é outra); no cadastro novo (admin e Parceiros), o aviso "Já está no GuiaTennis…" embaixo do nome, na hora
 (`academiasJaNoGuia`, `#reg-repetida`), e ao salvar "… Cadastrar mesmo assim?". Corrigidos dois nomes de função
 repetidos (uma anulava a outra): `mensagemDoBanco` (a do chat virou `mensagemDoChatGuardada`; as regras do banco no
-convite e no acesso da academia voltam a aparecer) e `diaCurto` (uma só, que aceita data com hora). Testes
+convite e no acesso da academia voltam a aparecer) e `diaCurto` (uma só, que aceita data com hora). Bateria completa: **2.822 verificações**, as mesmas 10 falhas antigas (o `painel-admin.js` passou a contar 19 seções). Testes
 `para-cadastrar.js` (14) e `ficha-basica.js` (41). Sem SQL.
 
 **PR #9 (entrou em 01/12/2026), regras 344 e 345 — aula e locação sem valor ou sem formato aparecem "Sob consulta":** o formato

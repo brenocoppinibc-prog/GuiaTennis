@@ -13,7 +13,8 @@ async function fichaCompleta(page, foto) {
   await page.evaluate(async (foto) => {
     const a = window.__db.academias.find(x => x.id === 'a1');
     Object.assign(a, { price_aula: '120', photos: [foto, foto, foto], instagram: 'academiateste', sobre: 'Academia de tênis com professores formados e turmas para todas as idades.' });
-    if (Array.isArray(a.catalogo)) a.catalogo = a.catalogo.map(i => i && typeof i === 'object' ? { ...i, foto: i.foto || foto } : i);
+    // Regra 346: os formatos, o valor e a foto de cada opção também contam.
+    a.catalogo = [{ tipo: 'individual', cobranca: 'avulsa', preco: '120', foto }];
     await loadEverything(); await recarregarConta(); render();
   }, foto);
 }
@@ -44,7 +45,12 @@ async function pedirDica(page) {
   await page.evaluate(async (foto) => { window.__db.academias.find(x => x.id === 'a1').photos = [foto, foto, foto]; await loadEverything(); await recarregarConta(); }, foto);
   await pedirDica(page);
   dica = await texto(page, '#gt-dica');
-  ok(dica.startsWith('Diga o preço da aula ou da locação') && dica.includes('É o que o jogador compara primeiro.'), 'com as fotos, a próxima é o preço — ' + dica);
+  // Regra 346: antes do preço, os formatos (sem eles, não há onde informar o valor).
+  ok(dica.startsWith('Escolha os formatos das aulas e da locação') && dica.includes('Cada formato vira um cartão na ficha, com o valor e o WhatsApp') && dica.includes('Escolher os formatos ›'), 'com as fotos, a próxima são os formatos — ' + dica);
+  await page.click('.gt-dica-acao');
+  await page.waitForTimeout(400);
+  ok(await page.evaluate(() => state.showRegister && regPassoAtual().passo.id === 'precos'), 'o atalho abre a ficha na parte Aulas');
+  await page.evaluate(() => { state.showRegister = false; window.__form = null; render(); });
   // Conta de mais de uma semana com a ficha incompleta: um dia a parte que
   // falta, no outro o plano de cima (22/10/2026: "sim").
   const alterna = await page.evaluate(async () => {

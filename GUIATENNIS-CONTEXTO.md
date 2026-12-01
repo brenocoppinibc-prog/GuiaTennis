@@ -17,7 +17,7 @@ para o histórico).
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR | **#9** (`ccr-4708b00d-iubilx`), o contexto e as regras 344 e 345, aberto em 30/11/2026: o chat novo continua nele (ou o Breno aprova). #5 (tudo de 30/09 a 27/11) entrou em 27/11; #6 (regra 342) em 29/11; #7 (WhatsApp) e #8 (regra 343) em 30/11. Trabalho novo: branch nova a partir da `main` e PR novo |
+| PR | **#9** (`ccr-4708b00d-iubilx`), o contexto e as regras 344 a 346, aberto em 30/11/2026: o chat novo continua nele (ou o Breno aprova). #5 (tudo de 30/09 a 27/11) entrou em 27/11; #6 (regra 342) em 29/11; #7 (WhatsApp) e #8 (regra 343) em 30/11. Trabalho novo: branch nova a partir da `main` e PR novo |
 | Prévia do PR | https://deploy-preview-5--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |
@@ -481,6 +481,14 @@ fica na nota embaixo dos valores ("sem formato escolhido ou sem valor nenhum…"
 cadastrava só com o nome (`regPedeTudo`). Teste `aula-sem-valor.js` (16); `catalogo.js` (99, com o "Continuar" da
 edição, que já falhava, trocado por `irParaPasso`). A "Aula" sem formato não tem cartão de foto: fica fora de "Fotos das
 opções" do Premium (`faltasDaFicha`). Prévia: deploy-preview-9. Sem SQL.
+**Regra 346 (01/12) — "Tudo preenchido" detalhe por detalhe:** item novo **"Modalidades e formatos"** (para quem são
+as aulas, os formatos de cada bloco, a locação avulsa ou mensal); "Preço" conta o valor de cada opção ("Sem valor: Aula
+em grupo avulsa e Locação mensal.") e "Fotos das opções" (Premium) a foto de cada opção, que vale para a linha inteira
+(antes, a mensal sem a foto repetida contava como faltando); "Fotos" diz quantas faltam. Cada item leva à parte **e ao
+campo** (`detalhesDaFicha` → `{ s, passo, campo }`, `data-campo`, `irAoCampoDoCadastro`; no celular, sem abrir o
+teclado). A dica do Parceiros dos formatos vem antes da do preço. Teste `tudo-preenchido-detalhe.js` (10);
+`dicas-do-parceiros.js` ajustado (18).
+
 Bateria completa em 01/12: **2.793 verificações**, 10 falhas, todas iguais na `main` (de antes da 344): `avaliacao-editada`,
 `dados-para-nota` e `pixel-da-meta` (a data da Privacidade), `cadastro` (o * de Modalidades na edição),
 `fotos-ponto-e-aviso` (3), `plano-na-ficha` e `cadastro-sair-e-revisao`/`confianca-na-ficha` (a edição aberta pela
@@ -757,6 +765,8 @@ mesmo histórico de 23/11 e nas descrições antigas do PR (`historico/PR5-descr
 - 344 (01/12) — Aula e locação sem valor no catálogo ("como admin, não deixe algumas informações serem obrigatórias… ao selecionar a aula de adulto ou criança, mesmo sem colocar valor, aparecer no catálogo"): o formato sem valor nenhum entra "Sob consulta", sem a cobrança; com um valor, a outra em branco não entra; a locação marcada sem valor, "Sob consulta"; sem o aviso "Sem valor" (`valoresEmBranco`, `irAoPrimeiroValorVazio` e o "Seguir assim" saíram); `itensDaGrade` e `gradeDosItens` (a aula sem cobrança volta em branco). Teste `aula-sem-valor.js`.
 
 - 345 (01/12) — Aula sem formato ("como eu só vou preencher se tem aula para adulto ou para criança, mesmo não preenchendo os formatos deve aparecer… sob consulta. Mas avisar"): adultos ou a faixa das crianças sem formato entram como "Aula" / "Aula infantil" "Sob consulta" (`itensDaGrade`; `gradeDosItens` lê de volta sem o cartão do preço antigo); o aviso vai na nota dos valores e no chat de ajuda. Sem nada escolhido ("sim, mas facilita aos parceiros"), a ficha mostra a "Aula" da modalidade marcada, "Sob consulta", com a dica de completar depois; a "Aula" sem formato fica fora de "Fotos das opções". Teste `aula-sem-valor.js` (16).
+
+- 346 (01/12) — "Tudo preenchido" detalhe por detalhe ("usa as regras de marketing e design para fazer o tudo preenchido e funcionar detalhe por detalhe, até dos formatos e fotos"): "Modalidades e formatos" na lista; "Preço" e "Fotos das opções" opção por opção, com o nome do que falta; "Fotos" com quantas faltam; cada item leva ao campo (`detalhesDaFicha`, `irAoCampoDoCadastro`); a foto vale para a linha. Teste `tudo-preenchido-detalhe.js`.
 
 ## 11. WhatsApp e mensagem para as academias
 

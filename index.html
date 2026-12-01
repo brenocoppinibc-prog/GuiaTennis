@@ -2497,7 +2497,7 @@
   .pc-checklist li.falta { color: var(--muted); }
   .pc-check-falta { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: -10px 0; padding: 0; border: 0; background: none; font: inherit; font-size: 15px; color: var(--muted); text-align: left; cursor: pointer; }
   .pc-check-falta > span:nth-child(2) { flex: 1; }
-  .pc-check-falta small { display: block; font-size: 13px; color: var(--green); }
+  .pc-check-falta small { display: block; font-size: 13px; line-height: 1.35; margin-top: 2px; color: var(--green); }
   .pc-bolinha { width: 16px; height: 16px; border-radius: 999px; border: 2px solid var(--muted-dark); flex-shrink: 0; }
   .pc-atalhos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
   @media (min-width: 900px) { .pc-atalhos { grid-template-columns: repeat(4, 1fr); } }
@@ -10361,6 +10361,86 @@ function linkPedirAnalise(c, r) {
 // O que falta para a ficha ficar completa — o "complete seu perfil" do
 // Google Business Profile. Na mesma ordem da ficha.
 const FOTOS_MINIMAS_DA_FICHA = 3;
+// ---------- "Tudo preenchido" detalhe por detalhe (regra 346) ----------
+// Pedido do Breno em 01/12/2026: "usa as regras de marketing e design para fazer o tudo preenchido e funcionar
+// detalhe por detalhe, até dos formatos e fotos". Como o "Complete o seu perfil" do Perfil da Empresa no Google e as
+// pendências do anúncio no Airbnb: cada item diz o que falta ("Sem valor: Aula individual avulsa") e leva à parte e
+// ao campo certos (regra 327). Contam um por um os formatos (para quem são as aulas; individual, dupla ou grupo;
+// a locação avulsa ou mensal), o valor de cada opção e a foto de cada uma (Premium). A "Aula" sem formato (regra
+// 345) não tem valor nem foto para preencher: conta só em "Modalidades e formatos". A foto vale para a opção inteira
+// (a avulsa e a mensal da mesma aula); antes, a mensal sem a foto repetida contava como foto faltando.
+//   detalhesDaFicha(c) → { "Modalidades e formatos" | "Preço" | "Fotos das opções": { s, passo, campo } }
+function blocoDoItem(i, g) {
+  if (i.publico !== "crianca") return "adulto";
+  const faixa = g.crianca.faixas.find(x => `${x.de}-${x.ate}` === `${i.idadeDe || ""}-${i.idadeAte || ""}`);
+  return faixa ? faixa.id : "";
+}
+function passoDoItem(i) {
+  if (i.tipo === "locacao") return "locacao";
+  return ehExtra(i) ? i.tipo : "precos";
+}
+function chaveDaFotoDoItem(i, g) {
+  if (i.tipo === "locacao") return "locacao:" + i.cobranca;
+  if (ehExtra(i)) return "extra:" + i.tipo;
+  return blocoDoItem(i, g) + ":" + i.tipo;
+}
+function chaveDoValorDoItem(i, g) {
+  if (ehExtra(i)) return `extra:${i.tipo}:${i.cobranca || "avulsa"}`;
+  return i.tipo === "locacao" ? "locacao:" + i.cobranca : `${chaveDaFotoDoItem(i, g)}:${i.cobranca || "avulsa"}`;
+}
+// "Aula individual avulsa", "Aula infantil em grupo (de 6 a 12 anos)", "Locação mensal", "Ranking".
+function nomeParaConferir(i, comCobranca) {
+  const t = tipoDoItem(i);
+  if (t.grupo === "extra") return t.nome;
+  const idade = i.publico === "crianca" ? idadeTexto(i) : "";
+  const cob = (comCobranca || t.grupo === "locacao") && i.cobranca ? (i.cobranca === "mensal" ? " mensal" : " avulsa") : "";
+  return nomeDoItem(i) + cob + (idade ? ` (${idade.charAt(0).toLowerCase()}${idade.slice(1)})` : "");
+}
+function resumoDosNomes(nomes) {
+  const unicos = [...new Set(nomes)];
+  return unicos.length > 3 ? `${unicos.slice(0, 3).join(", ")} e mais ${unicos.length - 3}` : listaTexto(unicos);
+}
+function detalhesDaFicha(c) {
+  const out = {};
+  if (!c || ehPublica(c)) return out;
+  const mods = c.modalidades || [];
+  const cat = catalogoDe(c);
+  const g = gradeDosItens(cat, mods);
+  const aulas = cat.filter(i => tipoDoItem(i).grupo === "aula");
+  // Modalidades e formatos.
+  const formatos = [];
+  let alvo = null;
+  const marcar = (texto, passo, campo) => { formatos.push(texto); if (!alvo) alvo = { passo, campo }; };
+  const temAulas = mods.includes("aulas_proprias") || aulas.length > 0 || !!c.priceAula;
+  const temLocacao = mods.includes("locacao") || cat.some(i => i.tipo === "locacao") || !!c.priceLocacao;
+  if (!temAulas && !temLocacao) marcar("as modalidades: aulas ou locação de quadra", "modalidades", '[data-reg-mod="aulas_proprias"]');
+  if (temAulas && !aulas.length) { marcar("para quem são as aulas", "precos", '[data-cat-publico="adulto"]'); marcar("os formatos", "precos", ""); }
+  aulas.filter(i => i.tipo === "aula").forEach(i => {
+    const idade = idadeTexto(i);
+    marcar(i.publico === "crianca" ? `os formatos das aulas infantis${idade ? ` (${idade.charAt(0).toLowerCase()}${idade.slice(1)})` : ""}` : "os formatos das aulas para adultos",
+      "precos", `[data-cat-formato="${blocoDoItem(i, g)}:individual"]`);
+  });
+  if (temLocacao && !cat.some(i => i.tipo === "locacao")) marcar("a locação avulsa ou mensal", "locacao", '[data-cat-cobranca="avulsa"]');
+  if (formatos.length) out["Modalidades e formatos"] = { s: `Escolha ${listaTexto([...new Set(formatos)])}.`, ...alvo };
+  // O valor de cada opção que tem o campo do valor.
+  const comCartao = cat.filter(i => !(i.tipo === "aula" && !i.cobranca && !temPreco(i.preco)));
+  const semValor = comCartao.filter(i => !temPreco(i.preco));
+  if (semValor.length || !opcoesPreco(c).some(o => temPreco(o.faixa))) {
+    const i0 = semValor[0];
+    out["Preço"] = i0
+      ? { s: `Sem valor: ${resumoDosNomes(semValor.map(i => nomeParaConferir(i, true)))}.`, passo: passoDoItem(i0), campo: `[data-cat-valor="${chaveDoValorDoItem(i0, g)}"]` }
+      : { s: formatos.length ? "Escolha os formatos para informar os valores." : "Informe o valor da aula ou da locação.", passo: (alvo && alvo.passo) || "precos", campo: (alvo && alvo.campo) || "" };
+  }
+  // A foto de cada opção (no Premium; faltasDaFicha confere o plano).
+  const linhas = new Map();
+  comCartao.forEach(i => { const k = linhaDoItem(i); if (!linhas.has(k)) linhas.set(k, []); linhas.get(k).push(i); });
+  const semFoto = [...linhas.values()].filter(l => !l.some(i => i.foto)).map(l => l[0]);
+  if (semFoto.length) {
+    const i0 = semFoto[0];
+    out["Fotos das opções"] = { s: `Sem foto: ${resumoDosNomes(semFoto.map(i => nomeParaConferir(i, false)))}.`, passo: passoDoItem(i0), campo: `[data-cat-foto="${chaveDaFotoDoItem(i0, g)}"]` };
+  }
+  return out;
+}
 function faltasDaFicha(c) {
   if (!c) return [];
   const faltas = [];
@@ -10372,9 +10452,11 @@ function faltasDaFicha(c) {
   const lim = limitesDoPlano(c.plano);
   if (lim.contatos.includes("instagram") && !String(c.instagram || "").trim()) faltas.push("Instagram");
   if (!temHorario(c)) faltas.push("Horário");
-  if (!opcoesPreco(c).some(o => temPreco(o.faixa))) faltas.push("Preço");
-  // A "Aula" sem formato (regra 345) não tem cartão nem foto no cadastro: fica fora.
-  if (lim.fotosDoCatalogo && (c.catalogo || []).some(i => i && typeof i === "object" && !i.foto && !(i.tipo === "aula" && !i.cobranca))) faltas.push("Fotos das opções");
+  // Regra 346: os formatos, o valor de cada opção e a foto de cada uma, um por um (detalhesDaFicha).
+  const det = detalhesDaFicha(c);
+  if (det["Modalidades e formatos"]) faltas.push("Modalidades e formatos");
+  if (det["Preço"]) faltas.push("Preço");
+  if (lim.fotosDoCatalogo && det["Fotos das opções"]) faltas.push("Fotos das opções");
   if (limitesDoPlano(c.plano).cancelamento && !temPolitica(c)) faltas.push("Cancelamento");
   if (!totalQuadras(c)) faltas.push("Quadras");
   if (!(c.amenities || []).length) faltas.push("Comodidades");
@@ -11898,7 +11980,7 @@ const PC_PLANOS = [
   { key: "completo", nome: "Completo", preco: "Grátis por enquanto", pessoas: 5, resumo: "Para ter a ficha completa e a equipe junto." },
   { key: "premium", nome: "Premium", preco: "Por assinatura", pessoas: 10, resumo: "Para aparecer primeiro, divulgar promoções e ver os números." },
 ];
-const PC_ITENS_FICHA = ["Endereço", "WhatsApp", "Instagram", "Horário", "Preço", "Fotos das opções", "Cancelamento", "Quadras", "Comodidades", "Como chegar", "Fotos", "Apresentação"];
+const PC_ITENS_FICHA = ["Endereço", "WhatsApp", "Instagram", "Horário", "Modalidades e formatos", "Preço", "Fotos das opções", "Cancelamento", "Quadras", "Comodidades", "Como chegar", "Fotos", "Apresentação"];
 // 27/11/2026 ("o tudo preenchido não está funcionando 100%"): "Como funciona o estacionamento" não é um item da
 // lista, e a conta dizia "6 de 7" com os 7 marcados. Agora ele conta como "Comodidades", e a lista, a porcentagem
 // e o "Tudo preenchido" usam a mesma conta.
@@ -12131,7 +12213,8 @@ const DICAS_DA_FICHA = [
   { falta: "Instagram", passo: "contato", t: "Adicione o Instagram da academia", s: "Quem compara academias olha as fotos e os vídeos do Instagram.", bt: "Adicionar o Instagram" },
   { falta: "Fotos das opções", passo: "precos", t: "Coloque uma foto em cada aula e na locação", s: "Cada opção da ficha ganha a própria foto: o jogador vê a turma e a quadra antes de chamar.", bt: "Adicionar as fotos" },
   { falta: "Apresentação", passo: "sobre", t: "Escreva a apresentação da academia", s: "Conte o que só a sua academia tem: a história, os professores e o jeito de dar aula.", bt: "Escrever a apresentação" },
-  { falta: "Preço", passo: "precos", t: "Diga o preço da aula ou da locação", s: "É o que o jogador compara primeiro.", bt: "Informar o preço" },
+  { falta: "Modalidades e formatos", passo: "precos", t: "Escolha os formatos das aulas e da locação", s: "Cada formato vira um cartão na ficha, com o valor e o WhatsApp: o jogador acha logo a aula que procura.", bt: "Escolher os formatos" },
+  { falta: "Preço", passo: "precos", t: "Informe o valor de cada opção", s: "É o que o jogador compara primeiro, antes de chamar no WhatsApp.", bt: "Informar os valores" },
   { falta: "Horário", passo: "horario", t: "Informe o horário de funcionamento", s: "A ficha mostra se a academia está aberta agora.", bt: "Informar o horário" },
   { falta: "Quadras", passo: "quadras", t: "Diga quantas quadras vocês têm", s: "Piso e cobertura viram filtros na busca.", bt: "Informar as quadras" },
   { falta: "Comodidades", passo: "quadras", t: "Marque as comodidades", s: "Viram filtros na busca: quem procura estacionamento ou vestiário acha vocês.", bt: "Marcar as comodidades" },
@@ -12147,7 +12230,8 @@ function dicaDoParceiros(c, plano, dia = Math.floor(Date.now() / 86400000), anti
   if (!c) return null;
   const faltas = faltasDaFicha(c);
   const ficha = DICAS_DA_FICHA.find(x => faltas.includes(x.falta));
-  const daFicha = ficha && { tipo: "ficha", ic: "edit", t: ficha.t, s: ficha.s, bt: ficha.bt, fn: () => abrirEdicaoDaFicha(c, { passo: ficha.passo }) };
+  const alvo = (ficha && detalhesDaFicha(c)[ficha.falta]) || {};
+  const daFicha = ficha && { tipo: "ficha", ic: "edit", t: ficha.t, s: ficha.s, bt: ficha.bt, fn: () => abrirEdicaoDaFicha(c, { passo: alvo.passo || ficha.passo, campo: alvo.campo }) };
   if (!daFicha) return dicaDeVenda(c, plano, dia);
   if (!antigo || dia % 2 === 0) return daFicha;
   return dicaDeVenda(c, plano, Math.floor(dia / 2)) || daFicha;
@@ -16576,7 +16660,12 @@ function pcFicha() {
   if (!c) return pcSemFicha();
   const faltas = itensQueFaltam(c);
   const estacionamento = faltasDaFicha(c).includes("Como funciona o estacionamento");
-  const passoDe = (i) => (DICAS_DA_FICHA.find(d => d.falta === i) || {}).passo || "";
+  const det = detalhesDaFicha(c);
+  const passoDe = (i) => (det[i] || {}).passo || (DICAS_DA_FICHA.find(d => d.falta === i) || {}).passo || "";
+  const fotos = (c.photos || []).length, fotosMin = Math.min(FOTOS_MINIMAS_DA_FICHA, limitesDoPlano(c.plano).fotos);
+  const detalhe = (i) => i === "Comodidades" && estacionamento ? "Explique o estacionamento grátis e pago"
+    : i === "Fotos" ? (fotos ? `Adicione mais ${fotosMin - fotos} (pelo menos ${fotosMin})` : `Pelo menos ${fotosMin}`)
+    : (det[i] || {}).s || "";
   return `
     <section class="pc-pagina">
       ${pcNomeDaAcademia(c)}
@@ -16589,7 +16678,7 @@ function pcFicha() {
         <div class="pc-progresso"><i style="width:${Math.round(((itensDaFicha(c).length - faltas.size) / itensDaFicha(c).length) * 100)}%"></i></div>
         <ul class="pc-checklist">
           ${itensDaFicha(c).map(i => faltas.has(i)
-            ? `<li class="falta"><button type="button" class="pc-check-falta editar-academia" data-court="${c.id}" data-passo="${passoDe(i)}"><span class="pc-bolinha"></span><span>${esc(i)}${i === "Comodidades" && estacionamento ? `<small>Explique o estacionamento grátis e pago</small>` : i === "Fotos" ? `<small>Pelo menos ${FOTOS_MINIMAS_DA_FICHA}</small>` : ""}</span>${icon('chevron', 14, 'var(--green)')}</button></li>`
+            ? `<li class="falta"><button type="button" class="pc-check-falta editar-academia" data-court="${c.id}" data-passo="${passoDe(i)}"${(det[i] || {}).campo ? ` data-campo="${esc(det[i].campo)}"` : ""}><span class="pc-bolinha"></span><span>${esc(i)}${detalhe(i) ? `<small>${esc(detalhe(i))}</small>` : ""}</span>${icon('chevron', 14, 'var(--green)')}</button></li>`
             : `<li>${icon('check', 16, 'var(--green)')}<span>${esc(i)}</span></li>`).join("")}
         </ul>
         <p class="pc-card-s">Quem procura academia compara horário, preço e fotos antes de chamar no WhatsApp.</p>
@@ -28251,7 +28340,7 @@ const CHAT_TEMAS = [
     p: ["edit", "edicao", "foto", "fotos", "imagem", "horario", "endereco", "telefone", "whatsapp da academia", "atualizar", "corrigir", "mudar a ficha", "informacoes da academia", "cancelamento", "como chegar"],
     r: "Em Minha ficha, toque em \"Editar a ficha\": nome e endereço, modalidade e preço, quadras, contato, fotos, horário, cancelamento e como chegar, uma parte por tela. O que aparece depende do plano.",
     a: [{ t: "Abrir Minha ficha", ir: "pc:ficha" }],
-    rc: x => { const f = faltasDaFicha(x.c); return `Em Minha ficha, toque em "Editar a ficha": nome e endereço, modalidade e preço, quadras, contato, fotos, horário, cancelamento e como chegar, uma parte por tela.${f.length ? ` Na ${x.c.name}, falta: ${f.join(", ")}.` : ""}`; } },
+    rc: x => { const f = faltasDaFicha(x.c); return `Em Minha ficha, toque em "Editar a ficha": nome e endereço, modalidades e formatos, o valor de cada opção, quadras, contato, fotos, horário, cancelamento e como chegar, uma parte por tela. Na lista de Minha ficha, cada item pendente diz o que falta e leva direto ao campo.${f.length ? ` Na ${x.c.name}, falta: ${f.join(", ")}.` : ""}`; } },
   { id: "varias", onde: "parceiros", t: "Mais de uma academia",
     p: ["varias academias", "outra academia", "mais de uma", "duas academias", "filial", "unidade", "unidades", "outra unidade"],
     r: "A mesma conta administra todas as academias pelas quais você responde, em qualquer plano. Em Suas academias, toque em \"Adicionar outra academia\". Cada academia tem o próprio plano, as próprias pessoas e os próprios números.",
@@ -32733,7 +32822,7 @@ function attachEvents() {
    botao.onclick = () => {
     const c = state.allCourts.find(x => x.id === botao.dataset.court) || state.pending.find(x => x.id === botao.dataset.court)
       || [minhaAcademia()].find(x => x && x.id === botao.dataset.court);
-    abrirEdicaoDaFicha(c, { revisar: botao.dataset.revisar !== undefined, passo: botao.dataset.passo });
+    abrirEdicaoDaFicha(c, { revisar: botao.dataset.revisar !== undefined, passo: botao.dataset.passo, campo: botao.dataset.campo });
    };
   });
 
@@ -33787,6 +33876,7 @@ function attachEvents() {
 // Abre o formulário da ficha com o que ela tem (o "Editar a ficha").
 //   opcoes.revisar  abre direto na prévia
 //   opcoes.passo    abre na parte (a dica do Parceiros)
+//   opcoes.campo    e vai ao campo do que falta (regra 346)
 function abrirEdicaoDaFicha(c, opcoes = {}) {
   if (!c) return;
   // A academia edita só a própria ficha, e depois de completar o acesso.
@@ -33842,6 +33932,18 @@ function abrirEdicaoDaFicha(c, opcoes = {}) {
     if (opcoes.passo) state.regDaRevisao = true;
   }
   render();
+  if (opcoes.campo) irAoCampoDoCadastro(opcoes.campo);
+}
+// O campo exato do que falta (regra 346): rola até ele e, no computador, já
+// deixa o cursor no valor (no celular, sem abrir o teclado à toa).
+function irAoCampoDoCadastro(seletor) {
+  setTimeout(() => {
+    let el = null;
+    try { el = document.querySelector("#register-overlay " + seletor); } catch { return; }
+    if (!el) return;
+    (el.closest("label") || el).scrollIntoView({ block: "center", behavior: "smooth" });
+    if (!telaDeToque() && el.matches("input:not([type=file]), textarea")) setTimeout(() => el.focus({ preventScroll: true }), 250);
+  }, 60);
 }
 
 async function autoFillFromCep(rawCep) {

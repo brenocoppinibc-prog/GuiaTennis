@@ -59,5 +59,10 @@ const { abrir, ok } = require('./harness');
   await page.waitForTimeout(700);
   const foco = await page.evaluate(() => ({ passo: REG_PASSOS[state.regPasso].id, campo: document.activeElement && document.activeElement.dataset.catValor }));
   ok(foco.passo === 'precos' && foco.campo === 'adulto:grupo:avulsa', 'o toque em "Preço" abre a parte Aulas com o cursor no valor da aula em grupo — ' + JSON.stringify(foco));
+  // No Painel, "Completar a ficha" leva ao primeiro item que falta, no campo.
+  await page.evaluate(() => { const c = minhaAcademia(); c.instagram = '@academia'; if (c.integral) c.integral.instagram = '@academia'; state.showRegister = false; window.__form = null; irParceiros('painel'); });
+  await page.waitForTimeout(500);
+  const bt = await page.evaluate(() => { const b = [...document.querySelectorAll('.editar-academia')].find(x => x.innerText.includes('Completar a ficha')); return b ? { passo: b.dataset.passo, campo: b.dataset.campo || '' } : null; });
+  ok(bt && bt.passo === 'precos' && bt.campo === '[data-cat-valor="adulto:grupo:avulsa"]', '"Completar a ficha" do Painel leva ao primeiro que falta (o valor da aula em grupo) — ' + JSON.stringify(bt));
   await browser.close();
 })().catch(e => { console.error(e); process.exit(1); });

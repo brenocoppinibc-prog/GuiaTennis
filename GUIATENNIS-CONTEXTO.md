@@ -486,7 +486,7 @@ as aulas, os formatos de cada bloco, a locação avulsa ou mensal); "Preço" con
 em grupo avulsa e Locação mensal.") e "Fotos das opções" (Premium) a foto de cada opção, que vale para a linha inteira
 (antes, a mensal sem a foto repetida contava como faltando); "Fotos" diz quantas faltam. Cada item leva à parte **e ao
 campo** (`detalhesDaFicha` → `{ s, passo, campo }`, `data-campo`, `irAoCampoDoCadastro`; no celular, sem abrir o
-teclado). A dica do Parceiros dos formatos vem antes da do preço. Teste `tudo-preenchido-detalhe.js` (10);
+teclado); o "Completar a ficha" do Painel também (`atributosDoQueFalta`). A dica do Parceiros dos formatos vem antes da do preço. Teste `tudo-preenchido-detalhe.js` (11);
 `dicas-do-parceiros.js` ajustado (18).
 
 Bateria completa em 01/12: **2.793 verificações**, 10 falhas, todas iguais na `main` (de antes da 344): `avaliacao-editada`,

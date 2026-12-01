@@ -11988,6 +11988,15 @@ function itensQueFaltam(c) {
   const itens = itensDaFicha(c);
   return new Set(faltasDaFicha(c).map(f => f === "Como funciona o estacionamento" ? "Comodidades" : f).filter(f => itens.includes(f)));
 }
+// "Completar a ficha" leva ao primeiro item que falta, na ordem da lista de Minha ficha (regras 327 e 346).
+function atributosDoQueFalta(c) {
+  const faltam = itensQueFaltam(c);
+  const item = itensDaFicha(c).find(i => faltam.has(i));
+  if (!item) return "";
+  const det = detalhesDaFicha(c)[item] || {};
+  const passo = det.passo || (DICAS_DA_FICHA.find(d => d.falta === item) || {}).passo || "";
+  return `${passo ? ` data-passo="${passo}"` : ""}${det.campo ? ` data-campo="${esc(det.campo)}"` : ""}`;
+}
 function porcentoDaFicha(c) {
   const n = itensDaFicha(c).length;
   return n ? Math.round(((n - itensQueFaltam(c).size) / n) * 100) : 100;
@@ -14381,7 +14390,7 @@ function pcPainel() {
           <p class="pc-card-t">${faltas.length ? `Sua ficha está ${porcentoDaFicha(c)}% completa` : "Ficha completa"}</p>
           <div class="pc-progresso"><i style="width:${porcentoDaFicha(c)}%"></i></div>
           <p class="pc-card-s">${faltas.length ? `Falta: ${esc(faltas.join(", "))}.` : "Tudo preenchido. Mantenha horário e preço em dia."}</p>
-          <button type="button" class="cta-btn cta-primary editar-academia" data-court="${c.id}">${icon('edit', 15, '#fff')} ${faltas.length ? "Completar a ficha" : "Editar a ficha"}</button>
+          <button type="button" class="cta-btn cta-primary editar-academia" data-court="${c.id}"${faltas.length ? atributosDoQueFalta(c) : ""}>${icon('edit', 15, '#fff')} ${faltas.length ? "Completar a ficha" : "Editar a ficha"}</button>
         </div>` : ""}
         ${posso("avaliacoes") ? `<div class="pc-card">
           <p class="pc-card-t">${semResposta ? `${semResposta} ${plural(semResposta, "avaliação sem resposta", "avaliações sem resposta")}` : "Avaliações em dia"}</p>

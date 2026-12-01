@@ -153,7 +153,7 @@ const abrirFicha = (page, id) => page.evaluate((id) => {
     nota: document.querySelector('#register-overlay .reg-passo').innerText,
     aceite: !!document.getElementById('f-consent'),
   }));
-  ok(whats === '* Pelo menos uma forma de contato: WhatsApp, Instagram, site ou link de reserva.' && !formAdmin.aceite && formAdmin.nota.includes('Só o nome, a localização e uma forma de contato são obrigatórios'), 'formulário do admin: sem aceite; obrigatórios só o nome, a localização e uma forma de contato (regra 350) — ' + whats);
+  ok(whats === '* Pelo menos uma forma de contato: WhatsApp, telefone, Instagram, site ou link de reserva.' && !formAdmin.aceite && formAdmin.nota.includes('Só o nome, a localização e uma forma de contato são obrigatórios'), 'formulário do admin: sem aceite; obrigatórios só o nome, a localização e uma forma de contato (regra 350) — ' + whats);
   await irParte(page, 'dados');
   ok(await page.evaluate(() => document.getElementById('register-submit')?.innerText.trim() === 'Revisar e publicar'), 'admin tem o atalho em qualquer parte: "Revisar e publicar"');
   await page.fill('#f-name', 'Academia Só Nome');
@@ -165,7 +165,7 @@ const abrirFicha = (page, id) => page.evaluate((id) => {
   await salvarFicha(page);
   await page.waitForTimeout(800);
   const cobra = await page.evaluate(() => ({ erro: document.querySelector('.form-error')?.innerText || '', gravou: window.__db.academias.some(a => a.name === 'Academia Só Nome') }));
-  ok(!cobra.gravou && cobra.erro.includes('a localização (a rua e a cidade ou o ponto no mapa)') && cobra.erro.includes('uma forma de contato (WhatsApp, Instagram, site ou link de reserva)'), 'só com o nome, o admin não publica: falta a localização e uma forma de contato — ' + cobra.erro);
+  ok(!cobra.gravou && cobra.erro.includes('a localização (a rua e a cidade ou o ponto no mapa)') && cobra.erro.includes('uma forma de contato (WhatsApp, telefone, Instagram, site ou link de reserva)') && cobra.erro.split('uma forma de contato').length === 2, 'só com o nome, o admin não publica: falta a localização e uma forma de contato — ' + cobra.erro);
   // Regra 350: a academia que só tem reserva online entra com o link de reserva, sem WhatsApp.
   await page.evaluate(() => { Object.assign(window.__form, { address: 'Rua Nova', cidade: 'São Paulo', reserva: 'https://reservas.exemplo.com.br/academia' }); state.registerStatus = 'idle'; state.regPasso = REG_PASSOS.length - 1; render(); });
   await salvarFicha(page);

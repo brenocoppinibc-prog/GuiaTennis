@@ -17,7 +17,7 @@ para o histórico).
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR | **#11** (`ccr-8a97eceb-9lqkk6`), regras 348 a 351, aberto em 01/12/2026. #10 (regra 347) e #9 (regras 344 a 346) entraram em 01/12; #5 (tudo de 30/09 a 27/11) em 27/11; #6 (regra 342) em 29/11; #7 (WhatsApp) e #8 (regra 343) em 30/11. Trabalho novo: no PR aberto ou, sem ele, branch nova a partir da `main` e PR novo |
+| PR | **#11** (`ccr-8a97eceb-9lqkk6`), regras 348 a 352, aberto em 01/12/2026. #10 (regra 347) e #9 (regras 344 a 346) entraram em 01/12; #5 (tudo de 30/09 a 27/11) em 27/11; #6 (regra 342) em 29/11; #7 (WhatsApp) e #8 (regra 343) em 30/11. Trabalho novo: no PR aberto ou, sem ele, branch nova a partir da `main` e PR novo |
 | Prévia do PR | https://deploy-preview-5--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |
@@ -469,7 +469,7 @@ sozinho vira "-", "Sob consulta"), numa linha
 
 ## 9. Estado atual e pendências (01/12/2026)
 
-**PR #11 (01/12/2026), regras 348 a 351:** (1) **repetida só com o nome igual** ("deixe só se o nome for igual para não ser
+**PR #11 (01/12/2026), regras 348 a 352:** (1) **repetida só com o nome igual** ("deixe só se o nome for igual para não ser
 repetida"): `mesmaAcademia(nome, c)` compara o `nomeComparavel` (sem maiúsculas, acentos e pontuação), na lista "Para
 cadastrar" e no aviso do cadastro; saíram o ponto perto (200 m/100 m) e o nome parecido (`nucleoDoNome`,
 `nomesParecidos`). (2) **Projeto social sem texto para o admin** ("se coloca projeto, pede para preencher… eu não
@@ -489,7 +489,12 @@ só para o admin, na parte Contato (`telefoneParaLigar`, "o telefone com DDD"); 
 ficha, "Ligar (11) 3333-4444" (`tel:`, `.bt-ligar`) no cartão, no Contato, na barra do celular (sem o WhatsApp) e nos
 cartões das opções; vai para o Google quando não há WhatsApp; o site lê sem a coluna enquanto o SQL não roda. Sem
 WhatsApp nem telefone, a ficha mostra o Instagram, o site e a reserva em qualquer plano (`aplicarPlano`). O clique em
-"Ligar" ainda não conta nos números. Teste `telefone-para-ligar.js` (8).
+"Ligar" ainda não conta nos números. Teste `telefone-para-ligar.js` (9). **Regra 352** ("a opção de deixar algum contato
+obrigatório pode valer para todos e o telefone fixo também mostrar para os parceiros"): a forma de contato é
+obrigatória para todos (admin, Parceiros e quem pede pelo site), no lugar do WhatsApp obrigatório; o WhatsApp perdeu
+o *; o campo "Telefone para ligar" aparece para todos (sem código; o código continua só no WhatsApp). Testes ajustados:
+`planos.js` (com o WhatsApp), `plano-ao-finalizar.js` e `voltar.js` (com a localização e o contato),
+`ficha-basica.js`. Bateria de 01/12 (depois da 351): 2.828, com as falhas antigas.
 
 **PR #10 (entrou em 01/12/2026), regra 347 — "Para cadastrar":** aba nova no Admin (saiu das Ferramentas) com as academias de
 tênis do mapa aberto que não estão no Guia: **"Ver a cidade de São Paulo inteira"** (o retângulo da cidade,
@@ -814,6 +819,8 @@ mesmo histórico de 23/11 e nas descrições antigas do PR (`historico/PR5-descr
 - 350 (01/12) — No admin, uma forma de contato no lugar do WhatsApp ("reserva só online… Instagram, site, WhatsApp ou número fixo"): `FALTA_CONTATO`, `temContato`. Teste `ficha-basica.js`.
 
 - 351 (01/12) — Telefone para ligar ("seria legal uma aba para telefone fixo"): coluna `telefone`, campo do admin, botão "Ligar" na ficha; sem WhatsApp nem telefone, o Instagram, o site e a reserva aparecem em qualquer plano. SQL `20261201120000`. Teste `telefone-para-ligar.js`.
+
+- 352 (01/12) — Uma forma de contato obrigatória para todos e o "Telefone para ligar" também no Parceiros e no pedido pelo site. Teste `telefone-para-ligar.js`.
 
 ## 11. WhatsApp e mensagem para as academias
 

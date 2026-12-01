@@ -4304,8 +4304,8 @@ function limitesDoPlano(plano) {
 // ---------- Telefone para ligar (regra 351) ----------
 // Pedido do Breno em 01/12/2026 ("tem uma academia que não tem WhatsApp… seria legal uma aba para telefone fixo"):
 // o telefone de ligação, fixo ou celular, com o DDD, como o "Ligar" do Perfil da Empresa no Google e do Booking.
-// Na ficha, o botão "Ligar" (tel:), em todos os planos. Só o admin preenche: o WhatsApp da academia passa pelo
-// código (regra 156), e o telefone não.
+// Na ficha, o botão "Ligar" (tel:), em todos os planos. Desde a regra 352 ("o telefone fixo também mostrar para os
+// parceiros"), a academia também preenche (sem o código, que continua só no WhatsApp).
 function telefoneParaLigar(t) {
   const d = digitosDoWhatsapp(t);
   return whatsappValido(d) ? d : "";
@@ -26696,7 +26696,9 @@ function regFaltas(f, passo) {
     // Regra 349: no admin, além do nome, só a localização e o WhatsApp.
     if (isAdmin && !temLocalizacao(f)) falta.push(FALTA_LOCALIZACAO);
   }
-  if (passo === "contato" && isAdmin && !ehPublica(f) && !temContato(f)) falta.push(FALTA_CONTATO);
+  // Regra 352 ("a opção de deixar algum contato obrigatório pode valer para todos"): uma forma de contato, para o
+  // admin, a academia e quem pede o cadastro pelo site.
+  if (passo === "contato" && !ehPublica(f) && !temContato(f)) falta.push(FALTA_CONTATO);
   // Grátis e pago marcados: dizer como funciona é obrigatório, também na
   // edição (pedido do Breno em 21/10/2026: "deixe obrigatório explicar o
   // porquê de dois tipos de estacionamento"). O admin segue só com o nome.
@@ -26709,7 +26711,6 @@ function regFaltas(f, passo) {
   if (passo === "projeto" && f.projetoSocialOn && problemaNoProjetoSocial(f.projetoSocial)) falta.push("tirar do projeto social " + problemaNoProjetoSocial(f.projetoSocial));
   if (!regPedeTudo(f)) return falta;
   if (passo === "quadras" && !QUADRA_COMBOS.some(q => (f.quadras || {})[q.key] > 0)) falta.push("quantidade de quadras");
-  if (passo === "contato" && !tem(f.phone)) falta.push("WhatsApp");
   if (passo === "revisar" && !f.consent && !contaAcademia) falta.push("aceite dos Termos de Uso e da Política de Privacidade");
   if (passo === "revisar" && contaAcademia && !isAdmin && !f.__editingId && !f.declaro) falta.push("a declaração de que você está autorizado(a) pela academia");
   return falta;
@@ -27250,14 +27251,13 @@ function regPassoHtml(id, f, obrigatorio) {
   }
 
   if (id === "contato") return `
-        ${isAdmin && !ehPublica(f) ? `<p class="footnote reg-um-contato" style="margin:0 0 12px">* Pelo menos uma forma de contato: WhatsApp, telefone, Instagram, site ou link de reserva.</p>` : ""}
-        <label class="field-label" for="f-phone" style="margin-top:0">WhatsApp da academia${obrigatorio}</label>
-        <input class="form-field" id="f-phone" inputmode="tel" placeholder="WhatsApp (com DDD)${obrigatorio}" value="${esc(f.phone)}" style="margin-top:0" />
+        ${!ehPublica(f) ? `<p class="footnote reg-um-contato" style="margin:0 0 12px">* Pelo menos uma forma de contato: WhatsApp, telefone, Instagram, site ou link de reserva.</p>` : ""}
+        <label class="field-label" for="f-phone" style="margin-top:0">WhatsApp da academia</label>
+        <input class="form-field" id="f-phone" inputmode="tel" placeholder="WhatsApp (com DDD)" value="${esc(f.phone)}" style="margin-top:0" />
         ${isAdmin || !contaAcademia ? "" : `<p class="footnote reg-whatsapp-dica">${esc(dicaDoWhatsappNoCadastro(f))}</p>`}
-        ${isAdmin ? `
         <label class="field-label" for="f-telefone">Telefone para ligar</label>
         <input class="form-field" id="f-telefone" inputmode="tel" placeholder="Telefone fixo ou celular (com DDD)" value="${esc(f.telefone || "")}" style="margin-top:0" />
-        <p class="footnote" style="margin-top:4px">Na ficha, vira o botão "Ligar". Para quem não atende pelo WhatsApp.</p>` : ""}
+        <p class="footnote" style="margin-top:4px">Na ficha, vira o botão "Ligar", em todos os planos.</p>
         <label class="field-label" for="f-instagram">Instagram${etiquetaDoPlano(f, l => l.contatos.includes("instagram"))}</label>
         <input class="form-field" id="f-instagram" placeholder="Instagram (@academia ou o link do perfil)" value="${esc(f.instagram)}" style="margin-top:0" />
         <label class="field-label" for="f-site">Site${etiquetaDoPlano(f, l => l.contatos.includes("site"))}</label>
@@ -34464,8 +34464,8 @@ async function doRegisterSubmit() {
       render();
       return;
     }
-    // Regra 349: no admin, a localização e o WhatsApp também na edição.
-    const faltaDoAdmin = isAdmin ? [...regFaltas(f, "dados").filter(x => x !== "nome"), ...regFaltas(f, "contato").filter(x => x === FALTA_CONTATO)] : [];
+    // Regras 349 e 352: na edição, a localização (no admin) e uma forma de contato (para todos).
+    const faltaDoAdmin = [...(isAdmin ? regFaltas(f, "dados").filter(x => x !== "nome") : []), ...regFaltas(f, "contato").filter(x => x === FALTA_CONTATO)];
     if (faltaDoAdmin.length) {
       state.registerError = `Preencha: ${faltaDoAdmin.join(", ")}.`;
       state.registerStatus = "error";
@@ -34580,14 +34580,11 @@ async function doRegisterSubmit() {
   // o essencial.
   const missing = [];
   if (!f.name.trim()) missing.push("nome");
-  missing.push(...regFaltas(f, "contato").filter(x => x !== "WhatsApp"));
-  if (isAdmin) {
-    if (!temLocalizacao(f)) missing.push(FALTA_LOCALIZACAO);
-    if (!ehPublica(f) && !temContato(f)) missing.push(FALTA_CONTATO);
-  }
+  missing.push(...regFaltas(f, "contato").filter(x => x !== FALTA_CONTATO));
+  if (isAdmin && !temLocalizacao(f)) missing.push(FALTA_LOCALIZACAO);
+  if (!ehPublica(f) && !temContato(f)) missing.push(FALTA_CONTATO);
   if (!isAdmin) {
     if (!f.address.trim() || !f.numero.trim() || !f.bairro.trim() || !f.cidade.trim()) missing.push("endereço completo");
-    if (!f.phone.trim()) missing.push("WhatsApp");
     if (!hasQuadra) missing.push("quantidade de quadras");
     if (!f.modalidades.length) missing.push("modalidade");
     if (!f.consent && !contaAcademia) missing.push("aceite dos Termos de Uso e Política de Privacidade");

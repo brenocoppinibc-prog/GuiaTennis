@@ -75,6 +75,8 @@ const texto = (page, sel) => page.evaluate((sel) => (document.querySelector(sel)
   ({ browser, page } = await abrir({ admin: true }));
   await page.evaluate(() => { window.__form = null; state.showRegister = true; state.registerStatus = 'idle'; render(); });
   await page.fill('#f-name', 'Do Admin');
+  // Regras 349 e 350: o admin publica com o nome, a localização e uma forma de contato.
+  await page.evaluate(() => Object.assign(window.__form, { address: 'Rua A', cidade: 'São Paulo', phone: '11912345678' }));
   await salvarFicha(page);
   await page.waitForTimeout(600);
   ok(!(await texto(page, '#register-overlay')).includes('escolha o plano') && await page.evaluate(() => window.__db.academias.some(a => a.name === 'Do Admin')), 'admin publica direto, sem a tela do plano');

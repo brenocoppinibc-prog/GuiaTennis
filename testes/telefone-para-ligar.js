@@ -59,12 +59,14 @@ const { abrir, ok, irParte, salvarFicha } = require('./harness');
   ok(basico.semFone === '@academiax|academiax.com.br' && basico.comFone === '', 'no Básico, sem WhatsApp nem telefone, o Instagram e o site aparecem; com o WhatsApp, continuam do Completo — ' + JSON.stringify(basico));
   await browser.close();
 
-  // A academia (Parceiros) não preenche o telefone: o WhatsApp dela passa pelo código.
+  // Regra 352: a academia (Parceiros) também preenche o telefone, que conta como contato.
   ({ browser, page } = await abrir({ academia: 'a1', q: 'parceiros/ficha' }));
   await page.waitForTimeout(400);
   await page.click('.editar-academia');
   await page.waitForTimeout(400);
   await irParte(page, 'contato');
-  ok(await page.evaluate(() => !document.getElementById('f-telefone') && !!document.getElementById('f-phone')), 'no Parceiros, o campo do telefone não aparece');
+  ok(await page.evaluate(() => !!document.getElementById('f-telefone') && !!document.getElementById('f-phone') && (document.querySelector('.reg-um-contato')?.innerText || '').includes('Pelo menos uma forma de contato')), 'no Parceiros, o campo do telefone aparece, com a nota da forma de contato');
+  const parc = await page.evaluate(() => { const f = { ...window.__form, phone: '', telefone: '', instagram: '', site: '', reserva: '' }; const sem = regFaltas(f, 'contato'); f.telefone = '1133334444'; return { sem, com: regFaltas(f, 'contato') }; });
+  ok(parc.sem.some(x => x.startsWith('uma forma de contato')) && !parc.com.length, 'no Parceiros, sem nenhum contato não passa; só com o telefone, passa — ' + JSON.stringify(parc));
   await browser.close();
 })().catch(e => { console.error(e); process.exit(1); });

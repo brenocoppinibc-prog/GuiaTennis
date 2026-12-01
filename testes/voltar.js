@@ -64,6 +64,9 @@ const volta = async (page) => { await page.goBack(); await page.waitForTimeout(2
   await page.evaluate(() => { window.__form = null; state.showRegister = true; state.registerStatus = 'idle'; render(); });
   await page.waitForTimeout(200);
   await page.fill('#f-name', 'Academia Voltar');
+  // Regra 349: no admin, o nome e a localização para seguir.
+  await page.fill('#f-address', 'Rua A');
+  await page.fill('#f-cidade', 'São Paulo');
   await page.click('#reg-continuar');
   await page.waitForTimeout(200);
   await page.click('#reg-continuar');

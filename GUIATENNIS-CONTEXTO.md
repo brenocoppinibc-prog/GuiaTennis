@@ -392,7 +392,7 @@ sozinho vira "-", "Sob consulta"), numa linha
   academia, avaliacoes, respostas, … })` monta o cenário; `sem*` finge o
   banco antigo. Mudou o banco? Ensinar o mesmo ao `mock.js`.
 - **Bateria completa:** `bash testes/rodar-todos.sh` (~15 minutos; em segundo plano). Último
-  resultado (01/12/2026, regra 345): **2.793 verificações**, 10 falhas antigas, iguais na `main` (lista na seção 9). Antes (23/11/2026, regra 327): **2.794 verificações**, nos arquivos do navegador
+  resultado (01/12/2026, regra 346): **2.808 verificações**, 10 falhas antigas, iguais na `main` (lista na seção 9). Antes (23/11/2026, regra 327): **2.794 verificações**, nos arquivos do navegador
   mais `onde.mjs`, `pagamento.mjs`, `cnpj.mjs`, `catalogo-meta.mjs` e `regiao.mjs`. O `falhas.txt`
   sempre aparece na lista (força erros de propósito).
 - **Gramática:** `testes/gramatica/` (LanguageTool pt-BR pelo Maven; o passo a passo no `LEIA.md`).
@@ -489,7 +489,7 @@ campo** (`detalhesDaFicha` → `{ s, passo, campo }`, `data-campo`, `irAoCampoDo
 teclado); o "Completar a ficha" do Painel também (`atributosDoQueFalta`). A dica do Parceiros dos formatos vem antes da do preço. Teste `tudo-preenchido-detalhe.js` (11);
 `dicas-do-parceiros.js` ajustado (18).
 
-Bateria completa em 01/12: **2.793 verificações**, 10 falhas, todas iguais na `main` (de antes da 344): `avaliacao-editada`,
+Bateria completa em 01/12 (depois da 346): **2.808 verificações**, 10 falhas, todas iguais na `main` (de antes da 344): `avaliacao-editada`,
 `dados-para-nota` e `pixel-da-meta` (a data da Privacidade), `cadastro` (o * de Modalidades na edição),
 `fotos-ponto-e-aviso` (3), `plano-na-ficha` e `cadastro-sair-e-revisao`/`confianca-na-ficha` (a edição aberta pela
 revisão tem "Confirmar", sem `register-submit`), `oferece` (Enter em Eventos) e `sem-explicacao` (o texto das

@@ -5013,7 +5013,7 @@ function toRow(f) {
     bairro: f.bairro, cidade: f.cidade, endereco: f.endereco,
     phone: f.phone, instagram: usuarioDoInstagram(f.instagram) ? "@" + usuarioDoInstagram(f.instagram) : String(f.instagram || "").trim(), site: linkDoSite(f.site) || String(f.site || "").trim(),
     reserva_link: linkDeReserva(f.reserva) || null,
-    projeto_social: f.projetoSocialOn ? (String(f.projetoSocial || "").trim().slice(0, PROJETO_SOCIAL_MAX) || null) : null,
+    projeto_social: f.projetoSocialOn ? (String(f.projetoSocial || "").trim().slice(0, PROJETO_SOCIAL_MAX) || (isAdmin ? PROJETO_SOCIAL_PADRAO : null)) : null,
     tipo: f.tipo === "publica" ? "publica" : "academia",
     como_usar: f.tipo === "publica" ? (String(f.comoUsar || "").trim().slice(0, COMO_USAR_MAX) || null) : null,
     price_range: f.priceRange,
@@ -23536,18 +23536,6 @@ function consultaMapaNaCaixa([sul, oeste, norte, leste]) {
   const caixa = `${sul},${oeste},${norte},${leste}`;
   return `[out:json][timeout:60];(nwr["sport"~"tennis"]["name"](${caixa});nwr["leisure"="sports_centre"]["name"~"t[eê]nis",i](${caixa}););out tags center 500;`;
 }
-// O nome sem as palavras que toda academia tem ("Academia", "Tennis", "Arena"…), para achar a mesma com outro nome.
-const PALAVRAS_COMUNS_DO_NOME = new Set(["academia", "academy", "tenis", "tennis", "de", "da", "do", "das", "dos", "e", "arena", "center", "centro", "escola", "quadra", "quadras", "sport", "sports", "esporte", "esportes", "the", "clube", "club"]);
-function nucleoDoNome(n) {
-  return nomeComparavel(n).split(" ").filter(p => p && !PALAVRAS_COMUNS_DO_NOME.has(p)).join(" ");
-}
-function nomesParecidos(a, b) {
-  const x = nucleoDoNome(a), y = nucleoDoNome(b);
-  if (!x || !y) return nomeComparavel(a) === nomeComparavel(b) && !!nomeComparavel(a);
-  if (x === y) return true;
-  const [curto, longo] = x.length <= y.length ? [x, y] : [y, x];
-  return curto.length >= 4 && ` ${longo} `.includes(` ${curto} `);
-}
 function mapaForaLer() {
   try { return new Set(JSON.parse(localStorage.getItem(MAPA_FORA_KEY) || "[]")); } catch { return new Set(); }
 }
@@ -23611,27 +23599,28 @@ function candidatosDoMapa(elementos) {
   return itens.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 }
 
-// Tira o que já está no guia (publicada ou pendente): a menos de 200 m ou
-// com o nome parecido (regra 347: sem "Academia", "Tennis" e afins) a até
-// 2 km (a mesma rede em outro bairro é outra academia); e o que o admin
-// marcou como "Não é academia".
-function mesmaAcademia(nome, lat, lng, c, raioDoPonto) {
-  const km = typeof lat === "number" && typeof c.lat === "number" && typeof c.lng === "number" ? haversineKm(lat, lng, c.lat, c.lng) : null;
-  return (km !== null && km < raioDoPonto) || (nomesParecidos(nome, c.name) && (km === null || km < 2));
+// Tira o que já está no guia (publicada ou pendente) e o que o admin marcou
+// como "Não é academia". A mesma academia é a do nome igual (regra 348,
+// 01/12/2026: "deixe só se o nome for igual para não ser repetida"),
+// sem contar maiúsculas, acentos e pontuação; perto ou com o nome parecido
+// (a regra 347) já não conta.
+function mesmaAcademia(nome, c) {
+  const n = nomeComparavel(nome);
+  return !!n && n === nomeComparavel(c && c.name);
 }
 function jaNoGuia(i) {
-  return [...(state.allCourts || []), ...(state.pending || [])].find(c => mesmaAcademia(i.name, i.lat, i.lng, c, 0.2)) || null;
+  return [...(state.allCourts || []), ...(state.pending || [])].find(c => mesmaAcademia(i.name, c)) || null;
 }
 function foraDoGuia(candidatos) {
   const fora = mapaForaLer();
   return (candidatos || []).filter(i => !fora.has(i.osm) && !jaNoGuia(i));
 }
-// "Não preencher igual" (regra 347): academia nova parecida com uma que já está no Guia, a menos de 100 m do ponto
-// do mapa ou com o nome parecido a até 2 km (sem o ponto, só pelo nome). Vale para o admin e para o Parceiros.
+// "Não preencher igual" (regras 347 e 348): academia nova com o mesmo nome de uma que já está no Guia. Vale para o
+// admin e para o Parceiros.
 function academiasJaNoGuia(f) {
   if (!f || f.__editingId || ehPublica(f) || !String(f.name || "").trim()) return [];
   const lista = [...(state.allCourts || []), ...(isAdmin ? (state.pending || []) : [])];
-  return lista.filter(c => c && !ehPublica(c) && mesmaAcademia(f.name, f.__lat, f.__lng, c, 0.1)).slice(0, 3);
+  return lista.filter(c => c && !ehPublica(c) && mesmaAcademia(f.name, c)).slice(0, 3);
 }
 function avisoDeRepetidaHtml(f) {
   const r = academiasJaNoGuia(f);
@@ -25110,6 +25099,10 @@ const CATALOGO_EXTRAS = CATALOGO_TIPOS.filter(t => t.grupo === "extra");
 // O projeto social (regra 294) não é produto à venda: o texto da academia,
 // numa coluna própria (academias.projeto_social), em todos os planos.
 const PROJETO_SOCIAL_MAX = 100;
+// Regra 348 (01/12/2026: "no modo admin, se coloca projeto, pede para preencher alguma informação e para mim eu
+// não consigo preencher"): o admin marca o projeto social sem o texto; a ficha mostra esta frase até a academia
+// escrever o dela (no formulário, a frase volta como campo vazio).
+const PROJETO_SOCIAL_PADRAO = "Pergunte à academia como participar.";
 // Regra 296: a quadra pública, ficha do GuiaTennis sem dono no Parceiros (como
 // os parques do Google Maps e o "Find a court" da federação americana).
 const COMO_USAR_MAX = 200;
@@ -26548,10 +26541,11 @@ function editorDoExtra(f, key) {
 }
 function editorDoProjetoSocial(f) {
   return `
-        <label class="field-label" for="f-projeto-social" style="margin-top:0">Como funciona e quem pode participar *</label>
+        <label class="field-label" for="f-projeto-social" style="margin-top:0">Como funciona e quem pode participar${isAdmin ? "" : " *"}</label>
         <textarea class="form-field" id="f-projeto-social" rows="3" maxlength="${PROJETO_SOCIAL_MAX}" style="resize:none;margin-top:0" placeholder="Ex.: aulas gratuitas para crianças de 8 a 14 anos, às terças e quintas.">${esc(f.projetoSocial || "")}</textarea>
         <p class="footnote reg-projeto-conta" id="f-projeto-social-conta" style="text-align:right;margin-top:4px">${String(f.projetoSocial || "").length}/${PROJETO_SOCIAL_MAX}</p>
-        <p class="footnote" style="margin-top:2px">Sem preço, promoção, plano, matrícula, telefone ou link.</p>`;
+        <p class="footnote" style="margin-top:2px">Sem preço, promoção, plano, matrícula, telefone ou link.</p>
+        ${isAdmin ? `<p class="footnote" style="margin-top:2px">Em branco, a ficha mostra "${PROJETO_SOCIAL_PADRAO}", com o WhatsApp, até a academia escrever o dela.</p>` : ""}`;
 }
 function editorDaLocacao(f) {
   const g = gradeDoCatalogo(f);
@@ -26672,7 +26666,7 @@ function regFaltas(f, passo) {
   // 29/10/2026, regra 171: "obrigatório selecionar entre aula ou locação,
   // pelo menos um"). O admin segue só com o nome.
   if (passo === "modalidades" && !isAdmin && !(f.modalidades || []).length) falta.push(FALTA_MODALIDADE);
-  if (passo === "projeto" && f.projetoSocialOn && !tem(f.projetoSocial)) falta.push("como funciona o projeto social");
+  if (passo === "projeto" && f.projetoSocialOn && !tem(f.projetoSocial) && !isAdmin) falta.push("como funciona o projeto social");
   if (passo === "projeto" && f.projetoSocialOn && problemaNoProjetoSocial(f.projetoSocial)) falta.push("tirar do projeto social " + problemaNoProjetoSocial(f.projetoSocial));
   if (!regPedeTudo(f)) return falta;
   if (passo === "quadras" && !QUADRA_COMBOS.some(q => (f.quadras || {})[q.key] > 0)) falta.push("quantidade de quadras");
@@ -26693,7 +26687,7 @@ function regPreenchido(f, passo) {
     case "precos": return (f.modalidades || []).includes("aulas_proprias") && (Array.isArray(f.catalogo) ? f.catalogo : catalogoAntigo(f)).some(i => i && i.tipo !== "locacao");
     case "locacao": return (f.modalidades || []).includes("locacao") && (Array.isArray(f.catalogo) ? f.catalogo : catalogoAntigo(f)).some(i => i && i.tipo === "locacao");
     case "eventos": case "ranking": return passoVisivel(f, passo);
-    case "projeto": return !!f.projetoSocialOn && tem(f.projetoSocial);
+    case "projeto": return !!f.projetoSocialOn && (tem(f.projetoSocial) || isAdmin);
     case "quadras": return QUADRA_COMBOS.some(q => (f.quadras || {})[q.key] > 0);
     case "contato": return tem(f.phone) || tem(f.instagram) || tem(f.site) || tem(f.reserva);
     case "fotos": return (f.photos || []).length > 0;
@@ -34016,7 +34010,7 @@ function abrirEdicaoDaFicha(c, opcoes = {}) {
     tipo: c.tipo === "publica" ? "publica" : "academia",
     comoUsar: c.comoUsar || "",
     projetoSocialOn: !!c.projetoSocial,
-    projetoSocial: c.projetoSocial || "",
+    projetoSocial: c.projetoSocial === PROJETO_SOCIAL_PADRAO ? "" : (c.projetoSocial || ""),
     modalidades: [...(c.modalidades || [])],
     priceAula: c.priceAula || "",
     priceLocacao: c.priceLocacao || "",

@@ -83,16 +83,17 @@ const abrirFicha = (page, id) => page.evaluate((id) => {
   await page.click('#mapa-form button[type=submit]');
   await page.waitForTimeout(1500);
   nomes = await page.evaluate(() => [...document.querySelectorAll('.mapa-bloco .pending-name')].map(e => e.innerText.trim()));
-  ok(nomes.join() === 'Academia Nova de Tênis', 'região mostra só a academia nova, uma vez (sem o clube e sem a que já está no Guia) — ' + nomes.join(' | '));
-  const acoes = await page.evaluate(() => {
-    const item = document.querySelector('.mapa-bloco .pending-item');
+  ok(nomes.length === 2 && nomes.includes('Academia Nova de Tênis') && nomes.includes('Quadras Perto da A1'), 'região mostra cada academia uma vez, sem o clube (desde a regra 348, a de outro nome perto de uma do Guia também) — ' + nomes.join(' | '));
+  const itemNova = '[...document.querySelectorAll(".mapa-bloco .pending-item")].find(x => x.innerText.includes("Academia Nova de Tênis"))';
+  const acoes = await page.evaluate((sel) => {
+    const item = eval(sel);
     return { texto: item.innerText, wa: item.querySelector('a[href^="https://wa.me/"]')?.getAttribute('href') || '' };
-  });
+  }, itemNova);
   ok(acoes.texto.includes('Rua Nova, 10 - Butantã - São Paulo') && acoes.texto.includes('km'), 'academia do mapa mostra endereço e distância — ' + acoes.texto.split('\n').slice(0, 3).join(' · '));
   ok(acoes.wa.startsWith('https://wa.me/551133334444?text=') && decodeURIComponent(acoes.wa).includes('Quero colocar a Academia Nova de Tênis no Guia'), 'botão de WhatsApp da academia com o convite pronto');
   const credito = await page.evaluate(() => document.querySelector('.mapa-bloco')?.innerText.includes('colaboradores do OpenStreetMap'));
   ok(credito, 'lista do mapa dá o crédito ao OpenStreetMap');
-  await page.click('[data-mapa-cadastrar]');
+  await page.evaluate((sel) => eval(sel).querySelector('[data-mapa-cadastrar]').click(), itemNova);
   await page.waitForTimeout(800);
   const form = await page.evaluate(() => { const f = window.__form || {}; return { aberto: !!state.showRegister, nome: f.name, rua: f.address, numero: f.numero, bairro: f.bairro, cidade: f.cidade, phone: f.phone, lat: f.__lat, ponto: document.getElementById('reg-ponto-s')?.innerText || '' }; });
   ok(form.aberto && form.nome === 'Academia Nova de Tênis' && form.rua === 'Rua Nova' && form.numero === '10' && form.bairro === 'Butantã' && form.cidade === 'São Paulo' && form.phone === '1133334444' && form.lat === -23.55,
@@ -106,7 +107,7 @@ const abrirFicha = (page, id) => page.evaluate((id) => {
   await page.waitForTimeout(300);
   nomes = await page.evaluate(() => [...document.querySelectorAll('.mapa-bloco .pending-name')].map(e => e.innerText.trim()));
   const resumo = await page.evaluate(() => document.querySelector('.mapa-resumo')?.innerText || '');
-  ok(!nomes.length && resumo.includes('Nenhuma academia para cadastrar') && resumo.includes('2 do mapa já estão no Guia'), 'depois de cadastrar, sai da lista e entra na conta do que já está no Guia — ' + resumo);
+  ok(nomes.join() === 'Quadras Perto da A1' && resumo.includes('1 academia para cadastrar') && resumo.includes('1 do mapa já está no Guia'), 'depois de cadastrar, sai da lista e entra na conta do que já está no Guia — ' + resumo);
   await browser.close();
 
   // Mapa sem resposta e região que não existe: mensagem clara

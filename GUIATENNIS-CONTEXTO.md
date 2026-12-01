@@ -17,7 +17,7 @@ para o histórico).
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR | **#9** (`ccr-4708b00d-iubilx`), o contexto e a regra 344, aberto em 30/11/2026: o chat novo continua nele (ou o Breno aprova). #5 (tudo de 30/09 a 27/11) entrou em 27/11; #6 (regra 342) em 29/11; #7 (WhatsApp) e #8 (regra 343) em 30/11. Trabalho novo: branch nova a partir da `main` e PR novo |
+| PR | **#9** (`ccr-4708b00d-iubilx`), o contexto e as regras 344 e 345, aberto em 30/11/2026: o chat novo continua nele (ou o Breno aprova). #5 (tudo de 30/09 a 27/11) entrou em 27/11; #6 (regra 342) em 29/11; #7 (WhatsApp) e #8 (regra 343) em 30/11. Trabalho novo: branch nova a partir da `main` e PR novo |
 | Prévia do PR | https://deploy-preview-5--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |
@@ -469,17 +469,21 @@ sozinho vira "-", "Sob consulta"), numa linha
 
 ## 9. Estado atual e pendências (01/12/2026)
 
-**PR #9 (01/12/2026), regra 344 — aula e locação sem valor aparecem "Sob consulta":** o formato de aula escolhido
-sem valor nenhum entra no catálogo "Sob consulta", sem a cobrança (como na regra 169); com um valor, a outra cobrança
-em branco não entra (0 ou - continua "Sob consulta"); a locação marcada (avulsa ou mensal) sem valor também. Saiu o
-aviso "Sem valor" (Alterar/Seguir) ao continuar; as notas embaixo dos valores e o chat de ajuda dizem isso. O admin já
-cadastrava só com o nome (`regPedeTudo`); o aviso era o que travava. Teste `aula-sem-valor.js` (8); `catalogo.js` (99,
-com o "Continuar" da edição, que já falhava, trocado por `irParaPasso`). Prévia: deploy-preview-9. Sem SQL.
+**PR #9 (01/12/2026), regras 344 e 345 — aula e locação sem valor ou sem formato aparecem "Sob consulta":** o formato
+de aula escolhido sem valor nenhum entra "Sob consulta", sem a cobrança (como na regra 169); com um valor, a outra
+cobrança em branco não entra (0 ou - continua "Sob consulta"); a locação marcada (avulsa ou mensal) sem valor também.
+Adultos ou a faixa das crianças escolhidos **sem formato** entram como "Aula" / "Aula infantil" (com a idade) "Sob
+consulta" (tipo `aula`, que ganhou `infantil`); sem adultos nem crianças escolhidos, a aula não entra e a ficha não
+mostra a "Aula" da modalidade marcada (`opcoesPreco`: só com o `price_aula` de antes; em 01/12, as 8 publicadas com
+Aulas e sem aula no catálogo tinham `price_aula`). Saiu o aviso "Sem valor" (Alterar/Seguir) ao continuar; o aviso
+fica na nota embaixo dos valores ("sem formato escolhido ou sem valor nenhum…") e no chat de ajuda. O admin já
+cadastrava só com o nome (`regPedeTudo`). Teste `aula-sem-valor.js` (13); `catalogo.js` (99, com o "Continuar" da
+edição, que já falhava, trocado por `irParaPasso`). Prévia: deploy-preview-9. Sem SQL.
 Falhas antigas (iguais na `main`, de antes da 344): `cadastro-sair-e-revisao.js:103` (o `register-submit` não existe
 na edição aberta pela revisão) e `oferece.js:91` (Enter na parte Eventos não passa para o Ranking).
 
 **Troca de chat (segunda, 30/11/2026).** Os PRs #5 a #8 entraram na `main`; o **PR #9** (branch
-`ccr-4708b00d-iubilx`) junta este contexto e a regra 344: o chat novo continua nele. O site foi lançado no domingo, 29/11, às 18h (a página do
+`ccr-4708b00d-iubilx`) junta este contexto e as regras 344 e 345: o chat novo continua nele. O site foi lançado no domingo, 29/11, às 18h (a página do
 pré-lançamento saiu sozinha; a regra 334 pode sair do código). O que entrou depois do #5:
 - **PR #6 (29/11), regra 342 — promoção na ficha por dia, em pacotes:** 10/20/30/60/90 dias por R$ 15/26/33/60/81
   (R$ 1,50 por dia no menor; "Recomendado" nos 30, "Melhor preço por dia" nos 90), cartões com o preço regular
@@ -746,6 +750,8 @@ mesmo histórico de 23/11 e nas descrições antigas do PR (`historico/PR5-descr
 - 343 (30/11) — Falhas do mapa aberto ("corrija esses erros"): os espelhos do Overpass (kumi, overpass-api.de, private.coffee, maps.mail.ru) não viram falha um por um; só "O que tem por perto" quando nenhum responde, com a academia e os motivos no detalhe (admin logado não grava); `maps.mail.ru` entra como "Mapa aberto"; SQL `20261130120000` resolve as antigas. Teste `falhas-do-mapa-aberto.js`.
 
 - 344 (01/12) — Aula e locação sem valor no catálogo ("como admin, não deixe algumas informações serem obrigatórias… ao selecionar a aula de adulto ou criança, mesmo sem colocar valor, aparecer no catálogo"): o formato sem valor nenhum entra "Sob consulta", sem a cobrança; com um valor, a outra em branco não entra; a locação marcada sem valor, "Sob consulta"; sem o aviso "Sem valor" (`valoresEmBranco`, `irAoPrimeiroValorVazio` e o "Seguir assim" saíram); `itensDaGrade` e `gradeDosItens` (a aula sem cobrança volta em branco). Teste `aula-sem-valor.js`.
+
+- 345 (01/12) — Aula sem formato ("como eu só vou preencher se tem aula para adulto ou para criança, mesmo não preenchendo os formatos deve aparecer… sob consulta. Mas avisar… Se não preencher nada, não aparece na lista"): adultos ou a faixa das crianças sem formato entram como "Aula" / "Aula infantil" "Sob consulta" (`itensDaGrade`; `gradeDosItens` lê de volta sem o cartão do preço antigo); sem nada escolhido, não entra, e `opcoesPreco` só mostra a "Aula" da modalidade com o `price_aula` de antes; o aviso vai na nota dos valores e no chat de ajuda. Teste `aula-sem-valor.js`.
 
 ## 11. WhatsApp e mensagem para as academias
 

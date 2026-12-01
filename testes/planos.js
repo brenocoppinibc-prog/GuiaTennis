@@ -4,7 +4,8 @@ const { abrir, ok, irParte } = require('./harness');
 (async () => {
   const { browser, page } = await abrir({ admin: true });
   const r = await page.evaluate(() => {
-    const base = { id: 'x', name: 'X', photos: ['1', '2', '3', '4', '5'], amenities: ['wifi', 'vestiario', 'loja', 'agua', 'camera'], instagram: '@x', site: 'https://x.com.br' };
+    // Com o WhatsApp (sem ele, a regra 350 mostra o Instagram e o site em qualquer plano).
+    const base = { id: 'x', name: 'X', phone: '11912345678', photos: ['1', '2', '3', '4', '5'], amenities: ['wifi', 'vestiario', 'loja', 'agua', 'camera'], instagram: '@x', site: 'https://x.com.br' };
     const b = aplicarPlano({ ...base, plano: 'basico' });
     const c = aplicarPlano({ ...base, plano: 'completo' });
     return {

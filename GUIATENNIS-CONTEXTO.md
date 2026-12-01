@@ -17,7 +17,7 @@ para o histórico).
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR | **#10** (`ccr-8a97eceb-9lqkk6`), regra 347 ("Para cadastrar"), aberto em 01/12/2026. #9 (regras 344 a 346) entrou em 01/12; #5 (tudo de 30/09 a 27/11) em 27/11; #6 (regra 342) em 29/11; #7 (WhatsApp) e #8 (regra 343) em 30/11. Trabalho novo: no PR aberto ou, sem ele, branch nova a partir da `main` e PR novo |
+| PR | **#11** (`ccr-8a97eceb-9lqkk6`), regras 348 a 352, aberto em 01/12/2026. #10 (regra 347) e #9 (regras 344 a 346) entraram em 01/12; #5 (tudo de 30/09 a 27/11) em 27/11; #6 (regra 342) em 29/11; #7 (WhatsApp) e #8 (regra 343) em 30/11. Trabalho novo: no PR aberto ou, sem ele, branch nova a partir da `main` e PR novo |
 | Prévia do PR | https://deploy-preview-5--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |
@@ -351,7 +351,7 @@ sozinho vira "-", "Sob consulta"), numa linha
   `supabase/aplicar.sh`: PR para a `main` → banco de **teste**; merge →
   banco de **verdade**. Depois, `supabase/conferir.sh` testa pela API o que
   o site lê. Resultado: Actions → "Banco de dados".
-- **Último SQL:** `20261125150000_nota_fiscal_nacional` (regra 333: código nacional 172501, série numérica, a chave de acesso em `codigo_verificacao`, o link da consulta pública e o cancelamento pela chave). Antes, `20261125120000_nota_fiscal_automatica` (regra 331: `nota_configuracao`, `notas_fiscais`, o certificado no cofre e a fila; `avisar_compra_paga` e `minhas_compras` refeitos). Antes, `20261116120000_fechamento_do_leilao` (96 arquivos na pasta; regra 284: o dia e a hora do fechamento do leilão em `leilao_config`, `proximo_fechamento()` pela config e `mudar_fechamento_do_leilao`, só o admin). Antes, `20261113130000_nome_do_logo_nos_emails` ( regra 260: o nome no alto dos e-mails em Arial negrito, "Guia" verde e "Tennis" dourado). Antes, `20261113120000_portugues_dos_emails` (regra 258: as 18 funções de e-mail com o texto revisado). Antes dele, `20261112120000_chat_com_o_guia_e_relatos`; antes, `20261111120000_feedback_so_o_admin_ve` ( `nota_do_guia` só para o admin, sai a `pagina_das_avaliacoes_do_guia` e o `sitemap()` volta sem `/avaliacoes`). Antes dele, `20261110160000_reserva_online` (coluna `reserva_link`, clique `reserva` e as funções dos números refeitas com ele). O `20261110150000_pagina_das_avaliacoes_do_guia` (regra 235) rodou só no banco de teste e saiu da pasta. O `20261105120000` (a mesma coisa com o Completo vendo quantos guardaram) rodou só no banco de teste e saiu da pasta. Os `20261029120000_textos_das_promocoes` (regra 176) e `20261029150000_textos_curtos_das_promocoes` (título 40, regra 177) rodaram só no banco de teste e saíram da pasta.
+- **Último SQL:** `20261201120000_telefone_para_ligar` (regra 351: a coluna `academias.telefone`). Antes, `20261130120000_falhas_do_mapa_aberto`. Antes, `20261125150000_nota_fiscal_nacional` (regra 333: código nacional 172501, série numérica, a chave de acesso em `codigo_verificacao`, o link da consulta pública e o cancelamento pela chave). Antes, `20261125120000_nota_fiscal_automatica` (regra 331: `nota_configuracao`, `notas_fiscais`, o certificado no cofre e a fila; `avisar_compra_paga` e `minhas_compras` refeitos). Antes, `20261116120000_fechamento_do_leilao` (96 arquivos na pasta; regra 284: o dia e a hora do fechamento do leilão em `leilao_config`, `proximo_fechamento()` pela config e `mudar_fechamento_do_leilao`, só o admin). Antes, `20261113130000_nome_do_logo_nos_emails` ( regra 260: o nome no alto dos e-mails em Arial negrito, "Guia" verde e "Tennis" dourado). Antes, `20261113120000_portugues_dos_emails` (regra 258: as 18 funções de e-mail com o texto revisado). Antes dele, `20261112120000_chat_com_o_guia_e_relatos`; antes, `20261111120000_feedback_so_o_admin_ve` ( `nota_do_guia` só para o admin, sai a `pagina_das_avaliacoes_do_guia` e o `sitemap()` volta sem `/avaliacoes`). Antes dele, `20261110160000_reserva_online` (coluna `reserva_link`, clique `reserva` e as funções dos números refeitas com ele). O `20261110150000_pagina_das_avaliacoes_do_guia` (regra 235) rodou só no banco de teste e saiu da pasta. O `20261105120000` (a mesma coisa com o Completo vendo quantos guardaram) rodou só no banco de teste e saiu da pasta. Os `20261029120000_textos_das_promocoes` (regra 176) e `20261029150000_textos_curtos_das_promocoes` (título 40, regra 177) rodaram só no banco de teste e saíram da pasta.
 - **Coluna nova que o site lê:** `grant select (coluna) … to anon,
   authenticated` (a leitura é liberada coluna por coluna) e a coluna na
   lista de colunas novas do `lerPublico`. Função chamada pelo visitante
@@ -469,7 +469,34 @@ sozinho vira "-", "Sob consulta"), numa linha
 
 ## 9. Estado atual e pendências (01/12/2026)
 
-**PR #10 (01/12/2026), regra 347 — "Para cadastrar":** aba nova no Admin (saiu das Ferramentas) com as academias de
+**PR #11 (01/12/2026), regras 348 a 352:** (1) **repetida só com o nome igual** ("deixe só se o nome for igual para não ser
+repetida"): `mesmaAcademia(nome, c)` compara o `nomeComparavel` (sem maiúsculas, acentos e pontuação), na lista "Para
+cadastrar" e no aviso do cadastro; saíram o ponto perto (200 m/100 m) e o nome parecido (`nucleoDoNome`,
+`nomesParecidos`). (2) **Projeto social sem texto para o admin** ("se coloca projeto, pede para preencher… eu não
+consigo"): o admin marca sem o texto (sem o *), e a ficha mostra `PROJETO_SOCIAL_PADRAO` ("Pergunte à academia como
+participar.") com o WhatsApp; ao editar, a frase volta como campo vazio; a academia continua tendo que escrever o
+dela. Teste `para-cadastrar.js` (18). (3) **Regra 349 — no admin, obrigatórios só o nome, a localização e o
+WhatsApp** ("de resto, tudo não precisa preencher"): `temLocalizacao` (o ponto no mapa ou a rua e a cidade; o site acha
+o ponto ao salvar) e o WhatsApp (menos na quadra pública), com o * e a legenda, na criação e na edição; o resto segue
+opcional. **Regra 350** ("tem uma academia que não tem WhatsApp, reserva só online… alguma forma de contato
+obrigatório"): no lugar do WhatsApp, **uma forma de contato** (`FALTA_CONTATO`, `temContato`: WhatsApp, Instagram, site
+ou link de reserva), com a nota "* Pelo menos uma forma de contato…" na parte Contato. Telefone fixo só no campo do
+WhatsApp se tiver WhatsApp Business (o botão da ficha abre o WhatsApp); um "Telefone para ligar" separado precisaria
+de coluna nova (feito na 351). `ficha-basica.js` (42). **Regra 351 — "Telefone para ligar"** ("seria legal uma aba
+para telefone fixo"): coluna `academias.telefone` (SQL `20261201120000_telefone_para_ligar`: só os números, 10 ou 11,
+com a trava `academias_telefone_valido` e o `grant select`; testado num Postgres temporário, roda duas vezes); campo
+só para o admin, na parte Contato (`telefoneParaLigar`, "o telefone com DDD"); conta como contato (`temContato`); na
+ficha, "Ligar (11) 3333-4444" (`tel:`, `.bt-ligar`) no cartão, no Contato, na barra do celular (sem o WhatsApp) e nos
+cartões das opções; vai para o Google quando não há WhatsApp; o site lê sem a coluna enquanto o SQL não roda. Sem
+WhatsApp nem telefone, a ficha mostra o Instagram, o site e a reserva em qualquer plano (`aplicarPlano`). O clique em
+"Ligar" ainda não conta nos números. Teste `telefone-para-ligar.js` (9). **Regra 352** ("a opção de deixar algum contato
+obrigatório pode valer para todos e o telefone fixo também mostrar para os parceiros"): a forma de contato é
+obrigatória para todos (admin, Parceiros e quem pede pelo site), no lugar do WhatsApp obrigatório; o WhatsApp perdeu
+o *; o campo "Telefone para ligar" aparece para todos (sem código; o código continua só no WhatsApp). Testes ajustados:
+`planos.js` (com o WhatsApp), `plano-ao-finalizar.js` e `voltar.js` (com a localização e o contato),
+`ficha-basica.js`. Bateria de 01/12 (depois da 351): 2.828, com as falhas antigas.
+
+**PR #10 (entrou em 01/12/2026), regra 347 — "Para cadastrar":** aba nova no Admin (saiu das Ferramentas) com as academias de
 tênis do mapa aberto que não estão no Guia: **"Ver a cidade de São Paulo inteira"** (o retângulo da cidade,
 `MAPA_CIDADE`; sem resposta, em 4 partes, avisando a parte que faltou) ou perto de uma região (como antes); 30 por vez
 com "Mostrar mais"; o resumo "N academias para cadastrar · M do mapa já estão no Guia"; sem clube, condomínio e
@@ -784,6 +811,16 @@ mesmo histórico de 23/11 e nas descrições antigas do PR (`historico/PR5-descr
 - 346 (01/12) — "Tudo preenchido" detalhe por detalhe ("usa as regras de marketing e design para fazer o tudo preenchido e funcionar detalhe por detalhe, até dos formatos e fotos"): "Modalidades e formatos" na lista; "Preço" e "Fotos das opções" opção por opção, com o nome do que falta; "Fotos" com quantas faltam; cada item leva ao campo (`detalhesDaFicha`, `irAoCampoDoCadastro`); a foto vale para a linha. Teste `tudo-preenchido-detalhe.js`.
 
 - 347 (01/12) — "Para cadastrar" ("preciso que funcione uma lista de academias de SP que não estão no site e não preencher igual"): aba no Admin com a cidade de São Paulo inteira pelo mapa aberto, sem o que já está no Guia, "Cadastrar" já preenchido, "Não é academia"; no cadastro novo, o aviso de academia repetida e a pergunta ao salvar; corrigidos `mensagemDoBanco` e `diaCurto` repetidos. Teste `para-cadastrar.js`.
+
+- 348 (01/12) — Repetida só com o nome igual ("deixe só se o nome for igual para não ser repetida") e o projeto social sem texto para o admin ("se coloca projeto, pede para preencher… eu não consigo preencher"): `mesmaAcademia` pelo nome; `PROJETO_SOCIAL_PADRAO` na ficha até a academia escrever. Teste `para-cadastrar.js`.
+
+- 349 (01/12) — No admin, obrigatórios só o nome, a localização e o WhatsApp ("de resto, tudo não precisa preencher"): `FALTA_LOCALIZACAO`, `temLocalizacao`; a quadra pública sem o WhatsApp. Teste `ficha-basica.js`.
+
+- 350 (01/12) — No admin, uma forma de contato no lugar do WhatsApp ("reserva só online… Instagram, site, WhatsApp ou número fixo"): `FALTA_CONTATO`, `temContato`. Teste `ficha-basica.js`.
+
+- 351 (01/12) — Telefone para ligar ("seria legal uma aba para telefone fixo"): coluna `telefone`, campo do admin, botão "Ligar" na ficha; sem WhatsApp nem telefone, o Instagram, o site e a reserva aparecem em qualquer plano. SQL `20261201120000`. Teste `telefone-para-ligar.js`.
+
+- 352 (01/12) — Uma forma de contato obrigatória para todos e o "Telefone para ligar" também no Parceiros e no pedido pelo site. Teste `telefone-para-ligar.js`.
 
 ## 11. WhatsApp e mensagem para as academias
 

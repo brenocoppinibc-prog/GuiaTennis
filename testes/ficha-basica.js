@@ -83,16 +83,17 @@ const abrirFicha = (page, id) => page.evaluate((id) => {
   await page.click('#mapa-form button[type=submit]');
   await page.waitForTimeout(1500);
   nomes = await page.evaluate(() => [...document.querySelectorAll('.mapa-bloco .pending-name')].map(e => e.innerText.trim()));
-  ok(nomes.join() === 'Academia Nova de Tênis', 'região mostra só a academia nova, uma vez (sem o clube e sem a que já está no Guia) — ' + nomes.join(' | '));
-  const acoes = await page.evaluate(() => {
-    const item = document.querySelector('.mapa-bloco .pending-item');
+  ok(nomes.length === 2 && nomes.includes('Academia Nova de Tênis') && nomes.includes('Quadras Perto da A1'), 'região mostra cada academia uma vez, sem o clube (desde a regra 348, a de outro nome perto de uma do Guia também) — ' + nomes.join(' | '));
+  const itemNova = '[...document.querySelectorAll(".mapa-bloco .pending-item")].find(x => x.innerText.includes("Academia Nova de Tênis"))';
+  const acoes = await page.evaluate((sel) => {
+    const item = eval(sel);
     return { texto: item.innerText, wa: item.querySelector('a[href^="https://wa.me/"]')?.getAttribute('href') || '' };
-  });
+  }, itemNova);
   ok(acoes.texto.includes('Rua Nova, 10 - Butantã - São Paulo') && acoes.texto.includes('km'), 'academia do mapa mostra endereço e distância — ' + acoes.texto.split('\n').slice(0, 3).join(' · '));
   ok(acoes.wa.startsWith('https://wa.me/551133334444?text=') && decodeURIComponent(acoes.wa).includes('Quero colocar a Academia Nova de Tênis no Guia'), 'botão de WhatsApp da academia com o convite pronto');
   const credito = await page.evaluate(() => document.querySelector('.mapa-bloco')?.innerText.includes('colaboradores do OpenStreetMap'));
   ok(credito, 'lista do mapa dá o crédito ao OpenStreetMap');
-  await page.click('[data-mapa-cadastrar]');
+  await page.evaluate((sel) => eval(sel).querySelector('[data-mapa-cadastrar]').click(), itemNova);
   await page.waitForTimeout(800);
   const form = await page.evaluate(() => { const f = window.__form || {}; return { aberto: !!state.showRegister, nome: f.name, rua: f.address, numero: f.numero, bairro: f.bairro, cidade: f.cidade, phone: f.phone, lat: f.__lat, ponto: document.getElementById('reg-ponto-s')?.innerText || '' }; });
   ok(form.aberto && form.nome === 'Academia Nova de Tênis' && form.rua === 'Rua Nova' && form.numero === '10' && form.bairro === 'Butantã' && form.cidade === 'São Paulo' && form.phone === '1133334444' && form.lat === -23.55,
@@ -106,7 +107,7 @@ const abrirFicha = (page, id) => page.evaluate((id) => {
   await page.waitForTimeout(300);
   nomes = await page.evaluate(() => [...document.querySelectorAll('.mapa-bloco .pending-name')].map(e => e.innerText.trim()));
   const resumo = await page.evaluate(() => document.querySelector('.mapa-resumo')?.innerText || '');
-  ok(!nomes.length && resumo.includes('Nenhuma academia para cadastrar') && resumo.includes('2 do mapa já estão no Guia'), 'depois de cadastrar, sai da lista e entra na conta do que já está no Guia — ' + resumo);
+  ok(nomes.join() === 'Quadras Perto da A1' && resumo.includes('1 academia para cadastrar') && resumo.includes('1 do mapa já está no Guia'), 'depois de cadastrar, sai da lista e entra na conta do que já está no Guia — ' + resumo);
   await browser.close();
 
   // Mapa sem resposta e região que não existe: mensagem clara
@@ -140,18 +141,19 @@ const abrirFicha = (page, id) => page.evaluate((id) => {
   ok(semFoto.ficha.lugares === 0 && !semFoto.ficha.texto && semFoto.ficha.nome, 'ficha sem foto começa direto no nome, sem "Foto em breve"');
   await browser.close();
 
-  // Admin publica academia só com o nome; quem pede pelo site ainda preenche o essencial
+  // Admin publica academia com o nome, a localização e o WhatsApp (regra 349, 01/12/2026: "no admin, não deixe
+  // obrigatório, além do nome, WhatsApp, localização"); quem pede pelo site ainda preenche o essencial
   const FORM_VAZIO = { name: "", cep: "", address: "", numero: "", complemento: "", bairro: "", cidade: "", quadras: {}, amenities: [], modalidades: [], priceAula: "", priceLocacao: "", phone: "", instagram: "", site: "", photos: [], politica: {}, acesso: {}, horario: {} };
   ({ browser, page } = await abrir({ admin: true }));
   await page.evaluate((f) => { window.__form = JSON.parse(JSON.stringify(f)); state.showRegister = true; state.registerStatus = 'idle'; render(); }, FORM_VAZIO);
   await irParte(page, 'contato');
-  const whats = await page.evaluate(() => document.getElementById('f-phone').placeholder);
+  const whats = await page.evaluate(() => document.querySelector('.reg-um-contato')?.innerText || '');
   await irParte(page, 'revisar');
   const formAdmin = await page.evaluate(() => ({
     nota: document.querySelector('#register-overlay .reg-passo').innerText,
     aceite: !!document.getElementById('f-consent'),
   }));
-  ok(!whats.includes('*') && !formAdmin.aceite && formAdmin.nota.includes('Só o nome é obrigatório'), 'formulário do admin: sem asteriscos e sem aceite, só o nome é obrigatório');
+  ok(whats === '* Pelo menos uma forma de contato: WhatsApp, telefone, Instagram, site ou link de reserva.' && !formAdmin.aceite && formAdmin.nota.includes('Só o nome, a localização e uma forma de contato são obrigatórios'), 'formulário do admin: sem aceite; obrigatórios só o nome, a localização e uma forma de contato (regra 350) — ' + whats);
   await irParte(page, 'dados');
   ok(await page.evaluate(() => document.getElementById('register-submit')?.innerText.trim() === 'Revisar e publicar'), 'admin tem o atalho em qualquer parte: "Revisar e publicar"');
   await page.fill('#f-name', 'Academia Só Nome');
@@ -161,9 +163,15 @@ const abrirFicha = (page, id) => page.evaluate((id) => {
   ok(await page.evaluate(() => regPassoAtual().passo.id === 'revisar' && !!document.getElementById('reg-previa') && !window.__db.academias.some(a => a.name === 'Academia Só Nome')),
     'o atalho leva à prévia da ficha, sem publicar ainda');
   await salvarFicha(page);
+  await page.waitForTimeout(800);
+  const cobra = await page.evaluate(() => ({ erro: document.querySelector('.form-error')?.innerText || '', gravou: window.__db.academias.some(a => a.name === 'Academia Só Nome') }));
+  ok(!cobra.gravou && cobra.erro.includes('a localização (a rua e a cidade ou o ponto no mapa)') && cobra.erro.includes('uma forma de contato (WhatsApp, telefone, Instagram, site ou link de reserva)') && cobra.erro.split('uma forma de contato').length === 2, 'só com o nome, o admin não publica: falta a localização e uma forma de contato — ' + cobra.erro);
+  // Regra 350: a academia que só tem reserva online entra com o link de reserva, sem WhatsApp.
+  await page.evaluate(() => { Object.assign(window.__form, { address: 'Rua Nova', cidade: 'São Paulo', reserva: 'https://reservas.exemplo.com.br/academia' }); state.registerStatus = 'idle'; state.regPasso = REG_PASSOS.length - 1; render(); });
+  await salvarFicha(page);
   await page.waitForTimeout(1500);
   const soNome = await page.evaluate(() => window.__db.academias.find(a => a.name === 'Academia Só Nome'));
-  ok(soNome && soNome.status === 'published' && soNome.endereco === null, 'admin publica só com o nome — ' + JSON.stringify(soNome && { status: soNome.status, endereco: soNome.endereco }));
+  ok(soNome && soNome.status === 'published' && !soNome.phone && soNome.reserva_link === 'https://reservas.exemplo.com.br/academia', 'com a rua, a cidade e só o link de reserva, o admin publica o resto em branco — ' + JSON.stringify(soNome && { status: soNome.status, phone: soNome.phone, reserva: soNome.reserva_link }));
   await browser.close();
   ({ browser, page } = await abrir());
   await page.evaluate((f) => { saveVisitor({ nome: 'Visitante', contato: '11999999999' }); window.__form = JSON.parse(JSON.stringify(f)); state.showRegister = true; state.registerStatus = 'idle'; render(); }, FORM_VAZIO);

@@ -17,7 +17,7 @@ para o histórico).
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR | **#9** (`ccr-4708b00d-iubilx`), só este contexto, aberto em 30/11/2026: o chat novo continua nele (ou o Breno aprova). #5 (tudo de 30/09 a 27/11) entrou em 27/11; #6 (regra 342) em 29/11; #7 (WhatsApp) e #8 (regra 343) em 30/11. Trabalho novo: branch nova a partir da `main` e PR novo |
+| PR | **#9** (`ccr-4708b00d-iubilx`), o contexto e a regra 344, aberto em 30/11/2026: o chat novo continua nele (ou o Breno aprova). #5 (tudo de 30/09 a 27/11) entrou em 27/11; #6 (regra 342) em 29/11; #7 (WhatsApp) e #8 (regra 343) em 30/11. Trabalho novo: branch nova a partir da `main` e PR novo |
 | Prévia do PR | https://deploy-preview-5--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |
@@ -467,10 +467,19 @@ sozinho vira "-", "Sob consulta"), numa linha
   SQL novo (05/11: o da regra 209 não rodou). Conferir em Actions e, se faltar,
   rodar à mão no banco de teste (`banco.yml`, `destino: teste`, na branch do PR).
 
-## 9. Estado atual e pendências (30/11/2026, troca de chat)
+## 9. Estado atual e pendências (01/12/2026)
+
+**PR #9 (01/12/2026), regra 344 — aula e locação sem valor aparecem "Sob consulta":** o formato de aula escolhido
+sem valor nenhum entra no catálogo "Sob consulta", sem a cobrança (como na regra 169); com um valor, a outra cobrança
+em branco não entra (0 ou - continua "Sob consulta"); a locação marcada (avulsa ou mensal) sem valor também. Saiu o
+aviso "Sem valor" (Alterar/Seguir) ao continuar; as notas embaixo dos valores e o chat de ajuda dizem isso. O admin já
+cadastrava só com o nome (`regPedeTudo`); o aviso era o que travava. Teste `aula-sem-valor.js` (8); `catalogo.js` (99,
+com o "Continuar" da edição, que já falhava, trocado por `irParaPasso`). Prévia: deploy-preview-9. Sem SQL.
+Falhas antigas (iguais na `main`, de antes da 344): `cadastro-sair-e-revisao.js:103` (o `register-submit` não existe
+na edição aberta pela revisão) e `oferece.js:91` (Enter na parte Eventos não passa para o Ranking).
 
 **Troca de chat (segunda, 30/11/2026).** Os PRs #5 a #8 entraram na `main`; o **PR #9** (branch
-`ccr-4708b00d-iubilx`) só traz este contexto e não muda o site: o chat novo continua nele e junta o próximo pedido. O site foi lançado no domingo, 29/11, às 18h (a página do
+`ccr-4708b00d-iubilx`) junta este contexto e a regra 344: o chat novo continua nele. O site foi lançado no domingo, 29/11, às 18h (a página do
 pré-lançamento saiu sozinha; a regra 334 pode sair do código). O que entrou depois do #5:
 - **PR #6 (29/11), regra 342 — promoção na ficha por dia, em pacotes:** 10/20/30/60/90 dias por R$ 15/26/33/60/81
   (R$ 1,50 por dia no menor; "Recomendado" nos 30, "Melhor preço por dia" nos 90), cartões com o preço regular
@@ -735,6 +744,8 @@ mesmo histórico de 23/11 e nas descrições antigas do PR (`historico/PR5-descr
 - 342 (29/11) — Promoção na ficha por dia, em pacotes ("R$ 1,50 por dia… se vai aumentando os dias, diminui o valor"; "siga com tudo a 15% e não precisa arredondar; se for arredondar, 1 centavo a mais"): 10/20/30/60/90 dias por R$ 15/26/33/60/81 em cartões como os planos do Spotify (preço regular riscado, por dia, "Economize", "Recomendado" nos 30 e "Melhor preço por dia" nos 90), Premium 15% a menos (R$ 12,75/22,10/28,05/51/68,85), a 1ª promoção com 7 dias grátis (`promocoes_gratis_usadas`), até 180 dias à frente, créditos com centavos, encerrar devolve os dias pagos que faltam; admin edita os pacotes (`mudar_pacotes_da_promocao`); funções novas `pacotes_da_promocao`, `promover_por_dias`, `salvar_promocao_por_dias`, `estimativa_de_alcance_por_dias`, `encerrar_promocao`, `reais()`; Ajuda, chat, planos e Termos (29/11/2026). SQL `20261129120000`. Testes: `promocoes.js` (58), `banco-emails.py` (seção "Promoção por dia").
 
 - 343 (30/11) — Falhas do mapa aberto ("corrija esses erros"): os espelhos do Overpass (kumi, overpass-api.de, private.coffee, maps.mail.ru) não viram falha um por um; só "O que tem por perto" quando nenhum responde, com a academia e os motivos no detalhe (admin logado não grava); `maps.mail.ru` entra como "Mapa aberto"; SQL `20261130120000` resolve as antigas. Teste `falhas-do-mapa-aberto.js`.
+
+- 344 (01/12) — Aula e locação sem valor no catálogo ("como admin, não deixe algumas informações serem obrigatórias… ao selecionar a aula de adulto ou criança, mesmo sem colocar valor, aparecer no catálogo"): o formato sem valor nenhum entra "Sob consulta", sem a cobrança; com um valor, a outra em branco não entra; a locação marcada sem valor, "Sob consulta"; sem o aviso "Sem valor" (`valoresEmBranco`, `irAoPrimeiroValorVazio` e o "Seguir assim" saíram); `itensDaGrade` e `gradeDosItens` (a aula sem cobrança volta em branco). Teste `aula-sem-valor.js`.
 
 ## 11. WhatsApp e mensagem para as academias
 

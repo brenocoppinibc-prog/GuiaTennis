@@ -3379,7 +3379,6 @@
   /* Valor "Sob consulta" (regra 206). */
   .cat-sob { display: block; margin-top: 3px; font-size: 12px; font-weight: 600; color: var(--green); }
   .cat-sob[hidden] { display: none; }
-  .reg-seguir-sem-valor { display: block; margin-top: 6px; font-weight: 700; }
   /* Apresentação (regra 205): os planos embaixo do quadrado. */
   .reg-sobre-planos { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; color: var(--muted); }
   .reg-sobre-planos li { margin: 2px 0; }
@@ -5775,12 +5774,6 @@ function irAoQueFalta(texto) {
   if (!campo) return;
   campo.scrollIntoView({ block: "center", behavior: "smooth" });
   if (campo.matches("input, textarea, select, button")) setTimeout(() => campo.focus({ preventScroll: true }), 250);
-}
-function irAoPrimeiroValorVazio() {
-  const vazio = [...document.querySelectorAll("#register-overlay .cat-valor")].find(i => !i.value.trim());
-  if (!vazio) return;
-  vazio.scrollIntoView({ block: "center", behavior: "smooth" });
-  setTimeout(() => vazio.focus({ preventScroll: true }), 250);
 }
 // Nenhum aviso cobre outro (regra 203: "não deixe eles se sobreporem"): os do
 // alto ficam um embaixo do outro (o que já estava fica em cima; o aviso rápido,
@@ -25072,9 +25065,10 @@ function catalogoDoForm(f) {
 // mensal ou avulso > fotos e valores". Como o "Anuncie seu espaço" do
 // Airbnb, que abre a próxima pergunta conforme a resposta: nas aulas, para
 // quem (adultos, crianças por faixa de idade), os formatos e, em cada um, a
-// foto e os valores avulso e mensal (em branco não é oferecido; sem valor
-// nenhum, a aula aparece "Sob consulta"); na locação, "não oferece" ou a
-// avulsa e a mensal, cada uma com a foto e o valor. A grade fica guardada
+// foto e os valores avulso e mensal (sem valor nenhum, a aula aparece "Sob
+// consulta"; com um valor, o outro em branco não é oferecido); na locação,
+// "não oferece" ou a avulsa e a mensal, cada uma com a foto e o valor (sem
+// valor, "Sob consulta", regra 344). A grade fica guardada
 // junto do formulário (fora do rascunho) e monta o f.catalogo e as
 // modalidades a cada mudança; um catálogo novo no formulário refaz a grade.
 const GRADE_DO_CATALOGO = new WeakMap();
@@ -25118,9 +25112,8 @@ function gradeDosItens(itens, modalidades) {
       base = "adulto";
     }
     // Sem valor gravado é "Sob consulta" (regra 206): volta como "-"; a aula
-    // sob consulta sem cobrança (regra 169) vira a avulsa.
+    // sob consulta sem cobrança (regras 169 e 344) volta com os valores em branco.
     if (i.cobranca) g.valores[`${base}:${i.tipo}:${i.cobranca}`] = i.preco || "-";
-    else if (i.tipo !== "aula" && !i.preco) g.valores[`${base}:${i.tipo}:avulsa`] = "-";
     if (i.foto && !g.fotos[`${base}:${i.tipo}`]) g.fotos[`${base}:${i.tipo}`] = i.foto;
   });
   return g;
@@ -25137,20 +25130,27 @@ function itensDaGrade(g) {
   const out = [];
   const aula = (bloco, extra) => cartoesDaGrade(g, bloco).forEach(c => {
     const foto = g.fotos[c.chave];
-    // Regra 206 (04/11/2026: "se não colocar valor nenhum não aparece no
-    // catálogo, se colocar 0 ou - aparecer sob consulta"): só entra o que tem
-    // valor ou "Sob consulta".
+    // Regra 344 (01/12/2026: "ao selecionar a aula de adulto ou criança, mesmo
+    // sem colocar valor, aparecer no catálogo"), como os "Produtos" do Perfil
+    // da Empresa no Google, que aparecem sem preço: o formato escolhido sem
+    // valor nenhum entra "Sob consulta", sem a cobrança (regra 169). Com um
+    // valor, a outra cobrança em branco não entra; 0 ou - é "Sob consulta"
+    // (regra 206). A "Aula" de antes, sem formato, em branco sai.
     const valor = k => g.valores[`${c.chave}:${k.key}`];
-    CATALOGO_COBRANCAS.filter(k => priceMin(valor(k)) || valorSobConsulta(valor(k)))
-      .forEach(k => out.push(itemDoCatalogo({ tipo: c.tipo.key, cobranca: k.key, preco: valorSobConsulta(valor(k)) ? "" : valor(k), ...extra, foto })));
+    const comValor = CATALOGO_COBRANCAS.filter(k => priceMin(valor(k)) || valorSobConsulta(valor(k)));
+    if (!comValor.length) {
+      if (!c.tipo.antigo) out.push(itemDoCatalogo({ tipo: c.tipo.key, cobranca: "", preco: "", ...extra, foto }));
+      return;
+    }
+    comValor.forEach(k => out.push(itemDoCatalogo({ tipo: c.tipo.key, cobranca: k.key, preco: valorSobConsulta(valor(k)) ? "" : valor(k), ...extra, foto })));
   });
   if (g.adulto.on) aula("adulto", {});
   if (g.crianca.on) g.crianca.faixas.forEach(x => aula(x.id, { publico: "crianca", idadeDe: x.de, idadeAte: x.ate }));
-  // A locação do mesmo jeito (regra 206).
+  // A locação marcada (avulsa ou mensal) entra mesmo sem valor, "Sob
+  // consulta" (regra 344).
   CATALOGO_COBRANCAS.filter(k => g.locacao.cobrancas.includes(k.key))
-    .filter(k => priceMin(g.valores["locacao:" + k.key]) || valorSobConsulta(g.valores["locacao:" + k.key]))
     .forEach(k => out.push(itemDoCatalogo({
-      tipo: "locacao", cobranca: k.key, preco: valorSobConsulta(g.valores["locacao:" + k.key]) ? "" : g.valores["locacao:" + k.key], foto: g.fotos["locacao:" + k.key],
+      tipo: "locacao", cobranca: k.key, preco: priceMin(g.valores["locacao:" + k.key]) && !valorSobConsulta(g.valores["locacao:" + k.key]) ? g.valores["locacao:" + k.key] : "", foto: g.fotos["locacao:" + k.key],
     })));
   // Eventos e ranking (regra 294): marcado e sem valor, aparece "Sob consulta".
   CATALOGO_EXTRAS.filter(t => g.extras.includes(t.key)).forEach(t => {
@@ -26186,7 +26186,8 @@ function exemploDoValor(chave) {
 // centavos, até duas casas ("150,50"); "1.500" com três casas é mil e
 // quinhentos.
 // "0", "-" ou espaço é "Sob consulta" (regras 206 e 213; o espaço vira "-",
-// que se vê); em branco, a opção não entra no catálogo.
+// que se vê). Em branco, desde a regra 344, o formato sem valor nenhum e a
+// locação marcada também entram "Sob consulta" (itensDaGrade).
 function valorSobConsulta(v) {
   return /^\s*(-+|0+(,0*)?)\s*$/.test(String(v || "")) || /^\s+$/.test(String(v || ""));
 }
@@ -26217,7 +26218,9 @@ function notasDosValores(unidade, exemplo) {
   return `
     <div class="cat-notas">
       <p class="footnote">Valores exibidos por ${unidade}, sendo avulsa ou mensal.</p>
-      <p class="footnote"><strong>Sob consulta:</strong> escreva 0 (zero), - ou espaço no valor, e a opção aparece como "Sob consulta", para o jogador pedir o preço à academia. Com o valor em branco, a opção não aparece no catálogo.</p>
+      <p class="footnote"><strong>Sob consulta:</strong> ${unidade === "aula"
+        ? `sem valor nenhum, a aula aparece como "Sob consulta", para o jogador pedir o preço à academia. Com o valor avulso preenchido e o mensal em branco, só a avulsa aparece (e o contrário também); para a outra aparecer como "Sob consulta", escreva 0 (zero) ou -.`
+        : `com o valor em branco, a locação aparece como "Sob consulta", para o jogador pedir o preço à academia.`}</p>
       <p class="footnote">Para valores com centavos, use a vírgula. Ex.: ${exemplo}.</p>
       <p class="footnote">Com o Premium, cada formato mostra a própria foto. As fotos devem seguir os <button type="button" class="inline-link" data-menu="termos">Termos de Uso</button> e a <button type="button" class="inline-link" data-menu="privacidade">Política de Privacidade</button>; se alguma foto não seguir, o GuiaTennis entra em contato.</p>
     </div>`;
@@ -27338,7 +27341,7 @@ function renderRegisterSheet() {
           ${regPassoHtml(passo.id, f, obrigatorio)}
         </div>
 
-        ${state.regPassoErro ? `<div class="form-error">${icon('warning',13)} ${esc(state.regPassoErro)}${state.regSemValor ? `<button type="button" class="inline-link reg-seguir-sem-valor" id="reg-seguir-sem-valor">Seguir assim</button>` : ""}</div>` : ""}
+        ${state.regPassoErro ? `<div class="form-error">${icon('warning',13)} ${esc(state.regPassoErro)}</div>` : ""}
         ${state.registerStatus === "error" ? `<div class="form-error">${icon('warning',13)} ${esc(state.registerError)}</div>` : ""}
 
         <div class="reg-rodape">
@@ -27511,26 +27514,9 @@ function regAvisoDoQueFalta(f, i) {
 
 // Anda entre as partes. Para a frente, a parte obrigatória precisa estar
 // completa (só para quem pede cadastro); para trás e pelas abas, livre.
-// Os valores em branco de Aulas e Locação (regra 206: "se não preencher
-// avisar como um erro e ter confirmação de seguir").
-function valoresEmBranco(f, passo) {
-  if (!passoVisivel(f, passo) || !["precos", "locacao"].includes(passo)) return [];
-  const g = gradeDoCatalogo(f);
-  const vazio = v => !String(v || "").trim();
-  const out = [];
-  if (passo === "precos") {
-    const blocos = [...(g.adulto.on ? [{ b: "adulto", crianca: false }] : []), ...(g.crianca.on ? g.crianca.faixas.map(x => ({ b: x.id, crianca: true })) : [])];
-    blocos.forEach(({ b, crianca }) => cartoesDaGrade(g, b).forEach(c => {
-      if (c.tipo.antigo) return;
-      const nome = crianca && c.tipo.infantil ? c.tipo.infantil : c.tipo.nome;
-      CATALOGO_COBRANCAS.forEach(k => { if (vazio(g.valores[`${c.chave}:${k.key}`])) out.push(`${nome} ${k.nome.toLowerCase()}`); });
-    }));
-  } else {
-    CATALOGO_COBRANCAS.filter(k => g.locacao.cobrancas.includes(k.key)).forEach(k => { if (vazio(g.valores["locacao:" + k.key])) out.push(`Locação ${k.nome.toLowerCase()}`); });
-  }
-  return [...new Set(out)];
-}
-function irParaPasso(k, conferir, semValorOk) {
+// Desde a regra 344, sem o aviso "Sem valor" da regra 206: em branco, a
+// opção aparece "Sob consulta".
+function irParaPasso(k, conferir) {
   const f = window.__form || {};
   const { i, passo } = regPassoAtual();
   if (conferir && k > i) {
@@ -27541,19 +27527,7 @@ function irParaPasso(k, conferir, semValorOk) {
       mostrarEscolha(`Falta preencher: ${falta.join(", ")}.`, [{ t: "Corrigir", fn: () => irAoQueFalta(state.regPassoErro) }]);
       return;
     }
-    const brancos = semValorOk ? [] : valoresEmBranco(f, passo.id);
-    if (brancos.length) {
-      state.regPassoErro = `Sem valor: ${brancos.join(", ")}. Em branco, a opção não aparece no catálogo. Para aparecer "Sob consulta", escreva 0 (zero), - ou espaço.`;
-      state.regSemValor = String(k);
-      render();
-      mostrarEscolha(`Sem valor: ${brancos.join(", ")}. Em branco, essa opção não aparece no catálogo.`, [
-        { t: "Alterar", fn: irAoPrimeiroValorVazio },
-        { t: "Seguir", fn: () => irParaPasso(k, true, true) },
-      ]);
-      return;
-    }
   }
-  state.regSemValor = "";
   state.regPasso = passoVisivelDe(f, Math.max(0, Math.min(REG_PASSOS.length - 1, k)), k < i);
   state.regPassoErro = "";
   if (state.regPasso === REG_PASSOS.length - 1) state.regDaRevisao = false;
@@ -28914,7 +28888,7 @@ const CHAT_DETALHES_PC = [
     r: x => "Em Minha ficha › Editar a ficha, na parte Fotos: envie, troque a ordem e escolha a de capa. "
       + (x.c ? `No ${x.nome}, a ficha mostra até ${x.l.fotos} fotos${x.l.fotos < FOTOS_MAXIMO ? `; no Completo e no Premium, ${FOTOS_MAXIMO}` : ""}.` : `O Básico mostra 3 fotos; o Completo e o Premium, ${FOTOS_MAXIMO}.`) },
   { id: "pc-preco", t: "Preço", p: ["preco", "valor da aula", "valor da hora", "hora aula", "quanto cobro", "sob consulta", "catalogo", "aula infantil", "aula para criancas", "aulas para criancas", "idade", "intervalo", "faixa de preco", "valor mensal", "aula mensal", "locacao mensal"], nao: ["plano", "planos", "premium", "completo", "basico", "mensalidade", "guiatennis"],
-    r: () => "Em Minha ficha › Editar a ficha, na parte Modalidades, marque Aulas e/ou Locação de quadra: a parte de cada uma aparece em seguida. Logo abaixo, em \"A academia também oferece\", marque Locação para eventos, Ranking ou Projeto social: cada um ganha a sua parte em seguida (eventos e ranking com o valor e, no Premium, a foto; o projeto social com o texto de como participar) e aparece na ficha, em \"Também oferece\", com o WhatsApp para o jogador perguntar, e nos filtros da busca. Na parte Aulas: escolha para quem são (adultos, crianças ou os dois; nas crianças, uma faixa de idade para cada turma, com \"Adicionar faixa de idade\"), os formatos (individual, em dupla, em grupo) e, em cada um, os valores avulso e mensal, os dois por aula, e a foto. Na parte Locação: escolha avulsa e/ou mensal, com o valor por hora e a foto de cada uma. Cada valor pode ser um número, com os centavos depois da vírgula (ex.: 150,50), ou um intervalo (ex.: 150 a 200, que a ficha mostra como \"R$ 150 a 200\"). Cada opção aparece como um cartão na ficha, com o WhatsApp já sobre ela. Valor em branco: a opção não aparece na ficha. Com 0 (zero), - ou espaço, a ficha mostra \"Sob consulta\" e o jogador combina com vocês." },
+    r: () => "Em Minha ficha › Editar a ficha, na parte Modalidades, marque Aulas e/ou Locação de quadra: a parte de cada uma aparece em seguida. Logo abaixo, em \"A academia também oferece\", marque Locação para eventos, Ranking ou Projeto social: cada um ganha a sua parte em seguida (eventos e ranking com o valor e, no Premium, a foto; o projeto social com o texto de como participar) e aparece na ficha, em \"Também oferece\", com o WhatsApp para o jogador perguntar, e nos filtros da busca. Na parte Aulas: escolha para quem são (adultos, crianças ou os dois; nas crianças, uma faixa de idade para cada turma, com \"Adicionar faixa de idade\"), os formatos (individual, em dupla, em grupo) e, em cada um, os valores avulso e mensal, os dois por aula, e a foto. Na parte Locação: escolha avulsa e/ou mensal, com o valor por hora e a foto de cada uma. Cada valor pode ser um número, com os centavos depois da vírgula (ex.: 150,50), ou um intervalo (ex.: 150 a 200, que a ficha mostra como \"R$ 150 a 200\"). Cada opção aparece como um cartão na ficha, com o WhatsApp já sobre ela. Sem valor, a ficha mostra \"Sob consulta\" e o jogador combina com vocês: na aula, quando os dois valores ficam em branco (com um preenchido, o outro em branco não aparece; para ele aparecer \"Sob consulta\", escreva 0 ou -); na locação, a avulsa ou a mensal marcada sem valor." },
   { id: "pc-horario", t: "Horário", p: ["horario", "horarios", "funcionamento", "que horas"],
     r: () => "Em Minha ficha › Editar a ficha, na parte Horário: os dias e as horas em que a academia funciona." },
   { id: "pc-quadras", t: "Quadras", p: ["quadra", "quadras", "saibro", "rapida", "coberta", "piso"],
@@ -33567,7 +33541,6 @@ function attachEvents() {
       gradeDoForm().valores[el.dataset.catValor] = v;
       const sob = document.querySelector(`[data-cat-sob="${el.dataset.catValor}"]`);
       if (sob) sob.hidden = !valorSobConsulta(v);
-      state.regSemValor = "";
       mudouCatalogo(false);
     };
   });
@@ -33654,8 +33627,6 @@ function attachEvents() {
   // A aba da parte atual fica à vista na faixa de cima.
   const abaAtual = document.querySelector("#register-overlay .reg-secoes button.on");
   if (abaAtual) abaAtual.parentElement.scrollLeft = Math.max(0, abaAtual.offsetLeft - 22);
-  const regSeguirSemValor = document.getElementById("reg-seguir-sem-valor");
-  if (regSeguirSemValor) regSeguirSemValor.onclick = () => irParaPasso(Number(state.regSemValor), true, true);
   // Regra 327 ("se a página estiver toda completa e clicar no enter, passar para
   // a próxima etapa"): o Enter vai ao próximo campo vazio da parte, como o
   // "Próximo" do teclado do celular; sem campo vazio depois, segue para a

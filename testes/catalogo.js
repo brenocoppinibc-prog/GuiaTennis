@@ -161,10 +161,10 @@ const CATALOGO = [
   ok((await page.inputValue('[data-cat-idade="f1:de"]')) === '6' && (await page.inputValue('[data-cat-idade="f2:ate"]')) === '17', 'com a idade de cada faixa');
   await page.click('[data-cat-faixa-tirar="f2"]');
   ok(!(await page.$('[data-cat-bloco="f2"]')), 'o ✕ tira a faixa');
-  // Regra 206: em branco, não entra no catálogo; 0 ou - é "Sob consulta".
+  // Regra 206: 0 ou - é "Sob consulta"; desde a regra 344, o formato sem valor nenhum também.
   await page.fill('[data-cat-valor="f1:individual:avulsa"]', '');
   await page.fill('[data-cat-valor="adulto:dupla:avulsa"]', '-');
-  ok(await page.isVisible('[data-cat-sob="adulto:dupla:avulsa"]') && !(await page.isVisible('[data-cat-sob="adulto:individual:avulsa"]')) && (await texto(page, '#cat-tabela ~ .cat-notas')).includes('Sob consulta: escreva 0 (zero), - ou espaço no valor') && (await texto(page, '#cat-tabela ~ .cat-notas')).includes('Com o Premium, cada formato mostra a própria foto') && !(await texto(page, '#cat-tabela ~ .cat-notas')).includes('na mensal, o valor de cada'), 'o "-" mostra "Sob consulta" na hora, e o texto embaixo explica (regra 213)');
+  ok(await page.isVisible('[data-cat-sob="adulto:dupla:avulsa"]') && !(await page.isVisible('[data-cat-sob="adulto:individual:avulsa"]')) && (await texto(page, '#cat-tabela ~ .cat-notas')).includes('Sob consulta: sem valor nenhum, a aula aparece como "Sob consulta"') && (await texto(page, '#cat-tabela ~ .cat-notas')).includes('escreva 0 (zero) ou -') && (await texto(page, '#cat-tabela ~ .cat-notas')).includes('Com o Premium, cada formato mostra a própria foto') && !(await texto(page, '#cat-tabela ~ .cat-notas')).includes('na mensal, o valor de cada'), 'o "-" mostra "Sob consulta" na hora, e o texto embaixo explica (regra 213)');
   // Regra 213: espaço sozinho também é "Sob consulta" (vira "-"), e a vírgula é a dos centavos.
   await page.fill('[data-cat-valor="adulto:dupla:avulsa"]', ' ');
   ok(await page.inputValue('[data-cat-valor="adulto:dupla:avulsa"]') === '-' && await page.isVisible('[data-cat-sob="adulto:dupla:avulsa"]'), 'espaço vira "-" e mostra "Sob consulta"');
@@ -175,14 +175,12 @@ const CATALOGO = [
   ok(await page.inputValue('[data-cat-valor="adulto:dupla:avulsa"]') === '150,50 a 200', 'com centavos e intervalo: 150,50 a 200 — ' + await page.inputValue('[data-cat-valor="adulto:dupla:avulsa"]'));
   ok(await page.evaluate(() => [precoDoCatalogo('150,50 a 200'), precoDoCatalogo('150,00'), precoDoCatalogo('1.500'), precoTexto('150,50-200'), String(numeroDoPreco(priceMin('150,50-200')))].join(' | ')) === '150,50-200 | 150 | 1500 | R$ 150,50 a 200 | 150.5', 'grava e mostra os centavos');
   await page.fill('[data-cat-valor="adulto:dupla:avulsa"]', '-');
-  // Continuar com valor em branco: o aviso de erro, com "Seguir assim".
-  await page.click('#reg-continuar');
+  // Continuar com valor em branco passa direto, sem o aviso "Sem valor" (regra 344).
+  // (Na edição aberta pela revisão, o botão é "Confirmar": o mesmo passo para a frente.)
+  await page.evaluate(() => irParaPasso(regPassoAtual().i + 1, true));
   await page.waitForTimeout(200);
-  let aviso = await page.evaluate(() => ({ passo: regPassoAtual().passo.id, erro: document.querySelector('.form-error')?.innerText || '', seguir: !!document.getElementById('reg-seguir-sem-valor') }));
-  ok(aviso.passo === 'precos' && aviso.erro.includes('Sem valor: Aula individual mensal') && aviso.erro.includes('Em branco, a opção não aparece no catálogo') && aviso.erro.includes('0 (zero), - ou espaço') && aviso.seguir, 'Continuar com valor em branco avisa como erro e pede confirmação — ' + aviso.erro);
-  await page.click('#reg-seguir-sem-valor');
-  await page.waitForTimeout(200);
-  ok(await page.evaluate(() => regPassoAtual().passo.id !== 'precos'), '"Seguir assim" passa para a próxima parte');
+  const aviso = await page.evaluate(() => ({ passo: regPassoAtual().passo.id, erro: document.querySelector('#register-overlay .form-error')?.innerText || '' }));
+  ok(aviso.passo !== 'precos' && !aviso.erro, 'Continuar com valor em branco passa para a próxima parte, sem aviso — ' + JSON.stringify(aviso));
   await irParte(page, 'modalidades');
   await page.click('[data-reg-mod="locacao"]');
   await irParte(page, 'locacao');
@@ -194,12 +192,12 @@ const CATALOGO = [
   await page.waitForTimeout(500);
   if (await page.$('.reg-plano-basico')) { await page.click('.reg-plano-basico'); await page.waitForTimeout(800); }
   banco = await page.evaluate(() => window.__db.academias.find(x => x.id === 'a1').catalogo.map(i => `${i.publico ? 'crianca:' : ''}${i.tipo}:${i.cobranca || 'sem cobrança'}=${i.preco || 'consulta'}`).join(' '));
-  ok(banco === 'individual:avulsa=150 dupla:avulsa=consulta grupo:mensal=300 crianca:grupo:mensal=220 locacao:avulsa=130 locacao:mensal=consulta', 'em branco não entra (a aula infantil individual sai); o "-" da dupla e o "0" da locação mensal ficam "Sob consulta" — ' + banco);
+  ok(banco === 'individual:avulsa=150 dupla:avulsa=consulta grupo:mensal=300 crianca:individual:sem cobrança=consulta crianca:grupo:mensal=220 locacao:avulsa=130 locacao:mensal=consulta', 'a aula infantil individual sem valor nenhum fica "Sob consulta", sem a cobrança (regra 344); a mensal em branco de quem tem a avulsa não entra; o "-" da dupla e o "0" da locação mensal ficam "Sob consulta" — ' + banco);
   await page.evaluate(() => { state.page = 'court'; state.selected = decorate(state.allCourts.find(x => x.id === 'a1')); render(); });
   await page.waitForTimeout(300);
   const consulta = await page.evaluate(() => [...document.querySelectorAll('#ht-quartos .ht-quarto')].map(x => x.innerText.replace(/\s+/g, ' ')));
   const dupla = consulta.find(x => x.startsWith('Aula em dupla')) || '', locMensal = consulta.find(x => x.includes('Plano mensal') && x.includes('Aluguel da quadra')) || '';
-  ok(dupla.includes('Sob consulta') && !consulta.some(x => x.startsWith('Aula infantil individual')), 'na ficha, a dupla diz "Sob consulta", e a infantil individual em branco não aparece — ' + dupla);
+  ok(dupla.includes('Sob consulta') && (consulta.find(x => x.startsWith('Aula infantil individual')) || '').includes('Sob consulta'), 'na ficha, a dupla e a infantil individual sem valor dizem "Sob consulta" — ' + dupla);
   ok(locMensal.includes('Sob consulta'), 'e a locação mensal com 0 também — ' + locMensal);
   const waDupla = await page.evaluate(() => decodeURIComponent([...document.querySelectorAll('#ht-quartos .ht-quarto')].find(x => x.innerText.startsWith('Aula em dupla')).querySelector('.ht-quarto-bt').getAttribute('href')));
   // Regra 209: a mensagem da opção já vem quase pronta.

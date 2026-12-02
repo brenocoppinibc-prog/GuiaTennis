@@ -151,6 +151,22 @@ const funcoes = [
   { tom: 'creme', eyebrow: '5 · Sugerir', titulo: 'Falta alguma quadra?', texto: 'Toque em "Sugerir uma quadra ou academia", no fim da busca ou no menu. A equipe do GuiaTennis confere e coloca no site.' },
   { grande: true, quadra: 560, eyebrow: 'Responda nos comentários', titulo: 'Qual delas você vai usar primeiro?', texto: 'Comente só o número: 1, 2, 3, 4 ou 5.', rodape: 'guiatennis.com.br · link na bio' },
 ];
+// ---------- Carrossel 5 (02/12/2026): "Quer jogar tênis, mas não sabe onde?" ----------
+// Pedido do Breno: "você quer jogar tênis, mas não sabe onde? O GuiaTennis te ajuda com isso" (no site e nos posts,
+// "ajuda você", sem o "te"). Como os carrosséis de problema e solução do Airbnb e do Nubank: a dor na capa, a
+// dor em detalhe, os 3 passos com a tela de verdade, para quem é e o convite.
+const ondeJogar = [
+  { grande: true, quadra: 560, eyebrow: 'Para quem joga tênis', titulo: 'Quer jogar tênis, mas não sabe onde?', texto: 'O GuiaTennis ajuda você a encontrar a quadra certa, perto de você.', rodape: 'Deslize ›' },
+  { tom: 'creme', eyebrow: 'Sem o GuiaTennis', titulo: 'Procurar quadra dá trabalho.', pontos: true, itens: [
+    'Mensagem para várias academias só para saber o preço.',
+    'Informação espalhada e desatualizada.',
+    'Sem saber se a quadra é coberta ou tem estacionamento.'] },
+  { eyebrow: '1 · Busque', titulo: 'Pelo bairro ou pela sua localização.', ui: 'busca' },
+  { tom: 'creme', eyebrow: '2 · Compare', titulo: 'Preço, estrutura e avaliações.', ui: 'filtros' },
+  { eyebrow: '3 · Chame', titulo: 'Direto no WhatsApp da academia.', texto: 'Você combina tudo com a academia, sem taxa e sem intermediário.', ui: 'whatsapp' },
+  { tom: 'creme', eyebrow: 'Para todos os níveis', titulo: 'Aulas para adultos e crianças e locação de quadra.', texto: 'E as quadras públicas, para jogar sem pagar.' },
+  { grande: true, quadra: 560, eyebrow: 'Grátis · sem cadastro · sem taxa', titulo: 'Encontre a sua quadra agora.', texto: 'Comente o seu bairro: respondemos com as academias de lá.', rodape: 'guiatennis.com.br · link na bio' },
+];
 // ---------- Stories ----------
 const historias = {
   'stories-1-quinta-contagem.png': { eyebrow: 'Domingo, 18h', titulo: 'Algo novo para quem joga tênis em São Paulo.', texto: 'Toque em "Lembrar" para não perder.' },
@@ -189,6 +205,7 @@ const duvidas = {
   carrossel('carrossel-2-domingo-lancamento', lancamento);
   carrossel('carrossel-3-segunda-academias', academias);
   carrossel('carrossel-4-semana-que-vem-funcoes', funcoes);
+  carrossel('carrossel-5-onde-jogar', ondeJogar);
   Object.entries(historias).forEach(([nome, s]) => lista.push([nome, stories(s), 1080, 1920]));
   Object.entries(historiasCurtas).forEach(([nome, s]) => lista.push([nome, storiesCurto(s), 1080, 1920]));
   Object.entries(ICONES).forEach(([nome, icone]) => lista.push([nome, capaDeDestaque(icone), 1080, 1920]));

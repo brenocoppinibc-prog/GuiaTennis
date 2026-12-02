@@ -315,3 +315,21 @@ domingo, o site abre para todos sozinho.
   mais se compartilha.
 - **Prova social de verdade:** quando chegarem as primeiras avaliações, peça autorização e transforme em post
   ("O que os jogadores dizem da [academia]").
+
+## Carrossel 5 — "Quer jogar tênis, mas não sabe onde?" (02/12/2026)
+
+Arquivos `carrossel-5-onde-jogar-1.png` a `-7.png` (1080×1350), gerados por `gerar-lancamento.js carrossel-5`.
+Capa com a dor, a dor em detalhe, os 3 passos (buscar, comparar, chamar) com a tela de verdade, para quem é e o
+convite para comentar o bairro.
+
+Legenda:
+
+> Quer jogar tênis, mas não sabe onde? 🎾
+>
+> No GuiaTennis, você encontra aulas e quadras de tênis perto de você, compara preço, estrutura e avaliações e chama a academia direto no WhatsApp. É grátis, sem cadastro e sem taxa.
+>
+> Comente o seu bairro: respondemos com as academias de lá. 👇
+>
+> guiatennis.com.br (link na bio)
+>
+> #tênis #aulasdetenis #quadradetenis #tenissp #saopaulo

@@ -479,7 +479,8 @@ foi juntado com `git merge -X ours`, sem mudar o conteúdo): o diff do PR é só
 cartão** com teto mensal e dizer o teto; aí entregar a **planilha da campanha de Pesquisa** para ele subir em
 Ferramentas › Ações em massa › Uploads (o Supermetrics pago, US$ 44, "muito caro": não usar; o gratuito lê pouco por
 dia, e o acesso de escrita está desligado). (2) Adicionar o conector Supermetrics na tarefa agendada "Relatório
-semanal dos anúncios" pelo claude.ai (criada sem conector). (3) Configurar os alertas grátis: relatório semanal por
+semanal: anúncios e Instagram" pelo claude.ai (criada sem conector; ver "Acompanhamento pelo Supermetrics gratuito" no
+fim desta seção). (3) Configurar os alertas grátis: relatório semanal por
 e-mail e regras automatizadas no Google Ads; regras no Gerenciador da Meta. (4) Apagar o catálogo do Pinterest
 (serviços não entram) e usar pastas e Pins para as páginas de bairro. (5) Postar o carrossel 5, marcando a
 @mesqtenis (foto da capa) e convidando para colaboração. **Oferecidos, sem resposta:** o roteiro de um Reel de 20 s
@@ -770,6 +771,21 @@ Pesquisa acima de 4%; zerar a lista "Para cadastrar" de SP; 1 Reel por semana co
 semanal dos anúncios" (trig_01AChbBhgWL3GwjvuWG6zRnm, segundas 7h58, notificação no celular) criada sem o conector do
 Supermetrics: o Breno precisa adicioná-lo pela tela de tarefas agendadas do claude.ai. Pinterest recusou o catálogo
 (serviços não entram): usar pastas e Pins para as páginas de bairro.
+
+**Acompanhamento pelo Supermetrics gratuito (02/12/2026, à noite):** o plano gratuito faz **cerca de 4 consultas por
+dia** (a 5ª volta `TRIAL_EXPIRED`; renova às 21h de Brasília, 00h UTC) e só devolve **os últimos 14 dias** (o "dados
+a partir de 18/11" anda com a data). A tarefa agendada virou **"Relatório semanal: anúncios e Instagram"** (mesmo id),
+com as 4 consultas fixas, nesta ordem, de 14 dias com a data (uma consulta dá a semana e a anterior): Google Ads (AW
+3539986231), Meta Ads (FA, as duas contas), Instagram por post (IGI 17841434499026541, `AccountMedia`) e Instagram por
+dia (`AccountInsightsDaily`: `reach`, que não se soma, e `profile_views`); ela termina com **uma linha para o
+histórico**, que o Breno cola no chat para guardar a série (o gratuito não guarda mais que 14 dias). Ainda sem o
+conector na tarefa. **1ª leitura (02/12):** Google sem nenhuma impressão de 18/11 a 02/12 (saldo); Meta não lida (a
+cota acabou; ler no próximo dia); Instagram: 3 posts desde 18/11, Reel de 27/11 ("Domingo, às 18h…") com 1.205
+visualizações, 665 de alcance, 62 interações e 5 compartilhamentos; carrossel de 26/11 com 502, 269, 21 e 3; carrossel
+5 (02/12, 15h20, lido 7 h depois) com 192, 89, 13 e 3; **nenhum salvamento** nos três. Alcance da conta por dia:
+0 a 2 até 25/11, 260 (26/11), 544 (27/11), 160 (28/11), 28 (29/11, o lançamento, sem post no feed), 12 (30/11) e
+12 (01/12). Leitura: o Reel com o rosto do Breno segue o formato que mais alcança; sem post, o alcance cai a quase
+zero em 2 dias.
 
 ## 10. Regras recentes (uma linha cada)
 

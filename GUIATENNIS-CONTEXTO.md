@@ -10,15 +10,15 @@ inteiros:** procurar com `grep` só quando precisar de um detalhe
 ("regra 133", "seção 4" e afins nos comentários do código e do SQL apontam
 para o histórico).
 
-**Atualizado em:** 30/11/2026 (troca de chat; ver o começo da seção 9)
+**Atualizado em:** 02/12/2026 (troca de chat; ver o começo da seção 9)
 
 | | |
 |---|---|
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR | **#11** (`ccr-8a97eceb-9lqkk6`), regras 348 a 352, aberto em 01/12/2026. #10 (regra 347) e #9 (regras 344 a 346) entraram em 01/12; #5 (tudo de 30/09 a 27/11) em 27/11; #6 (regra 342) em 29/11; #7 (WhatsApp) e #8 (regra 343) em 30/11. Trabalho novo: no PR aberto ou, sem ele, branch nova a partir da `main` e PR novo |
-| Prévia do PR | https://deploy-preview-5--stately-salamander-652f72.netlify.app (banco de teste) |
+| PR | **#12** (`ccr-8a97eceb-9lqkk6`), só este contexto e o carrossel 5 (divulgação; não muda o site), aberto em 02/12/2026: o chat novo continua nele e junta o próximo pedido. #11 (regras 348 a 352), #10 (347) e #9 (344 a 346) entraram em 01/12; #5 (tudo de 30/09 a 27/11) em 27/11; #6 (342) em 29/11; #7 (WhatsApp) e #8 (343) em 30/11 |
+| Prévia do PR | https://deploy-preview-<número do PR>--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |
 | Admin | entra com o e-mail `guiatennis1@gmail.com` (`isAdmin` é pelo e-mail) |
@@ -467,9 +467,27 @@ sozinho vira "-", "Sob consulta"), numa linha
   SQL novo (05/11: o da regra 209 não rodou). Conferir em Actions e, se faltar,
   rodar à mão no banco de teste (`banco.yml`, `destino: teste`, na branch do PR).
 
-## 9. Estado atual e pendências (01/12/2026)
+## 9. Estado atual e pendências (02/12/2026, troca de chat)
 
-**PR #11 (01/12/2026), regras 348 a 352:** (1) **repetida só com o nome igual** ("deixe só se o nome for igual para não ser
+**Troca de chat (quarta, 02/12/2026).** Os PRs #9, #10 e #11 entraram na `main` em 01/12 (regras 344 a 352; o SQL
+`20261201120000_telefone_para_ligar` rodou nos dois bancos e o `conferir.sh` passou: 31 academias publicadas no
+banco de verdade). O **PR #12** (branch `ccr-8a97eceb-9lqkk6`) só traz este contexto e o carrossel 5 (`divulgacao/`,
+404 no site): o chat novo continua nele. A branch tem o histórico dos PRs anteriores (o GitHub recusou o force-push;
+foi juntado com `git merge -X ours`, sem mudar o conteúdo): o diff do PR é só o novo. Bateria completa de 01/12:
+2.828 verificações, as 10 falhas antigas (lista mais abaixo, "Bateria completa em 01/12").
+**Pendências com o Breno (02/12):** (1) Google Ads: o saldo acabou em 17/11; ativar o **pagamento automático no
+cartão** com teto mensal e dizer o teto; aí entregar a **planilha da campanha de Pesquisa** para ele subir em
+Ferramentas › Ações em massa › Uploads (o Supermetrics pago, US$ 44, "muito caro": não usar; o gratuito lê pouco por
+dia, e o acesso de escrita está desligado). (2) Adicionar o conector Supermetrics na tarefa agendada "Relatório
+semanal dos anúncios" pelo claude.ai (criada sem conector). (3) Configurar os alertas grátis: relatório semanal por
+e-mail e regras automatizadas no Google Ads; regras no Gerenciador da Meta. (4) Apagar o catálogo do Pinterest
+(serviços não entram) e usar pastas e Pins para as páginas de bairro. (5) Postar o carrossel 5, marcando a
+@mesqtenis (foto da capa) e convidando para colaboração. **Oferecidos, sem resposta:** o roteiro de um Reel de 20 s
+com o Breno; as imagens verticais para Pins por bairro; o pacote de recursos do Performance Max; o "Ligar" contando
+como conversão no Google e na Meta (`rastrear`/`GOOGLE_ADS.rotuloContato`, hoje só o WhatsApp conta); o toque em
+"Ligar" nos números da academia (precisa do tipo novo em `cliques_tipo_valido`).
+
+**PR #11 (entrou em 01/12/2026), regras 348 a 352:** (1) **repetida só com o nome igual** ("deixe só se o nome for igual para não ser
 repetida"): `mesmaAcademia(nome, c)` compara o `nomeComparavel` (sem maiúsculas, acentos e pontuação), na lista "Para
 cadastrar" e no aviso do cadastro; saíram o ponto perto (200 m/100 m) e o nome parecido (`nucleoDoNome`,
 `nomesParecidos`). (2) **Projeto social sem texto para o admin** ("se coloca projeto, pede para preencher… eu não

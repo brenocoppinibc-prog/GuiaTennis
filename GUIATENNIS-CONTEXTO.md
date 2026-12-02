@@ -740,6 +740,19 @@ suporte do Mercado Pago.
 11. Sem print na revisão visual: "Me ajude a decidir", "Como funciona" e o mapa (só o texto foi visto).
 12. Search Console (sitemap enviado em 01/12) e Pinterest (domínio, Instagram e catálogo em 30/11): feitos.
 
+**Anúncios e metas (02/12/2026):** Supermetrics ligado só para leitura (time 1125205; Google Ads 3539986231, conta
+guiatennis1@gmail.com; Meta act_1507125546843292 "Coppini Marinho" e act_1443579894326047), no plano gratuito (teste
+expirado em 04/08: poucas consultas por dia e dados só a partir de 18/11); o acesso de escrita está desligado
+(hub.supermetrics.com/write-settings). Google: uma campanha, "Performance Max-1", ativa e sem impressões desde 17-18/11
+porque o saldo acabou (de 07 a 17/11: 231 cliques, 5,26 mil impressões, CTR 4,39%, pelo print do Breno). Plano
+combinado: pagamento automático no cartão com teto mensal; campanha de Pesquisa (bairros, negativas de calçado,
+páginas de bairro) antes do PMax; "Ligar" contando como conversão (a fazer). Metas de 90 dias (até 02/03/2027, 70% já
+é sucesso): contatos dos anúncios +20% por semana; custo por contato 40% abaixo da 1ª semana com dados; CTR da
+Pesquisa acima de 4%; zerar a lista "Para cadastrar" de SP; 1 Reel por semana com o Breno. Tarefa agendada "Relatório
+semanal dos anúncios" (trig_01AChbBhgWL3GwjvuWG6zRnm, segundas 7h58, notificação no celular) criada sem o conector do
+Supermetrics: o Breno precisa adicioná-lo pela tela de tarefas agendadas do claude.ai. Pinterest recusou o catálogo
+(serviços não entram): usar pastas e Pins para as páginas de bairro.
+
 ## 10. Regras recentes (uma linha cada)
 
 O detalhe de cada regra (pedido do Breno, o que mudou, funções, SQL e testes) está em

@@ -10,6 +10,7 @@
 const { chromium } = require('playwright');
 const path = require('path');
 const { execFileSync } = require('child_process');
+const fs = require('fs');
 const { rede, NOME_CLARO, nomeSvg, FONTE, logo } = require('../gerar-imagens.js');
 
 const VERDE = '#1F4D3D', DOURADO = '#B8933F', DOURADO_CLARO = '#D8B865', CREME = '#F7F4EC';
@@ -152,20 +153,64 @@ const funcoes = [
   { grande: true, quadra: 560, eyebrow: 'Responda nos comentários', titulo: 'Qual delas você vai usar primeiro?', texto: 'Comente só o número: 1, 2, 3, 4 ou 5.', rodape: 'guiatennis.com.br · link na bio' },
 ];
 // ---------- Carrossel 5 (02/12/2026): "Quer jogar tênis, mas não sabe onde?" ----------
-// Pedido do Breno: "você quer jogar tênis, mas não sabe onde? O GuiaTennis te ajuda com isso" (no site e nos posts,
-// "ajuda você", sem o "te"). Como os carrosséis de problema e solução do Airbnb e do Nubank: a dor na capa, a
-// dor em detalhe, os 3 passos com a tela de verdade, para quem é e o convite.
+// Pedido do Breno: "você quer jogar tênis, mas não sabe onde? O GuiaTennis te ajuda com isso" (no post, "ajuda
+// você", sem o "te") e, na revisão, "o Instagram não divulga tanto posts que são derivados da IA". Por isso, com
+// cara de feito por gente: a capa com uma foto de verdade (a quadra de saibro da MesqTenis, ficha autorizada nos
+// Termos, seção 5), as telas reais do site num celular (as de /lancamento, tiradas do site no ar) em vez de
+// desenhos, uma ideia por cartão e pouco texto, como os carrosséis do Airbnb e do Nubank.
+const imagem = (arq) => `data:image/jpeg;base64,${fs.readFileSync(path.join(__dirname, '..', '..', arq)).toString('base64')}`;
+function capaComFoto({ titulo, texto, rodape, foto, credito }) {
+  return rede(1080, 1350, `
+  <div style="position:absolute;left:0;right:0;top:0;height:860px;background:url(${imagem(foto)}) center/cover"></div>
+  <div style="position:absolute;left:0;right:0;top:0;height:862px;background:linear-gradient(180deg,rgba(18,42,34,.6) 0%,rgba(18,42,34,0) 26%,rgba(18,42,34,0) 52%,#1B4436 100%)"></div>
+  <div style="position:absolute;left:80px;top:78px">${NOME_CLARO(44)}</div>
+  ${credito ? `<div style="position:absolute;right:80px;top:84px;font-size:24px;font-weight:500;color:${CREME};opacity:.85">${credito}</div>` : ''}
+  <div style="position:absolute;left:80px;right:80px;top:700px;color:${CREME}">
+    <h1 style="margin:0;font-size:92px;line-height:1.05;font-weight:700;letter-spacing:-1px">${titulo}</h1>
+    <p style="margin:34px 0 0;font-size:44px;line-height:1.3;font-weight:500;color:${DOURADO_CLARO}">${texto}</p>
+  </div>
+  <div style="position:absolute;left:80px;bottom:70px;font-size:34px;font-weight:700;color:${DOURADO_CLARO}">${rodape}</div>
+  <div class="pe" style="right:80px;bottom:72px;font-size:28px;color:${CREME}">@guiatennis</div>`, 0);
+}
+// A tela de verdade num celular que sobe do pé do cartão.
+function slideComTela({ tom = 'verde', titulo, texto = '', tela, pagina }) {
+  const claro = tom === 'creme';
+  const cor = claro ? VERDE : CREME;
+  const html = rede(1080, 1350, `
+  <div style="position:absolute;left:80px;top:78px">${claro ? nomeSvg(44, VERDE, DOURADO) : NOME_CLARO(44)}</div>
+  <div style="position:absolute;right:80px;top:84px;font-size:28px;font-weight:500;opacity:.7;color:${cor}">${pagina}</div>
+  <div style="position:absolute;left:80px;right:80px;top:200px;color:${cor}">
+    <h1 style="margin:0;font-size:68px;line-height:1.08;font-weight:700;letter-spacing:-.5px">${titulo}</h1>
+    ${texto ? `<p style="margin:22px 0 0;font-size:38px;line-height:1.3;font-weight:500;opacity:.9">${texto}</p>` : ''}
+  </div>
+  <div style="position:absolute;left:50%;transform:translateX(-50%);top:${texto ? 520 : 450}px;width:560px;height:1000px;border-radius:64px;background:#101412;padding:16px;box-sizing:border-box;box-shadow:0 30px 70px rgba(0,0,0,${claro ? '.22' : '.45'})">
+    <div style="width:100%;height:100%;border-radius:50px;overflow:hidden;background:#FFFFFF"><img src="${imagem(tela)}" style="width:100%;display:block"></div>
+  </div>`, 0);
+  return claro ? html.replace(/background:linear-gradient[^;]*;/, `background:${CREME};`) : html;
+}
+// Uma frase grande, alinhada à esquerda, como um recado escrito por gente (o estilo do Stories de 29/11).
+function slideFrase({ tom = 'creme', grande, linha, pagina, rodape = '' }) {
+  const claro = tom === 'creme';
+  const cor = claro ? VERDE : CREME;
+  const html = rede(1080, 1350, `
+  <div style="position:absolute;left:80px;top:78px">${claro ? nomeSvg(44, VERDE, DOURADO) : NOME_CLARO(44)}</div>
+  <div style="position:absolute;right:80px;top:84px;font-size:28px;font-weight:500;opacity:.7;color:${cor}">${pagina}</div>
+  <div style="position:absolute;left:80px;right:80px;top:300px;color:${cor}">
+    <h1 style="margin:0;font-size:96px;line-height:1.04;font-weight:700;letter-spacing:-1.5px">${grande}</h1>
+    <p style="margin:46px 0 0;font-size:46px;line-height:1.3;font-weight:500;color:${claro ? DOURADO : DOURADO_CLARO}">${linha}</p>
+  </div>
+  ${rodape ? `<div style="position:absolute;left:80px;right:80px;bottom:150px;font-size:36px;font-weight:700;color:${claro ? DOURADO : DOURADO_CLARO}">${rodape}</div>` : ''}
+  <div class="pe" style="left:80px;bottom:70px;font-size:28px;color:${cor}">guiatennis.com.br</div>
+  <div class="pe" style="right:80px;bottom:70px;font-size:28px;color:${cor}">@guiatennis</div>`, claro ? 0 : 560);
+  return claro ? html.replace(/background:linear-gradient[^;]*;/, `background:${CREME};`) : html;
+}
 const ondeJogar = [
-  { grande: true, quadra: 560, eyebrow: 'Para quem joga tênis', titulo: 'Quer jogar tênis, mas não sabe onde?', texto: 'O GuiaTennis ajuda você a encontrar a quadra certa, perto de você.', rodape: 'Deslize ›' },
-  { tom: 'creme', eyebrow: 'Sem o GuiaTennis', titulo: 'Procurar quadra dá trabalho.', pontos: true, itens: [
-    'Mensagem para várias academias só para saber o preço.',
-    'Informação espalhada e desatualizada.',
-    'Sem saber se a quadra é coberta ou tem estacionamento.'] },
-  { eyebrow: '1 · Busque', titulo: 'Pelo bairro ou pela sua localização.', ui: 'busca' },
-  { tom: 'creme', eyebrow: '2 · Compare', titulo: 'Preço, estrutura e avaliações.', ui: 'filtros' },
-  { eyebrow: '3 · Chame', titulo: 'Direto no WhatsApp da academia.', texto: 'Você combina tudo com a academia, sem taxa e sem intermediário.', ui: 'whatsapp' },
-  { tom: 'creme', eyebrow: 'Para todos os níveis', titulo: 'Aulas para adultos e crianças e locação de quadra.', texto: 'E as quadras públicas, para jogar sem pagar.' },
-  { grande: true, quadra: 560, eyebrow: 'Grátis · sem cadastro · sem taxa', titulo: 'Encontre a sua quadra agora.', texto: 'Comente o seu bairro: respondemos com as academias de lá.', rodape: 'guiatennis.com.br · link na bio' },
+  () => capaComFoto({ foto: 'divulgacao/lancamento/foto-quadra-capa.jpg', credito: 'Foto: MesqTenis', titulo: 'Quer jogar tênis, mas não sabe onde?', texto: 'O GuiaTennis ajuda você a encontrar.', rodape: 'Deslize ›' }),
+  (p) => slideFrase({ pagina: p, grande: 'Mensagem para cinco academias só para saber o preço?', linha: 'No GuiaTennis, o preço aparece antes de você chamar.' }),
+  (p) => slideComTela({ pagina: p, titulo: 'Busque pelo bairro.', texto: 'E filtre o que importa: coberta, estacionamento, aberto agora.', tela: 'lancamento/filtros.jpg' }),
+  (p) => slideComTela({ tom: 'creme', pagina: p, titulo: 'Veja a quadra antes de ir.', texto: 'Fotos, piso, cobertura e o endereço.', tela: 'lancamento/ficha.jpg' }),
+  (p) => slideComTela({ pagina: p, titulo: 'Compare o preço e chame no WhatsApp.', tela: 'lancamento/ficha-opcoes.jpg' }),
+  (p) => slideFrase({ tom: 'verde', pagina: p, grande: 'Encontre a sua quadra hoje.', linha: 'Grátis, sem cadastro e sem taxa. Comente o seu bairro: respondemos com as academias de lá.', rodape: 'guiatennis.com.br · link na bio' }),
 ];
 // ---------- Stories ----------
 const historias = {
@@ -205,7 +250,7 @@ const duvidas = {
   carrossel('carrossel-2-domingo-lancamento', lancamento);
   carrossel('carrossel-3-segunda-academias', academias);
   carrossel('carrossel-4-semana-que-vem-funcoes', funcoes);
-  carrossel('carrossel-5-onde-jogar', ondeJogar);
+  ondeJogar.forEach((fazer, i) => lista.push([`carrossel-5-onde-jogar-${i + 1}.png`, fazer(`${i + 1}/${ondeJogar.length}`), 1080, 1350]));
   Object.entries(historias).forEach(([nome, s]) => lista.push([nome, stories(s), 1080, 1920]));
   Object.entries(historiasCurtas).forEach(([nome, s]) => lista.push([nome, storiesCurto(s), 1080, 1920]));
   Object.entries(ICONES).forEach(([nome, icone]) => lista.push([nome, capaDeDestaque(icone), 1080, 1920]));

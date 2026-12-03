@@ -803,7 +803,8 @@ dia** e a meta "Contato" (7894633145, nunca disparada) virou secundária; a prin
 (`GOOGLE_ADS.rotuloContato`). A conta do Google está **pausada até a verificação do anunciante** (o Breno respondeu o
 questionário em 03/12 como BRENO COPPINI MARINHO, sem gerenciar outras contas, anunciando serviços de outras pessoas;
 falta a análise ou o documento). **Meta:** a conta certa é a "Coppini Marinho" (act_1507125546843292, com o Pixel
-GuiaTennis); as duas contas estão **sem forma de pagamento** (o Breno não conseguiu abrir a Cobrança pelo celular).
+GuiaTennis); as duas contas estão **sem forma de pagamento** (o Breno não conseguiu abrir a Cobrança pelo celular). **Anúncio só com dinheiro do PJ** (o Breno, 03/12):
+a Meta espera o Pix do Mercado Pago da empresa ser liberado; o relatório semanal não cobra a Meta sem gasto como falha.
 
 ## 10. Regras recentes (uma linha cada)
 

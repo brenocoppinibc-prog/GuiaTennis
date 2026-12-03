@@ -475,6 +475,10 @@ banco de verdade). O **PR #12** (branch `ccr-8a97eceb-9lqkk6`) só traz este con
 404 no site): o chat novo continua nele. A branch tem o histórico dos PRs anteriores (o GitHub recusou o force-push;
 foi juntado com `git merge -X ours`, sem mudar o conteúdo): o diff do PR é só o novo. Bateria completa de 01/12:
 2.828 verificações, as 10 falhas antigas (lista mais abaixo, "Bateria completa em 01/12").
+**03/12, regra 353 (no PR #12, muda o site):** "O que tem por perto" deixou de falhar no navegador antigo de dentro do
+Instagram (sem o `Promise.any`) e de gerar falha quando a pessoa sai da página no meio da busca (seção 10). O detalhe
+da falha 58HMD9 (o motivo de cada espelho) só o admin vê, em Admin › Falhas: "nenhum servidor respondeu" sem motivo
+por espelho confirma o navegador antigo.
 **Pendências com o Breno (02/12):** (1) Google Ads: o saldo acabou em 17/11; ativar o **pagamento automático no
 cartão** com teto mensal e dizer o teto; aí entregar a **planilha da campanha de Pesquisa** para ele subir em
 Ferramentas › Ações em massa › Uploads (o Supermetrics pago, US$ 44, "muito caro": não usar; o gratuito lê pouco por
@@ -868,6 +872,8 @@ mesmo histórico de 23/11 e nas descrições antigas do PR (`historico/PR5-descr
 - 351 (01/12) — Telefone para ligar ("seria legal uma aba para telefone fixo"): coluna `telefone`, campo do admin, botão "Ligar" na ficha; sem WhatsApp nem telefone, o Instagram, o site e a reserva aparecem em qualquer plano. SQL `20261201120000`. Teste `telefone-para-ligar.js`.
 
 - 352 (01/12) — Uma forma de contato obrigatória para todos e o "Telefone para ligar" também no Parceiros e no pedido pelo site. Teste `telefone-para-ligar.js`.
+
+- 353 (03/12) — "O que tem por perto" sem falha à toa (print do e-mail da falha 58HMD9: "Nenhum servidor do mapa aberto respondeu", visitante pelo Instagram, Android 10, ficha da Reinaldo Junqueira Tennis): `primeiraResposta` no lugar do `Promise.any` (que só existe do Chrome 85 em diante; o site roda desde o 80, e o navegador do Instagram usa o WebView do aparelho); quem sai da página no meio da busca (vai ao WhatsApp) não gera falha e a busca recomeça na volta (`tentarDeNovoNaVolta`); a falha no navegador do Instagram e do Facebook leva a versão do Chrome por baixo ("Instagram 83"; a Privacidade já fala de "nome e versão principal"). Teste `falhas-do-mapa-aberto.js` (9).
 
 ## 11. WhatsApp e mensagem para as academias
 

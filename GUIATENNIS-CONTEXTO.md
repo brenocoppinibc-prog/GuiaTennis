@@ -790,6 +790,13 @@ visualizações, 665 de alcance, 62 interações e 5 compartilhamentos; carrosse
 0 a 2 até 25/11, 260 (26/11), 544 (27/11), 160 (28/11), 28 (29/11, o lançamento, sem post no feed), 12 (30/11) e
 12 (01/12). Leitura: o Reel com o rosto do Breno segue o formato que mais alcança; sem post, o alcance cai a quase
 zero em 2 dias.
+**03/12:** o Breno colocou **R$ 100 no Google Ads para dezembro** (R$ 100 por mês daqui em diante; cerca de R$ 3,40 por
+dia) e vai colocar saldo na Meta. Leitura das 10h45: Google sem impressão até 03/12 (o pagamento ainda não tinha caído)
+e Meta sem gasto de 20/11 a 03/12. O plano, as metas, a verba e o **histórico semanal** ficam salvos no próprio
+Supermetrics (contexto do time, tags `plano-de-anuncios` e `historico-semanal`): a tarefa agendada lê no começo e
+acrescenta a semana no fim (o Breno não precisa colar nada). O `create_trigger` recusa o parâmetro `connectors` nesta
+organização: **o conector só entra pela tela de tarefas agendadas do claude.ai** (o Breno). A escrita do Supermetrics
+continua desligada nas três contas (hub.supermetrics.com/write-settings).
 
 ## 10. Regras recentes (uma linha cada)
 

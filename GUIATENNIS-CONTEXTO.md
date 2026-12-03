@@ -796,7 +796,14 @@ e Meta sem gasto de 20/11 a 03/12. O plano, as metas, a verba e o **histórico s
 Supermetrics (contexto do time, tags `plano-de-anuncios` e `historico-semanal`): a tarefa agendada lê no começo e
 acrescenta a semana no fim (o Breno não precisa colar nada). O `create_trigger` recusa o parâmetro `connectors` nesta
 organização: **o conector só entra pela tela de tarefas agendadas do claude.ai** (o Breno). A escrita do Supermetrics
-continua desligada nas três contas (hub.supermetrics.com/write-settings).
+continua desligada nas contas da Meta. **Google (03/12, à tarde), pelos links de aprovação do Supermetrics
+(`manage_campaign` devolve um link que vale 15 a 30 minutos; aprovar liga a escrita da conta no nível "All live
+changes", e cada mudança segue pedindo aprovação):** orçamento do "Performance Max-1" de R$ 8,27 para **R$ 3,30 por
+dia** e a meta "Contato" (7894633145, nunca disparada) virou secundária; a principal é "Chamou uma academia"
+(`GOOGLE_ADS.rotuloContato`). A conta do Google está **pausada até a verificação do anunciante** (o Breno respondeu o
+questionário em 03/12 como BRENO COPPINI MARINHO, sem gerenciar outras contas, anunciando serviços de outras pessoas;
+falta a análise ou o documento). **Meta:** a conta certa é a "Coppini Marinho" (act_1507125546843292, com o Pixel
+GuiaTennis); as duas contas estão **sem forma de pagamento** (o Breno não conseguiu abrir a Cobrança pelo celular).
 
 ## 10. Regras recentes (uma linha cada)
 

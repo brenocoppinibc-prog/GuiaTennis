@@ -804,7 +804,12 @@ dia** e a meta "Contato" (7894633145, nunca disparada) virou secundária; a prin
 questionário em 03/12 como BRENO COPPINI MARINHO, sem gerenciar outras contas, anunciando serviços de outras pessoas;
 falta a análise ou o documento). **Meta:** a conta certa é a "Coppini Marinho" (act_1507125546843292, com o Pixel
 GuiaTennis); as duas contas estão **sem forma de pagamento** (o Breno não conseguiu abrir a Cobrança pelo celular). **Anúncio só com dinheiro do PJ** (o Breno, 03/12):
-a Meta espera o Pix do Mercado Pago da empresa ser liberado; o relatório semanal não cobra a Meta sem gasto como falha.
+a Meta espera o Pix do Mercado Pago da empresa ser liberado; o relatório semanal não cobra a Meta sem gasto como falha. **04/12:** o Breno decidiu ficar só no
+Google por ora. **Dezembro fica com o Performance Max** (o Planejador de Palavras-chave dá R$ 1,30 a R$ 6 por clique
+na Pesquisa de "aula de tênis", 2 a 3 cliques por dia com R$ 3,30; o PMax fez 231 cliques em 10 dias em novembro);
+sem contatos em 2 semanas, testar a Pesquisa em janeiro. Aplicadas no PMax (aprovação do Breno) **28 palavras
+negativas na campanha** (marcas e lojas de calçado, "masculino", "feminino", "corrida", "calçado", "comprar", "tênis
+de mesa", "emprego"…); a lista compartilhada não vale para o PMax.
 
 ## 10. Regras recentes (uma linha cada)
 

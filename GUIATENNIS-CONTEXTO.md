@@ -471,6 +471,12 @@ sozinho vira "-", "Sob consulta"), numa linha
 
 **04/12: a campanha do Google começou a rodar em 03/12** (a verificação do anunciante passou): 03/12 com 1.090
 impressões, 17 cliques, R$ 3,12 (CPC R$ 0,18, CTR 1,6%) e nenhum contato; a API ainda diz MISCONFIGURED/UNKNOWN.
+Diagnóstico no painel (print): (1) "A qualidade do anúncio é baixa": aplicados 15 títulos e 5 descrições (2 de até 60
+letras, que a Performance Max exige); faltam imagens (4 de 20, nenhuma vertical): a foto da MesqTenis precisa de
+autorização e os carrosséis têm texto demais; pedir fotos próprias ao Breno. (2) "Seu site não tem uma tag do Google":
+a tag só liga depois do "Aceitar" (a Privacidade promete nada ao Google no "Recusar"); recomendado manter e o Breno
+gerar uma visita com "Aceitar" numa aba anônima. Modo de consentimento avançado descartado por enquanto (muda a
+promessa e o Google só modela a partir de ~700 cliques por semana).
 
 **04/12: e-mails do site de teste pausados** (pedido: "desative por enquanto os emails do site de teste para
 economizar no limite de envios"). No `banco.yml`, `EMAILS_DO_TESTE: pausados`: a cada rodada no banco de teste, a

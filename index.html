@@ -5440,8 +5440,9 @@ function semDadosNaFalha(t, max = 300) {
 function navegadorDaFalha() {
   const ua = navigator.userAgent || "";
   const v = (re) => { const m = ua.match(re); return m ? " " + m[1] : ""; };
-  if (/Instagram/i.test(ua)) return "Instagram";
-  if (/FBAN|FBAV/i.test(ua)) return "Facebook";
+  // Dentro do Instagram e do Facebook, a versão é a do Chrome (Android) que roda por baixo: diz se é antigo.
+  if (/Instagram/i.test(ua)) return "Instagram" + v(/Chrome\/(\d+)/);
+  if (/FBAN|FBAV/i.test(ua)) return "Facebook" + v(/Chrome\/(\d+)/);
   if (/SamsungBrowser/i.test(ua)) return "Samsung Internet" + v(/SamsungBrowser\/(\d+)/);
   if (/Edg\//.test(ua)) return "Edge" + v(/Edg\/(\d+)/);
   if (/OPR\//.test(ua)) return "Opera" + v(/OPR\/(\d+)/);
@@ -23365,6 +23366,18 @@ const POI_SERVIDORES = [
 ];
 const POI_ESPERA = 12000;   // 12 segundos no total, não por servidor
 
+// O primeiro espelho que responder. O Promise.any só existe a partir do Chrome 85 (2020), e o site roda desde o 80:
+// o navegador de dentro do Instagram num Android sem o WebView atualizado ficava sem "O que tem por perto"
+// (03/12/2026, falha 58HMD9: "Nenhum servidor do mapa aberto respondeu", Instagram, Android 10).
+function primeiraResposta(promessas) {
+  if (typeof Promise.any === "function") return Promise.any(promessas);
+  return new Promise((ok, falha) => {
+    let faltam = promessas.length;
+    if (!faltam) return falha(new Error("nenhum servidor"));
+    promessas.forEach(p => Promise.resolve(p).then(ok, () => { if (--faltam === 0) falha(new Error("nenhum servidor respondeu")); }));
+  });
+}
+
 function poiCacheLer(id) {
   try {
     const tudo = JSON.parse(localStorage.getItem(POI_KEY) || "{}");
@@ -23408,6 +23421,11 @@ async function carregarPerto(c) {
       if (state.page === "court" && state.selected && state.selected.id === c.id) atualizarPerto(c);
     }
   }, 6000);
+  // Quem sai da página no meio da busca (vai ao WhatsApp, troca de aplicativo) volta com os pedidos cortados ou
+  // atrasados: não é falha do site. Nesse caso, nada vai para Falhas e a busca recomeça sozinha na volta.
+  let saiu = document.visibilityState === "hidden";
+  const aoSair = () => { if (document.visibilityState === "hidden") saiu = true; };
+  document.addEventListener("visibilitychange", aoSair);
   try {
     // Regra 280: se nenhum servidor responder, tenta mais uma vez sozinho, com
     // mais tempo, antes de mostrar o erro.
@@ -23418,12 +23436,30 @@ async function carregarPerto(c) {
     poiCacheGravar(c.id, itens);
   } catch (e) {
     state.perto[c.id] = { status: "erro", itens: [], motivo: (e && e.message) || "" };
+    if (saiu) tentarDeNovoNaVolta(c);
     // Nenhum espelho respondeu, nem na 2ª tentativa: uma falha só, com o motivo de cada um no detalhe.
-    if (!isAdmin) registrarFalha({ acao: "O que tem por perto", tipo: navigator.onLine === false ? "rede" : "servico", academia: c.id,
+    else if (!isAdmin) registrarFalha({ acao: "O que tem por perto", tipo: navigator.onLine === false ? "rede" : "servico", academia: c.id,
       mensagem: navigator.onLine === false ? "O aparelho estava sem internet." : "Nenhum servidor do mapa aberto respondeu.",
       detalhe: (e && e.message) || "", aviso: true });
+  } finally {
+    document.removeEventListener("visibilitychange", aoSair);
   }
   if (state.page === "court" && state.selected && state.selected.id === c.id) atualizarPerto(c);
+}
+
+// A busca que falhou com a pessoa fora da página recomeça quando ela volta, se ainda estiver na mesma ficha.
+function tentarDeNovoNaVolta(c) {
+  const naVolta = () => {
+    if (document.visibilityState !== "visible") return;
+    document.removeEventListener("visibilitychange", naVolta);
+    const atual = state.perto[c.id];
+    if (!atual || atual.status !== "erro" || state.page !== "court" || !state.selected || state.selected.id !== c.id) return;
+    delete state.perto[c.id];
+    atualizarPerto(c);
+    carregarPerto(c);
+  };
+  if (document.visibilityState === "visible") naVolta();
+  else document.addEventListener("visibilitychange", naVolta);
 }
 
 // Troca só o bloco "O que tem por perto", sem redesenhar a ficha inteira
@@ -23489,7 +23525,7 @@ async function buscarPerto(lat, lng, espera) {
 
   let dados;
   try {
-    dados = await Promise.any(tentativas);
+    dados = await primeiraResposta(tentativas);
   } catch {
     console.warn("GuiaTennis — nenhum servidor do Overpass respondeu:\n" + motivos.join("\n"));
     const erro = new Error(motivos.join(" · ") || "nenhum servidor respondeu");
@@ -23565,7 +23601,7 @@ async function pedirMapa(consulta, espera = MAPA_ESPERA) {
   const motivos = [];
   const cortes = [];
   try {
-    return await Promise.any(POI_SERVIDORES.map((url, i) => {
+    return await primeiraResposta(POI_SERVIDORES.map((url, i) => {
       const corte = new AbortController();
       cortes.push(corte);
       return pedirOverpass(url, consulta, i === 0 ? "POST" : "GET", corte, espera).catch(e => {

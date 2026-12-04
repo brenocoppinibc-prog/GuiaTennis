@@ -315,3 +315,33 @@ domingo, o site abre para todos sozinho.
   mais se compartilha.
 - **Prova social de verdade:** quando chegarem as primeiras avaliações, peça autorização e transforme em post
   ("O que os jogadores dizem da [academia]").
+
+## Carrossel 5 — "Quer jogar tênis, mas não sabe onde?" (02/12/2026)
+
+Arquivos `carrossel-5-onde-jogar-1.png` a `-6.png` (1080×1350), gerados por `gerar-lancamento.js carrossel-5`.
+Revisado no mesmo dia ("o Instagram não divulga tanto posts que são derivados da IA"): capa com foto de verdade (a
+quadra de saibro da MesqTenis, `foto-quadra-capa.jpg`, recortada de `lancamento/ficha.jpg`, com o crédito), as telas
+reais do site num celular, uma ideia por cartão e pouco texto. Os PNGs saem sem metadados (nada de marca de IA).
+
+1. Capa com a foto: "Quer jogar tênis, mas não sabe onde?" / "O GuiaTennis ajuda você a encontrar."
+2. A dor: "Mensagem para cinco academias só para saber o preço?" / "No GuiaTennis, o preço aparece antes de você chamar."
+3. Tela dos filtros: "Busque pelo bairro." / "E filtre o que importa: coberta, estacionamento, aberto agora."
+4. Tela da ficha: "Veja a quadra antes de ir." / "Fotos, piso, cobertura e o endereço."
+5. Tela das opções: "Compare o preço e chame no WhatsApp."
+6. Convite: "Encontre a sua quadra hoje." / "Grátis, sem cadastro e sem taxa. Comente o seu bairro…"
+
+Legenda:
+
+> Quer jogar tênis, mas não sabe onde? 🎾
+>
+> Mandar mensagem para várias academias só para saber o preço cansa. No GuiaTennis, você vê o preço, a estrutura e as avaliações antes e chama a academia direto no WhatsApp.
+>
+> Em que bairro você joga? Comente aqui, e respondemos com as academias de lá. 👇
+>
+> Breno, do GuiaTennis
+> guiatennis.com.br (link na bio)
+>
+> #tênis #aulasdetenis #quadradetenis #tenissp #saopaulo
+
+Ao publicar: marcar @mesqtenis na foto e convidar a MesqTenis para colaboração; responder todos os comentários na
+primeira hora; compartilhar nos Stories com a figurinha de link.

@@ -10,15 +10,15 @@ inteiros:** procurar com `grep` só quando precisar de um detalhe
 ("regra 133", "seção 4" e afins nos comentários do código e do SQL apontam
 para o histórico).
 
-**Atualizado em:** 30/11/2026 (troca de chat; ver o começo da seção 9)
+**Atualizado em:** 02/12/2026 (troca de chat; ver o começo da seção 9)
 
 | | |
 |---|---|
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR | **#11** (`ccr-8a97eceb-9lqkk6`), regras 348 a 352, aberto em 01/12/2026. #10 (regra 347) e #9 (regras 344 a 346) entraram em 01/12; #5 (tudo de 30/09 a 27/11) em 27/11; #6 (regra 342) em 29/11; #7 (WhatsApp) e #8 (regra 343) em 30/11. Trabalho novo: no PR aberto ou, sem ele, branch nova a partir da `main` e PR novo |
-| Prévia do PR | https://deploy-preview-5--stately-salamander-652f72.netlify.app (banco de teste) |
+| PR | **#12** (`ccr-8a97eceb-9lqkk6`), só este contexto e o carrossel 5 (divulgação; não muda o site), aberto em 02/12/2026: o chat novo continua nele e junta o próximo pedido. #11 (regras 348 a 352), #10 (347) e #9 (344 a 346) entraram em 01/12; #5 (tudo de 30/09 a 27/11) em 27/11; #6 (342) em 29/11; #7 (WhatsApp) e #8 (343) em 30/11 |
+| Prévia do PR | https://deploy-preview-<número do PR>--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |
 | Admin | entra com o e-mail `guiatennis1@gmail.com` (`isAdmin` é pelo e-mail) |
@@ -467,9 +467,32 @@ sozinho vira "-", "Sob consulta"), numa linha
   SQL novo (05/11: o da regra 209 não rodou). Conferir em Actions e, se faltar,
   rodar à mão no banco de teste (`banco.yml`, `destino: teste`, na branch do PR).
 
-## 9. Estado atual e pendências (01/12/2026)
+## 9. Estado atual e pendências (02/12/2026, troca de chat)
 
-**PR #11 (01/12/2026), regras 348 a 352:** (1) **repetida só com o nome igual** ("deixe só se o nome for igual para não ser
+**Troca de chat (quarta, 02/12/2026).** Os PRs #9, #10 e #11 entraram na `main` em 01/12 (regras 344 a 352; o SQL
+`20261201120000_telefone_para_ligar` rodou nos dois bancos e o `conferir.sh` passou: 31 academias publicadas no
+banco de verdade). O **PR #12** (branch `ccr-8a97eceb-9lqkk6`) só traz este contexto e o carrossel 5 (`divulgacao/`,
+404 no site): o chat novo continua nele. A branch tem o histórico dos PRs anteriores (o GitHub recusou o force-push;
+foi juntado com `git merge -X ours`, sem mudar o conteúdo): o diff do PR é só o novo. Bateria completa de 01/12:
+2.828 verificações, as 10 falhas antigas (lista mais abaixo, "Bateria completa em 01/12").
+**03/12, regra 353 (no PR #12, muda o site):** "O que tem por perto" deixou de falhar no navegador antigo de dentro do
+Instagram (sem o `Promise.any`) e de gerar falha quando a pessoa sai da página no meio da busca (seção 10). O detalhe
+da falha 58HMD9 (o motivo de cada espelho) só o admin vê, em Admin › Falhas: "nenhum servidor respondeu" sem motivo
+por espelho confirma o navegador antigo.
+**Pendências com o Breno (02/12):** (1) Google Ads: o saldo acabou em 17/11; ativar o **pagamento automático no
+cartão** com teto mensal e dizer o teto; aí entregar a **planilha da campanha de Pesquisa** para ele subir em
+Ferramentas › Ações em massa › Uploads (o Supermetrics pago, US$ 44, "muito caro": não usar; o gratuito lê pouco por
+dia, e o acesso de escrita está desligado). (2) Adicionar o conector Supermetrics na tarefa agendada "Relatório
+semanal: anúncios e Instagram" pelo claude.ai (criada sem conector; ver "Acompanhamento pelo Supermetrics gratuito" no
+fim desta seção). (3) Configurar os alertas grátis: relatório semanal por
+e-mail e regras automatizadas no Google Ads; regras no Gerenciador da Meta. (4) Apagar o catálogo do Pinterest
+(serviços não entram) e usar pastas e Pins para as páginas de bairro. (5) Postar o carrossel 5, marcando a
+@mesqtenis (foto da capa) e convidando para colaboração. **Oferecidos, sem resposta:** o roteiro de um Reel de 20 s
+com o Breno; as imagens verticais para Pins por bairro; o pacote de recursos do Performance Max; o "Ligar" contando
+como conversão no Google e na Meta (`rastrear`/`GOOGLE_ADS.rotuloContato`, hoje só o WhatsApp conta); o toque em
+"Ligar" nos números da academia (precisa do tipo novo em `cliques_tipo_valido`).
+
+**PR #11 (entrou em 01/12/2026), regras 348 a 352:** (1) **repetida só com o nome igual** ("deixe só se o nome for igual para não ser
 repetida"): `mesmaAcademia(nome, c)` compara o `nomeComparavel` (sem maiúsculas, acentos e pontuação), na lista "Para
 cadastrar" e no aviso do cadastro; saíram o ponto perto (200 m/100 m) e o nome parecido (`nucleoDoNome`,
 `nomesParecidos`). (2) **Projeto social sem texto para o admin** ("se coloca projeto, pede para preencher… eu não
@@ -740,6 +763,54 @@ suporte do Mercado Pago.
 11. Sem print na revisão visual: "Me ajude a decidir", "Como funciona" e o mapa (só o texto foi visto).
 12. Search Console (sitemap enviado em 01/12) e Pinterest (domínio, Instagram e catálogo em 30/11): feitos.
 
+**Anúncios e metas (02/12/2026):** Supermetrics ligado só para leitura (time 1125205; Google Ads 3539986231, conta
+guiatennis1@gmail.com; Meta act_1507125546843292 "Coppini Marinho" e act_1443579894326047), no plano gratuito (teste
+expirado em 04/08: poucas consultas por dia e dados só a partir de 18/11); o acesso de escrita está desligado
+(hub.supermetrics.com/write-settings). Google: uma campanha, "Performance Max-1", ativa e sem impressões desde 17-18/11
+porque o saldo acabou (de 07 a 17/11: 231 cliques, 5,26 mil impressões, CTR 4,39%, pelo print do Breno). Plano
+combinado: pagamento automático no cartão com teto mensal; campanha de Pesquisa (bairros, negativas de calçado,
+páginas de bairro) antes do PMax; "Ligar" contando como conversão (a fazer). Metas de 90 dias (até 02/03/2027, 70% já
+é sucesso): contatos dos anúncios +20% por semana; custo por contato 40% abaixo da 1ª semana com dados; CTR da
+Pesquisa acima de 4%; zerar a lista "Para cadastrar" de SP; 1 Reel por semana com o Breno. Tarefa agendada "Relatório
+semanal dos anúncios" (trig_01AChbBhgWL3GwjvuWG6zRnm, segundas 7h58, notificação no celular) criada sem o conector do
+Supermetrics: o Breno precisa adicioná-lo pela tela de tarefas agendadas do claude.ai. Pinterest recusou o catálogo
+(serviços não entram): usar pastas e Pins para as páginas de bairro.
+
+**Acompanhamento pelo Supermetrics gratuito (02/12/2026, à noite):** o plano gratuito faz **cerca de 4 consultas por
+dia** (a 5ª volta `TRIAL_EXPIRED`; renova às 21h de Brasília, 00h UTC) e só devolve **os últimos 14 dias** (o "dados
+a partir de 18/11" anda com a data). A tarefa agendada virou **"Relatório semanal: anúncios e Instagram"** (mesmo id),
+com as 4 consultas fixas, nesta ordem, de 14 dias com a data (uma consulta dá a semana e a anterior): Google Ads (AW
+3539986231), Meta Ads (FA, as duas contas), Instagram por post (IGI 17841434499026541, `AccountMedia`) e Instagram por
+dia (`AccountInsightsDaily`: `reach`, que não se soma, e `profile_views`); ela termina com **uma linha para o
+histórico**, que o Breno cola no chat para guardar a série (o gratuito não guarda mais que 14 dias). Ainda sem o
+conector na tarefa. **1ª leitura (02/12):** Google sem nenhuma impressão de 18/11 a 02/12 (saldo); Meta não lida (a
+cota acabou; ler no próximo dia); Instagram: 3 posts desde 18/11, Reel de 27/11 ("Domingo, às 18h…") com 1.205
+visualizações, 665 de alcance, 62 interações e 5 compartilhamentos; carrossel de 26/11 com 502, 269, 21 e 3; carrossel
+5 (02/12, 15h20, lido 7 h depois) com 192, 89, 13 e 3; **nenhum salvamento** nos três. Alcance da conta por dia:
+0 a 2 até 25/11, 260 (26/11), 544 (27/11), 160 (28/11), 28 (29/11, o lançamento, sem post no feed), 12 (30/11) e
+12 (01/12). Leitura: o Reel com o rosto do Breno segue o formato que mais alcança; sem post, o alcance cai a quase
+zero em 2 dias.
+**03/12:** o Breno colocou **R$ 100 no Google Ads para dezembro** (R$ 100 por mês daqui em diante; cerca de R$ 3,40 por
+dia) e vai colocar saldo na Meta. Leitura das 10h45: Google sem impressão até 03/12 (o pagamento ainda não tinha caído)
+e Meta sem gasto de 20/11 a 03/12. O plano, as metas, a verba e o **histórico semanal** ficam salvos no próprio
+Supermetrics (contexto do time, tags `plano-de-anuncios` e `historico-semanal`): a tarefa agendada lê no começo e
+acrescenta a semana no fim (o Breno não precisa colar nada). O `create_trigger` recusa o parâmetro `connectors` nesta
+organização: **o conector só entra pela tela de tarefas agendadas do claude.ai** (o Breno). A escrita do Supermetrics
+continua desligada nas contas da Meta. **Google (03/12, à tarde), pelos links de aprovação do Supermetrics
+(`manage_campaign` devolve um link que vale 15 a 30 minutos; aprovar liga a escrita da conta no nível "All live
+changes", e cada mudança segue pedindo aprovação):** orçamento do "Performance Max-1" de R$ 8,27 para **R$ 3,30 por
+dia** e a meta "Contato" (7894633145, nunca disparada) virou secundária; a principal é "Chamou uma academia"
+(`GOOGLE_ADS.rotuloContato`). A conta do Google está **pausada até a verificação do anunciante** (o Breno respondeu o
+questionário em 03/12 como BRENO COPPINI MARINHO, sem gerenciar outras contas, anunciando serviços de outras pessoas;
+falta a análise ou o documento). **Meta:** a conta certa é a "Coppini Marinho" (act_1507125546843292, com o Pixel
+GuiaTennis); as duas contas estão **sem forma de pagamento** (o Breno não conseguiu abrir a Cobrança pelo celular). **Anúncio só com dinheiro do PJ** (o Breno, 03/12):
+a Meta espera o Pix do Mercado Pago da empresa ser liberado; o relatório semanal não cobra a Meta sem gasto como falha. **04/12:** o Breno decidiu ficar só no
+Google por ora. **Dezembro fica com o Performance Max** (o Planejador de Palavras-chave dá R$ 1,30 a R$ 6 por clique
+na Pesquisa de "aula de tênis", 2 a 3 cliques por dia com R$ 3,30; o PMax fez 231 cliques em 10 dias em novembro);
+sem contatos em 2 semanas, testar a Pesquisa em janeiro. Aplicadas no PMax (aprovação do Breno) **28 palavras
+negativas na campanha** (marcas e lojas de calçado, "masculino", "feminino", "corrida", "calçado", "comprar", "tênis
+de mesa", "emprego"…); a lista compartilhada não vale para o PMax.
+
 ## 10. Regras recentes (uma linha cada)
 
 O detalhe de cada regra (pedido do Breno, o que mudou, funções, SQL e testes) está em
@@ -821,6 +892,8 @@ mesmo histórico de 23/11 e nas descrições antigas do PR (`historico/PR5-descr
 - 351 (01/12) — Telefone para ligar ("seria legal uma aba para telefone fixo"): coluna `telefone`, campo do admin, botão "Ligar" na ficha; sem WhatsApp nem telefone, o Instagram, o site e a reserva aparecem em qualquer plano. SQL `20261201120000`. Teste `telefone-para-ligar.js`.
 
 - 352 (01/12) — Uma forma de contato obrigatória para todos e o "Telefone para ligar" também no Parceiros e no pedido pelo site. Teste `telefone-para-ligar.js`.
+
+- 353 (03/12) — "O que tem por perto" sem falha à toa (print do e-mail da falha 58HMD9: "Nenhum servidor do mapa aberto respondeu", visitante pelo Instagram, Android 10, ficha da Reinaldo Junqueira Tennis): `primeiraResposta` no lugar do `Promise.any` (que só existe do Chrome 85 em diante; o site roda desde o 80, e o navegador do Instagram usa o WebView do aparelho); quem sai da página no meio da busca (vai ao WhatsApp) não gera falha e a busca recomeça na volta (`tentarDeNovoNaVolta`); a falha no navegador do Instagram e do Facebook leva a versão do Chrome por baixo ("Instagram 83"; a Privacidade já fala de "nome e versão principal"). Teste `falhas-do-mapa-aberto.js` (9).
 
 ## 11. WhatsApp e mensagem para as academias
 

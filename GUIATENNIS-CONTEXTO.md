@@ -17,7 +17,7 @@ para o histórico).
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR | **#12** (`ccr-8a97eceb-9lqkk6`), só este contexto e o carrossel 5 (divulgação; não muda o site), aberto em 02/12/2026: o chat novo continua nele e junta o próximo pedido. #11 (regras 348 a 352), #10 (347) e #9 (344 a 346) entraram em 01/12; #5 (tudo de 30/09 a 27/11) em 27/11; #6 (342) em 29/11; #7 (WhatsApp) e #8 (343) em 30/11 |
+| PR | **#13** (`ccr-a8016c21-nzusd3`), aberto em 04/12/2026: os avisos por e-mail do banco de teste pausados (não muda o site); o próximo pedido entra nele. #12 (regra 353, carrossel 5) entrou em 04/12. #11 (regras 348 a 352), #10 (347) e #9 (344 a 346) entraram em 01/12; #5 (tudo de 30/09 a 27/11) em 27/11; #6 (342) em 29/11; #7 (WhatsApp) e #8 (343) em 30/11 |
 | Prévia do PR | https://deploy-preview-<número do PR>--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |
@@ -351,7 +351,7 @@ sozinho vira "-", "Sob consulta"), numa linha
   `supabase/aplicar.sh`: PR para a `main` → banco de **teste**; merge →
   banco de **verdade**. Depois, `supabase/conferir.sh` testa pela API o que
   o site lê. Resultado: Actions → "Banco de dados".
-- **Último SQL:** `20261201120000_telefone_para_ligar` (regra 351: a coluna `academias.telefone`). Antes, `20261130120000_falhas_do_mapa_aberto`. Antes, `20261125150000_nota_fiscal_nacional` (regra 333: código nacional 172501, série numérica, a chave de acesso em `codigo_verificacao`, o link da consulta pública e o cancelamento pela chave). Antes, `20261125120000_nota_fiscal_automatica` (regra 331: `nota_configuracao`, `notas_fiscais`, o certificado no cofre e a fila; `avisar_compra_paga` e `minhas_compras` refeitos). Antes, `20261116120000_fechamento_do_leilao` (96 arquivos na pasta; regra 284: o dia e a hora do fechamento do leilão em `leilao_config`, `proximo_fechamento()` pela config e `mudar_fechamento_do_leilao`, só o admin). Antes, `20261113130000_nome_do_logo_nos_emails` ( regra 260: o nome no alto dos e-mails em Arial negrito, "Guia" verde e "Tennis" dourado). Antes, `20261113120000_portugues_dos_emails` (regra 258: as 18 funções de e-mail com o texto revisado). Antes dele, `20261112120000_chat_com_o_guia_e_relatos`; antes, `20261111120000_feedback_so_o_admin_ve` ( `nota_do_guia` só para o admin, sai a `pagina_das_avaliacoes_do_guia` e o `sitemap()` volta sem `/avaliacoes`). Antes dele, `20261110160000_reserva_online` (coluna `reserva_link`, clique `reserva` e as funções dos números refeitas com ele). O `20261110150000_pagina_das_avaliacoes_do_guia` (regra 235) rodou só no banco de teste e saiu da pasta. O `20261105120000` (a mesma coisa com o Completo vendo quantos guardaram) rodou só no banco de teste e saiu da pasta. Os `20261029120000_textos_das_promocoes` (regra 176) e `20261029150000_textos_curtos_das_promocoes` (título 40, regra 177) rodaram só no banco de teste e saíram da pasta.
+- **Último SQL:** `20261204150000_academias_pesquisadas_2` (mais 19 academias de SP: 18 unidades da Fast Tennis e a Open Quadra de Tênis; ver a seção 9). Antes, `20261204120000_academias_pesquisadas` (10 academias de SP pesquisadas, publicadas sem coordenada). Antes, `20261201120000_telefone_para_ligar` (regra 351: a coluna `academias.telefone`). Antes, `20261130120000_falhas_do_mapa_aberto`. Antes, `20261125150000_nota_fiscal_nacional` (regra 333: código nacional 172501, série numérica, a chave de acesso em `codigo_verificacao`, o link da consulta pública e o cancelamento pela chave). Antes, `20261125120000_nota_fiscal_automatica` (regra 331: `nota_configuracao`, `notas_fiscais`, o certificado no cofre e a fila; `avisar_compra_paga` e `minhas_compras` refeitos). Antes, `20261116120000_fechamento_do_leilao` (96 arquivos na pasta; regra 284: o dia e a hora do fechamento do leilão em `leilao_config`, `proximo_fechamento()` pela config e `mudar_fechamento_do_leilao`, só o admin). Antes, `20261113130000_nome_do_logo_nos_emails` ( regra 260: o nome no alto dos e-mails em Arial negrito, "Guia" verde e "Tennis" dourado). Antes, `20261113120000_portugues_dos_emails` (regra 258: as 18 funções de e-mail com o texto revisado). Antes dele, `20261112120000_chat_com_o_guia_e_relatos`; antes, `20261111120000_feedback_so_o_admin_ve` ( `nota_do_guia` só para o admin, sai a `pagina_das_avaliacoes_do_guia` e o `sitemap()` volta sem `/avaliacoes`). Antes dele, `20261110160000_reserva_online` (coluna `reserva_link`, clique `reserva` e as funções dos números refeitas com ele). O `20261110150000_pagina_das_avaliacoes_do_guia` (regra 235) rodou só no banco de teste e saiu da pasta. O `20261105120000` (a mesma coisa com o Completo vendo quantos guardaram) rodou só no banco de teste e saiu da pasta. Os `20261029120000_textos_das_promocoes` (regra 176) e `20261029150000_textos_curtos_das_promocoes` (título 40, regra 177) rodaram só no banco de teste e saíram da pasta.
 - **Coluna nova que o site lê:** `grant select (coluna) … to anon,
   authenticated` (a leitura é liberada coluna por coluna) e a coluna na
   lista de colunas novas do `lerPublico`. Função chamada pelo visitante
@@ -468,6 +468,39 @@ sozinho vira "-", "Sob consulta"), numa linha
   rodar à mão no banco de teste (`banco.yml`, `destino: teste`, na branch do PR).
 
 ## 9. Estado atual e pendências (02/12/2026, troca de chat)
+
+**04/12, segunda rodada: mais 19 academias** (pedido: "vá atrás de mais"). SQL `20261204150000_academias_pesquisadas_2`:
+18 unidades da Fast Tennis pelo site da rede (Cantareira, Santana, Anália Franco, Mooca, Monte Pascal, Lapa, Sumaré,
+Morumbi, Cidade Jardim, Vila Olímpia, Brooklin, Campo Belo, Santo Amaro, Alto da Boa Vista, Moema, Saúde, Ypiranga e
+Alto do Ipiranga) e a Open Quadra de Tênis (Cambuci, TotalPass e Wellhub). Mesmas regras da primeira rodada. De fora:
+"Fast Planalto" e "Fast General Lecor" (aparecem numa busca só), PlayTennis Campo Belo (três endereços diferentes),
+Match Point, Abilitytenis e Kuadra (fonte única).
+
+**04/12: 10 academias novas pesquisadas** (pedido: "busque as informações públicas das academias aqui de São Paulo…
+certificadas, sem repetir as 41"). SQL `20261204120000_academias_pesquisadas`: Grand Slam Tennis Academy, EZ Tennis,
+PlayTennis Santana e Ipiranga, Fast Tennis Interlagos, Alto de Pinheiros e Radial Leste, A Paulistana Academia de
+Tênis, VTA Villegas Tennis Academy e Arena Ace; só nome, endereço e contato que batem em mais de uma fonte (site ou
+rede da academia, Wellhub, TotalPass, guias), sem foto, publicadas sem o selo de confirmada e **sem coordenada**: o
+site do admin localiza na primeira visita do Breno (`completarCoordenadas`). Ficaram de fora por fontes que se
+contradizem ou fonte única: PlayTennis Campo Belo, Anália Franco e Ibirapuera, Vergueiro/Malheiro Tênis (Parque
+Fongaro), Advantage Tennis, Celso Tennis, Next Champions, Tennis One Academy, Pomme Tênis, Winner Tennis, Leal Tênis,
+Tênis Mooca, Pro One Tennis Coach. A pesquisa foi só pela busca da web: a leitura direta das páginas (Wellhub,
+TotalPass, PlayTennis) foi negada nesta sessão, mesmo com os endereços liberados na rede do ambiente em 04/12.
+
+**04/12: a campanha do Google começou a rodar em 03/12** (a verificação do anunciante passou): 03/12 com 1.090
+impressões, 17 cliques, R$ 3,12 (CPC R$ 0,18, CTR 1,6%) e nenhum contato; a API ainda diz MISCONFIGURED/UNKNOWN.
+Diagnóstico no painel (print): (1) "A qualidade do anúncio é baixa": aplicados 15 títulos e 5 descrições (2 de até 60
+letras, que a Performance Max exige); faltam imagens (4 de 20, nenhuma vertical): a foto da MesqTenis precisa de
+autorização e os carrosséis têm texto demais; pedir fotos próprias ao Breno. (2) "Seu site não tem uma tag do Google":
+a tag só liga depois do "Aceitar" (a Privacidade promete nada ao Google no "Recusar"); recomendado manter e o Breno
+gerar uma visita com "Aceitar" numa aba anônima (feito em 04/12, de manhã). Modo de consentimento avançado descartado por enquanto (muda a
+promessa e o Google só modela a partir de ~700 cliques por semana).
+
+**04/12: e-mails do site de teste pausados** (pedido: "desative por enquanto os emails do site de teste para
+economizar no limite de envios"). No `banco.yml`, `EMAILS_DO_TESTE: pausados`: a cada rodada no banco de teste, a
+chave do Resend fica vazia no cofre e os avisos das prévias ficam na fila (Admin › Avisos por e-mail mostra; o que
+passar de 3 dias não sai mais). O banco de verdade e o e-mail do código (Supabase Auth, para entrar na prévia)
+seguem iguais. Para religar: `ligados` e rodar o "Banco de dados" no teste (Run workflow).
 
 **Troca de chat (quarta, 02/12/2026).** Os PRs #9, #10 e #11 entraram na `main` em 01/12 (regras 344 a 352; o SQL
 `20261201120000_telefone_para_ligar` rodou nos dois bancos e o `conferir.sh` passou: 31 academias publicadas no

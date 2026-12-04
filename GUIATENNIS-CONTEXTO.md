@@ -475,7 +475,7 @@ Diagnóstico no painel (print): (1) "A qualidade do anúncio é baixa": aplicado
 letras, que a Performance Max exige); faltam imagens (4 de 20, nenhuma vertical): a foto da MesqTenis precisa de
 autorização e os carrosséis têm texto demais; pedir fotos próprias ao Breno. (2) "Seu site não tem uma tag do Google":
 a tag só liga depois do "Aceitar" (a Privacidade promete nada ao Google no "Recusar"); recomendado manter e o Breno
-gerar uma visita com "Aceitar" numa aba anônima. Modo de consentimento avançado descartado por enquanto (muda a
+gerar uma visita com "Aceitar" numa aba anônima (feito em 04/12, de manhã). Modo de consentimento avançado descartado por enquanto (muda a
 promessa e o Google só modela a partir de ~700 cliques por semana).
 
 **04/12: e-mails do site de teste pausados** (pedido: "desative por enquanto os emails do site de teste para

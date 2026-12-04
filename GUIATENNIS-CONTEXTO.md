@@ -469,6 +469,9 @@ sozinho vira "-", "Sob consulta"), numa linha
 
 ## 9. Estado atual e pendências (02/12/2026, troca de chat)
 
+**04/12: a campanha do Google começou a rodar em 03/12** (a verificação do anunciante passou): 03/12 com 1.090
+impressões, 17 cliques, R$ 3,12 (CPC R$ 0,18, CTR 1,6%) e nenhum contato; a API ainda diz MISCONFIGURED/UNKNOWN.
+
 **04/12: e-mails do site de teste pausados** (pedido: "desative por enquanto os emails do site de teste para
 economizar no limite de envios"). No `banco.yml`, `EMAILS_DO_TESTE: pausados`: a cada rodada no banco de teste, a
 chave do Resend fica vazia no cofre e os avisos das prévias ficam na fila (Admin › Avisos por e-mail mostra; o que

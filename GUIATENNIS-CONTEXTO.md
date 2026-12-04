@@ -17,7 +17,7 @@ para o histórico).
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR | **#12** (`ccr-8a97eceb-9lqkk6`), só este contexto e o carrossel 5 (divulgação; não muda o site), aberto em 02/12/2026: o chat novo continua nele e junta o próximo pedido. #11 (regras 348 a 352), #10 (347) e #9 (344 a 346) entraram em 01/12; #5 (tudo de 30/09 a 27/11) em 27/11; #6 (342) em 29/11; #7 (WhatsApp) e #8 (343) em 30/11 |
+| PR | **#13** (`ccr-a8016c21-nzusd3`), aberto em 04/12/2026: os avisos por e-mail do banco de teste pausados (não muda o site); o próximo pedido entra nele. #12 (regra 353, carrossel 5) entrou em 04/12. #11 (regras 348 a 352), #10 (347) e #9 (344 a 346) entraram em 01/12; #5 (tudo de 30/09 a 27/11) em 27/11; #6 (342) em 29/11; #7 (WhatsApp) e #8 (343) em 30/11 |
 | Prévia do PR | https://deploy-preview-<número do PR>--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |
@@ -468,6 +468,12 @@ sozinho vira "-", "Sob consulta"), numa linha
   rodar à mão no banco de teste (`banco.yml`, `destino: teste`, na branch do PR).
 
 ## 9. Estado atual e pendências (02/12/2026, troca de chat)
+
+**04/12: e-mails do site de teste pausados** (pedido: "desative por enquanto os emails do site de teste para
+economizar no limite de envios"). No `banco.yml`, `EMAILS_DO_TESTE: pausados`: a cada rodada no banco de teste, a
+chave do Resend fica vazia no cofre e os avisos das prévias ficam na fila (Admin › Avisos por e-mail mostra; o que
+passar de 3 dias não sai mais). O banco de verdade e o e-mail do código (Supabase Auth, para entrar na prévia)
+seguem iguais. Para religar: `ligados` e rodar o "Banco de dados" no teste (Run workflow).
 
 **Troca de chat (quarta, 02/12/2026).** Os PRs #9, #10 e #11 entraram na `main` em 01/12 (regras 344 a 352; o SQL
 `20261201120000_telefone_para_ligar` rodou nos dois bancos e o `conferir.sh` passou: 31 academias publicadas no

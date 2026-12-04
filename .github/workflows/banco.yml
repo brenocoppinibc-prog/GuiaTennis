@@ -77,6 +77,11 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DESTINO: ${{ github.event_name == 'push' && 'real' || inputs.destino || 'teste' }}
+      # Avisos por e-mail do banco de teste (04/12/2026, pedido do Breno: "desative por enquanto os
+      # emails do site de teste para economizar no limite de envios"): "pausados" tira a chave do
+      # Resend do cofre do banco de teste e os avisos ficam na fila (Admin › Avisos por e-mail
+      # mostra). O e-mail do código (confirmar a conta) continua. Para religar: "ligados".
+      EMAILS_DO_TESTE: pausados
     # Um de cada vez em cada banco, na ordem em que chegaram.
     concurrency:
       group: banco-${{ github.event_name == 'push' && 'real' || inputs.destino || 'teste' }}
@@ -130,6 +135,17 @@ jobs:
             BANCO_URL="$BANCO_TESTE_URL"; SITE="${PR:+https://deploy-preview-$PR--stately-salamander-652f72.netlify.app}"
           fi
           BANCO_URL="$(printf '%s' "$BANCO_URL" | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          if [ "$DESTINO" != real ] && [ "$EMAILS_DO_TESTE" = pausados ]; then
+            psql "$BANCO_URL" -X -q -At -v ON_ERROR_STOP=1 -v VERBOSITY=terse -v site="$SITE" <<'SQL' \
+              || echo "::warning::Não consegui pausar os avisos por e-mail do banco de teste (veja o erro acima)."
+          \set VERBOSITY terse
+          select public.configurar_emails('', :'site');
+          select vault.update_secret(s.id, '') from vault.secrets s where s.name = 'resend_api_key';
+          select 'Avisos por e-mail pausados no banco de teste (' || count(*) || ' na fila).'
+            from public.emails_a_enviar where enviado_em is null;
+          SQL
+            exit 0
+          fi
           if [ -z "$RESEND_API_KEY" ]; then
             echo "::warning::Falta o segredo RESEND_API_KEY no GitHub: os avisos por e-mail ficam na fila do banco $DESTINO."
           fi

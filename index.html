@@ -25602,9 +25602,12 @@ function waLinkDaOpcao(c, o) {
 }
 function waLink(c, assunto) {
   const wa = digitosDoWhatsapp(c.phone);
+  // Com o nome da academia, como a mensagem das opções: o WhatsApp central de uma
+  // rede (a Fast Tennis atende as unidades por um número só) sabe para qual unidade é.
+  const inicio = c.name ? `Olá, ${c.name}! Vim pelo GuiaTennis e` : "Olá! Vim pelo GuiaTennis e";
   const texto = assunto
-    ? `Olá! Vim pelo GuiaTennis e queria saber sobre ${assunto}.`
-    : "Olá! Vim pelo GuiaTennis e gostaria de saber mais informações sobre a academia.";
+    ? `${inicio} queria saber sobre ${assunto}.`
+    : `${inicio} gostaria de saber mais informações sobre a academia.`;
   return `https://wa.me/55${wa}?text=${encodeURIComponent(texto)}`;
 }
 

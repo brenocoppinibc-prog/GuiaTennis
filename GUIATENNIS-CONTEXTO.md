@@ -892,7 +892,8 @@ por dia: **PMax R$ 0,80** (sufixo `utm_source=google-pmax`) e **Pesquisa R$ 2,50
 24601256799: maximizar cliques com CPC máximo de R$ 2,50, só a rede de Pesquisa, cidade de São Paulo por presença,
 português, sem expansão de URL, URL final `/quadras/sao-paulo`, sufixo `utm_source=google-pesquisa`, 9 palavras de
 frase, 21 negativas, 12 títulos e 4 descrições, caminho `aula-de-tenis/sao-paulo`, não é anúncio político da UE). A
-campanha foi criada pausada pelo Supermetrics; a ativação e a mudança do PMax foram por link de aprovação. O site lê o
+campanha foi criada pausada pelo Supermetrics; a ativação e a mudança do PMax foram por link de aprovação, **aprovados
+e aplicados em 07/12** (a Pesquisa em aprendizado, o anúncio em análise pelo Google). O site lê o
 `utm_source` como origem e a parte depois do traço como meio ("google-pesquisa · pesquisa" no Percurso). **Em 14/12**
 (lembrete agendado nesta sessão, trig_01TfFdzkmm1Xjj8hQwcZ167u): comparar as duas por fichas, contatos e custo por
 contato (Admin › Estatísticas › Percurso ou `passos_das_visitas` por `origem`). **Meta:** act_1443579894326047 está em

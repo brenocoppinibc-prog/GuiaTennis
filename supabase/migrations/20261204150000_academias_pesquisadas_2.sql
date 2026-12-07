@@ -10,6 +10,8 @@
 -- Ficaram de fora de novo, por endereços diferentes em cada fonte: PlayTennis Campo Belo (Rua Demóstenes, 129 no
 -- site; Rua Constantino de Souza, 539 no Wellhub; Rua Comendador Eduardo Saccab, 172 na TotalPass), Anália Franco
 -- e Ibirapuera. Com uma fonte só: Tênis Mooca, Match Point (Verbo Divino), Abilitytenis e Kuadra (Pinheiros).
+-- A Fast Tennis Monte Pascal saiu em 07/12 (o site da rede dá Rua Monte Pascal, 32 numa página e Rua Acemista, 32
+-- na outra; ver 20261207120000).
 -- Não repete: academia com o mesmo nome (sem diferença de maiúsculas) já no banco não entra de novo.
 
 insert into public.academias (name, address, numero, bairro, cidade, endereco, phone, telefone, instagram, site,
@@ -33,9 +35,6 @@ from (values
    'Rua Siqueira Bueno, 1000 - Belenzinho, São Paulo', '', null, '',
    'https://fasttennis.com.br/fast-tennis-mooca/', '["aulas_proprias"]', '[]', '[]', '{}'),
   -- Zona oeste.
-  ('Fast Tennis Monte Pascal', 'Rua Monte Pascal', '32', 'City Lapa',
-   'Rua Monte Pascal, 32 - City Lapa, São Paulo', '', null, '',
-   'https://fasttennis.com.br/fast-tennis-monte-pascal/', '["aulas_proprias"]', '[]', '[]', '{}'),
   ('Fast Tennis Lapa', 'Avenida José Maria de Faria', '324', 'Lapa de Baixo',
    'Avenida José Maria de Faria, 324 - Lapa de Baixo, São Paulo', '', null, '',
    'https://fasttennis.com.br/fast-tennis-lapa/', '["aulas_proprias"]', '[]', '[]', '{}'),

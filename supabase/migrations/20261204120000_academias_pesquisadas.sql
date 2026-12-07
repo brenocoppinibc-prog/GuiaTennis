@@ -9,6 +9,7 @@
 -- Sem coordenada: o site do admin localiza o endereço sozinho na primeira visita (completarCoordenadas).
 -- No ar como as fichas cadastradas pelo admin: publicada, sem o selo de confirmada pela academia. O insert roda
 -- sem usuário (auth.uid() nulo): os gatilhos não mandam código de WhatsApp nem pedido de acesso.
+-- A Arena Ace saiu em 07/12 (o Wellhub e o Gympass listam só beach tennis, futevôlei e vôlei; ver 20261207120000).
 -- Não repete: academia com o mesmo nome (sem diferença de maiúsculas) já no banco não entra de novo.
 
 insert into public.academias (name, address, numero, bairro, cidade, endereco, phone, telefone, instagram, site,
@@ -65,11 +66,7 @@ from (values
    'Rua João Álvares Soares, 609 - Campo Belo, São Paulo - 04609-003', '(11) 98711-4281', null, '',
    'https://www.vtacademy.com.br/',
    '["aulas_proprias"]', '["saibro"]', '[]', '{}',
-   '{"modo": "igual", "nota": "", "semana": {"de": "06:00", "ate": "22:00", "fechado": false}, "sabado": {"de": "06:00", "ate": "18:00", "fechado": false}, "domingo": {"de": "06:00", "ate": "18:00", "fechado": false}}'),
-  -- Foursquare, AcademiasBR e guia de 2026: Rua Baumann, 191, telefone (11) 91095-8887, 4 quadras de tênis cobertas.
-  ('Arena Ace', 'Rua Baumann', '191', 'Vila Leopoldina',
-   'Rua Baumann, 191 - Vila Leopoldina, São Paulo - 05318-000', '', '11910958887', '', '',
-   '[]', '[]', '["coberta"]', '{}', '{}')
+   '{"modo": "igual", "nota": "", "semana": {"de": "06:00", "ate": "22:00", "fechado": false}, "sabado": {"de": "06:00", "ate": "18:00", "fechado": false}, "domingo": {"de": "06:00", "ate": "18:00", "fechado": false}}')
 ) as v(name, address, numero, bairro, endereco, phone, telefone, instagram, site,
        modalidades, pisos, cobertura, quadras, horario)
 where not exists (

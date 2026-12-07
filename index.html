@@ -7033,6 +7033,11 @@ function camadaDoMapa(opcoes) {
 }
 
 function haversineKm(lat1, lon1, lat2, lon2) {
+  // Sem coordenada (a academia ainda não foi localizada no mapa), sem distância:
+  // o null virava 0 e a ficha aparecia a ~5.700 km, no ponto 0,0 do oceano.
+  const n = [lat1, lon1, lat2, lon2].map(v => v === null || v === undefined || v === "" ? NaN : Number(v));
+  if (!n.every(Number.isFinite)) return undefined;
+  [lat1, lon1, lat2, lon2] = n;
   const R = 6371;
   const dLat = (lat2 - lat1) * Math.PI / 180;
   const dLon = (lon2 - lon1) * Math.PI / 180;
@@ -7761,6 +7766,13 @@ function priceBounds() {
   return { min, max };
 }
 
+// Da mais perto para a mais longe; quem não tem distância (sem coordenada) vai para o fim.
+function compararDistancia(a, b) {
+  const da = typeof a.distanceKm === "number" ? a.distanceKm : Infinity;
+  const db = typeof b.distanceKm === "number" ? b.distanceKm : Infinity;
+  return da === db ? 0 : da - db;
+}
+
 function courtDistance(c) {
   return state.origin ? haversineKm(state.origin.lat, state.origin.lng, c.lat, c.lng) : undefined;
 }
@@ -7876,7 +7888,7 @@ function getResults() {
   const sort = effectiveSort();
 
   if (sort === "distance") {
-    list = [...list].sort((a, b) => a.distanceKm - b.distanceKm);
+    list = [...list].sort(compararDistancia);
   } else if (sort === "price") {
     list = [...list].sort((a, b) => parsePriceValue(a) - parsePriceValue(b));
   } else if (sort === "reviews") {
@@ -7931,7 +7943,7 @@ function patrocinadasDoTopo(list) {
   let podem = list.filter(c => ehPremium(c) && !pausada(c)
     && (!state.origin || (typeof c.distanceKm === "number" && c.distanceKm <= PATROCINIO_RAIO_KM)));
   // Com ponto de partida, as Premium mais perto; sem ele, na ordem da lista.
-  if (state.origin) podem = [...podem].sort((a, b) => a.distanceKm - b.distanceKm);
+  if (state.origin) podem = [...podem].sort(compararDistancia);
   return podem.slice(0, PATROCINADAS_MAX).map(c => ({ ...c, patrocinada: true }));
 }
 
@@ -10150,7 +10162,7 @@ async function conferirNoMapa(id) {
       const t = el.tags || {};
       const lat = typeof el.lat === "number" ? el.lat : el.center && el.center.lat;
       const lng = typeof el.lon === "number" ? el.lon : el.center && el.center.lon;
-      return { nome: t.name || "", telefone: t.phone || t["contact:phone"] || t["contact:whatsapp"] || "", distancia: typeof lat === "number" ? haversineKm(c.lat, c.lng, lat, lng) : 99 };
+      return { nome: t.name || "", telefone: t.phone || t["contact:phone"] || t["contact:whatsapp"] || "", distancia: typeof lat === "number" ? (haversineKm(c.lat, c.lng, lat, lng) ?? 99) : 99 };
     }).filter((x, i, l) => x.nome && l.findIndex(y => y.nome === x.nome && y.telefone === x.telefone) === i)
       .sort((a, b) => a.distancia - b.distancia).slice(0, 12);
     if (state.admConferir === k) k.mapa = { itens };

@@ -886,6 +886,18 @@ na Pesquisa de "aula de tênis", 2 a 3 cliques por dia com R$ 3,30; o PMax fez 2
 sem contatos em 2 semanas, testar a Pesquisa em janeiro. Aplicadas no PMax (aprovação do Breno) **28 palavras
 negativas na campanha** (marcas e lojas de calçado, "masculino", "feminino", "corrida", "calçado", "comprar", "tênis
 de mesa", "emprego"…); a lista compartilhada não vale para o PMax.
+**07/12: Pesquisa entra, PMax diminui** (o Breno: "sim os dois", "faça você isso"). Motivo: no painel de 7 dias, 331
+acessos, 67% do youtube.com e de sites parceiros (o PMax), só 3% buscaram, 21 fichas, 7 contatos. Divisão dos R$ 3,30
+por dia: **PMax R$ 0,80** (sufixo `utm_source=google-pmax`) e **Pesquisa R$ 2,50** ("Pesquisa - Aula de Tênis SP",
+24601256799: maximizar cliques com CPC máximo de R$ 2,50, só a rede de Pesquisa, cidade de São Paulo por presença,
+português, sem expansão de URL, URL final `/quadras/sao-paulo`, sufixo `utm_source=google-pesquisa`, 9 palavras de
+frase, 21 negativas, 12 títulos e 4 descrições, caminho `aula-de-tenis/sao-paulo`, não é anúncio político da UE). A
+campanha foi criada pausada pelo Supermetrics; a ativação e a mudança do PMax foram por link de aprovação. O site lê o
+`utm_source` como origem e a parte depois do traço como meio ("google-pesquisa · pesquisa" no Percurso). **Em 14/12**
+(lembrete agendado nesta sessão, trig_01TfFdzkmm1Xjj8hQwcZ167u): comparar as duas por fichas, contatos e custo por
+contato (Admin › Estatísticas › Percurso ou `passos_das_visitas` por `origem`). **Meta:** act_1443579894326047 está em
+**dólar** (por isso o "$ 0,00"); a "Coppini Marinho" (act_1507125546843292) está em reais: anunciar só nela (o Pix da
+Meta só funciona em conta em reais; a moeda de uma conta não muda).
 
 ## 10. Regras recentes (uma linha cada)
 

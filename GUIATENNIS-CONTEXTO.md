@@ -899,6 +899,15 @@ e aplicados em 07/12** (a Pesquisa em aprendizado, o anúncio em análise pelo G
 contato (Admin › Estatísticas › Percurso ou `passos_das_visitas` por `origem`). **Meta:** act_1443579894326047 está em
 **dólar** (por isso o "$ 0,00"); a "Coppini Marinho" (act_1507125546843292) está em reais: anunciar só nela (o Pix da
 Meta só funciona em conta em reais; a moeda de uma conta não muda).
+**Meta, 07-08/12:** o Breno pôs R$ 150 por Pix na "Coppini Marinho". O mínimo da Meta para cliques no link é R$ 5,62
+por dia: R$ 6. O @guiatennis foi recusado para anúncios ("não é qualificada", subcódigo 3858233) por **data de
+nascimento errada** no Instagram (o Breno ainda não conseguiu corrigir). Campanha criada **pausada, só no Facebook**:
+"Tráfego - Carrossel Passo a Passo SP" (120261756311940537; conjunto 120261756312450537; cidade de São Paulo, 18 a
+65, cliques no link, `utm_source=meta-carrossel`), com o carrossel 1 (telas 1 a 6, pelas imagens públicas do GitHub);
+o Breno não gostou do carrossel como anúncio. Ele quer o Reel "Olá, eu sou o Breno Coppini, professor de tênis": é o
+de 27/11 (media_id 17956252194307810), datado ("Domingo, 18h" na legenda, na tela e na fala, pelo roteiro), então
+não foi postado no Facebook; recomendado gravar a versão de 20 s sem data, começando igual. Para postar na página
+pelo Supermetrics, falta conectar o Facebook (FB) no time 1125205.
 
 ## 10. Regras recentes (uma linha cada)
 

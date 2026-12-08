@@ -908,6 +908,13 @@ o Breno não gostou do carrossel como anúncio. Ele quer o Reel "Olá, eu sou o 
 de 27/11 (media_id 17956252194307810), datado ("Domingo, 18h" na legenda, na tela e na fala, pelo roteiro), então
 não foi postado no Facebook; recomendado gravar a versão de 20 s sem data, começando igual. Para postar na página
 pelo Supermetrics, falta conectar o Facebook (FB) no time 1125205.
+**Vídeo no lugar do carrossel (08/12):** o anúncio passou a ser o vídeo de apresentação do site (16/09), pelo Google
+Drive. A primeira versão tinha a marca do Instagram; o Breno mandou a versão **sem marca**: anúncio
+120261775335160537 "Vídeo Breno - apresentação do site (sem marca)" (vídeo 2833407987057012, "Aula de tênis em São
+Paulo", botão Saiba mais, `utm_source=meta-video`), pausado e em análise. O anúncio com a marca (120261773899240537)
+não deve ser ligado. A Meta travou a conta com **"Autentique sua conta"** (3858385): ninguém liga nem muda anúncio até
+o Breno autenticar no Gerenciador de Anúncios. Depois disso, um link só: campanha renomeada "Tráfego - Vídeo Breno SP
+(Facebook)", conjunto e o anúncio sem marca ligados, e o anúncio com marca removido.
 
 ## 10. Regras recentes (uma linha cada)
 

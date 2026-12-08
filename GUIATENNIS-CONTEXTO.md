@@ -919,6 +919,9 @@ o Breno autenticar no Gerenciador de Anúncios. Depois disso, um link só: campa
 (Facebook)" ativa, R$ 6 por dia (cerca de 25 dias com os R$ 150); o anúncio sem marca entrou em nova análise da Meta
 ao ligar; o anúncio com marca foi removido; o carrossel segue pausado de propósito. Conferência em 10/12, junto com a
 Pesquisa do Google; `meta-video` entra na comparação de 14/12.
+**Correção, 08/12 à tarde:** o anúncio **não** está rodando: a Meta o devolveu para pausado, com o "Autentique sua
+conta" ainda ativo (a autenticação pelo app não bastou). Campanha e conjunto ligados, sem gasto. Falta autenticar pelo
+navegador em adsmanager.facebook.com e ligar o anúncio de novo.
 
 ## 10. Regras recentes (uma linha cada)
 

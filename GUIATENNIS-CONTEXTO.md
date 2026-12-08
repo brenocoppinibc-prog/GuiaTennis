@@ -466,6 +466,8 @@ sozinho vira "-", "Sob consulta"), numa linha
 - O "Banco de dados" do PR às vezes não roda sozinho depois de um push com
   SQL novo (05/11: o da regra 209 não rodou). Conferir em Actions e, se faltar,
   rodar à mão no banco de teste (`banco.yml`, `destino: teste`, na branch do PR).
+- O Supabase entrega **no máximo 1.000 linhas por pedido** ("Max rows" da API),
+  mesmo com `.limit(20000)`: leitura grande vai por `lerEmPaginas` (regra 354).
 
 ## 9. Estado atual e pendências (02/12/2026, troca de chat)
 
@@ -922,6 +924,9 @@ Pesquisa do Google; `meta-video` entra na comparação de 14/12.
 **Correção, 08/12 à tarde:** o anúncio **não** está rodando: a Meta o devolveu para pausado, com o "Autentique sua
 conta" ainda ativo (a autenticação pelo app não bastou). Campanha e conjunto ligados, sem gasto. Falta autenticar pelo
 navegador em adsmanager.facebook.com e ligar o anúncio de novo.
+**Decisão, 08/12 à noite:** a Meta só roda com **Instagram e Facebook juntos**; não rodar por agora (não oferecer só
+Facebook de novo). Fica como está, sem gasto. Para voltar: o @guiatennis liberado para anúncios (data de nascimento),
+a conta autenticada pelo navegador, o Instagram incluído no conjunto e o anúncio ligado por link de aprovação.
 
 ## 10. Regras recentes (uma linha cada)
 
@@ -1006,6 +1011,8 @@ mesmo histórico de 23/11 e nas descrições antigas do PR (`historico/PR5-descr
 - 352 (01/12) — Uma forma de contato obrigatória para todos e o "Telefone para ligar" também no Parceiros e no pedido pelo site. Teste `telefone-para-ligar.js`.
 
 - 353 (03/12) — "O que tem por perto" sem falha à toa (print do e-mail da falha 58HMD9: "Nenhum servidor do mapa aberto respondeu", visitante pelo Instagram, Android 10, ficha da Reinaldo Junqueira Tennis): `primeiraResposta` no lugar do `Promise.any` (que só existe do Chrome 85 em diante; o site roda desde o 80, e o navegador do Instagram usa o WebView do aparelho); quem sai da página no meio da busca (vai ao WhatsApp) não gera falha e a busca recomeça na volta (`tentarDeNovoNaVolta`); a falha no navegador do Instagram e do Facebook leva a versão do Chrome por baixo ("Instagram 83"; a Privacidade já fala de "nome e versão principal"). Teste `falhas-do-mapa-aberto.js` (9).
+
+- 354 (08/12) — Estatísticas certas em todo período ("as estatísticas do site não estão 100% corretas, em funções específicas de tempo"): o Supabase entrega no máximo 1.000 linhas por pedido e o admin lia só os 1.000 eventos mais recentes (o site já tinha mais de 1.600): 30 e 90 dias, "Tudo", "vs 30 dias antes" (quase zero) e as 12 semanas (7 zeradas) saíam errados, e o Percurso de 7 dias também (cada visita grava vários passos). `lerEmPaginas` lê de 1.000 em 1.000 até acabar (id tira a repetida); os períodos das Estatísticas, da Visão geral e do Percurso contam dias inteiros em Brasília (`meiaNoiteEmBrasilia`), como o Google Analytics; `dataCurta` em Brasília. Teste `estatisticas-paginas.js` (10; o mock ganhou `order`, `range` e `__maxLinhas`).
 
 ## 11. WhatsApp e mensagem para as academias
 

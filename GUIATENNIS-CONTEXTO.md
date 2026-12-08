@@ -915,6 +915,10 @@ Paulo", botão Saiba mais, `utm_source=meta-video`), pausado e em análise. O an
 não deve ser ligado. A Meta travou a conta com **"Autentique sua conta"** (3858385): ninguém liga nem muda anúncio até
 o Breno autenticar no Gerenciador de Anúncios. Depois disso, um link só: campanha renomeada "Tráfego - Vídeo Breno SP
 (Facebook)", conjunto e o anúncio sem marca ligados, e o anúncio com marca removido.
+**Ligado em 08/12, 13h40:** o Breno autenticou pelo app e aprovou o link. Campanha "Tráfego - Vídeo Breno SP
+(Facebook)" ativa, R$ 6 por dia (cerca de 25 dias com os R$ 150); o anúncio sem marca entrou em nova análise da Meta
+ao ligar; o anúncio com marca foi removido; o carrossel segue pausado de propósito. Conferência em 10/12, junto com a
+Pesquisa do Google; `meta-video` entra na comparação de 14/12.
 
 ## 10. Regras recentes (uma linha cada)
 

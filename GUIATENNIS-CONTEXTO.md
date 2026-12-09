@@ -468,6 +468,9 @@ sozinho vira "-", "Sob consulta"), numa linha
   rodar à mão no banco de teste (`banco.yml`, `destino: teste`, na branch do PR).
 - O Supabase entrega **no máximo 1.000 linhas por pedido** ("Max rows" da API),
   mesmo com `.limit(20000)`: leitura grande vai por `lerEmPaginas` (regra 354).
+- Painel do admin: **um período só** (`periodoDoPainel`, `chipsDoPeriodo`,
+  guardado no aparelho). Número novo de estatística usa esse período, e
+  contato é sempre `TIPOS_DE_CONTATO` (compartilhar conta à parte) (regra 355).
 
 ## 9. Estado atual e pendências (02/12/2026, troca de chat)
 
@@ -1013,6 +1016,7 @@ mesmo histórico de 23/11 e nas descrições antigas do PR (`historico/PR5-descr
 - 353 (03/12) — "O que tem por perto" sem falha à toa (print do e-mail da falha 58HMD9: "Nenhum servidor do mapa aberto respondeu", visitante pelo Instagram, Android 10, ficha da Reinaldo Junqueira Tennis): `primeiraResposta` no lugar do `Promise.any` (que só existe do Chrome 85 em diante; o site roda desde o 80, e o navegador do Instagram usa o WebView do aparelho); quem sai da página no meio da busca (vai ao WhatsApp) não gera falha e a busca recomeça na volta (`tentarDeNovoNaVolta`); a falha no navegador do Instagram e do Facebook leva a versão do Chrome por baixo ("Instagram 83"; a Privacidade já fala de "nome e versão principal"). Teste `falhas-do-mapa-aberto.js` (9).
 
 - 354 (08/12) — Estatísticas certas em todo período ("as estatísticas do site não estão 100% corretas, em funções específicas de tempo"): o Supabase entrega no máximo 1.000 linhas por pedido e o admin lia só os 1.000 eventos mais recentes (o site já tinha mais de 1.600): 30 e 90 dias, "Tudo", "vs 30 dias antes" (quase zero) e as 12 semanas (7 zeradas) saíam errados, e o Percurso de 7 dias também (cada visita grava vários passos). `lerEmPaginas` lê de 1.000 em 1.000 até acabar (id tira a repetida); os períodos das Estatísticas, da Visão geral e do Percurso contam dias inteiros em Brasília (`meiaNoiteEmBrasilia`), como o Google Analytics; `dataCurta` em Brasília. Teste `estatisticas-paginas.js` (10; o mock ganhou `order`, `range` e `__maxLinhas`). Bateria completa: **2.851 verificações**, as mesmas 10 falhas antigas.
+- 355 (09/12) — Um período só para todas as estatísticas ("eu quero que todas as estatísticas siga o tempo que está selecionado, desde de acessos ao contatos gerados"), como o seletor de datas do Google Analytics e da Shopify: Hoje, 7, 30, 90 dias e Tudo valem juntos na Visão geral (título, cartões, comparação e linha), nas Estatísticas, no Percurso (sem botões próprios; lê o banco de novo ao trocar), na lista das Academias e nas fichas paradas; a escolha fica guardada no aparelho. A comparação é com o mesmo tanto de tempo logo antes (Hoje: ontem até esta hora); Tudo mostra "desde" a primeira data. A linha vai hora a hora (Hoje), dia a dia (7, 30, 90) ou semana a semana (Tudo). Contatos iguais em todo lugar: WhatsApp, Instagram, site e reserva, de todos os eventos do período (antes, as Estatísticas somavam o compartilhar e só as academias no ar); compartilhamentos à parte. Teste `periodo-unico.js` (33). Bateria completa: **2.884 verificações**, as mesmas 10 falhas antigas.
 
 ## 11. WhatsApp e mensagem para as academias
 

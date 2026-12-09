@@ -5199,9 +5199,33 @@ async function loadEverything() {
     }));
   }
 }
+// O Supabase entrega no máximo 1.000 linhas por pedido (o "Max rows" da API),
+// mesmo com .limit(20000): o painel lia só os 1.000 eventos mais recentes, e
+// os 30 e 90 dias, o "Tudo", a comparação com os 30 dias antes e a linha das
+// 12 semanas saíam menores do que eram (08/12/2026, o site já tinha mais de
+// 1.600 eventos). Aqui a leitura vai de página em página até acabar, como a
+// exportação dos painéis grandes. `consulta` monta o pedido de novo a cada
+// página. A lista vem do mais novo para o mais antigo: um evento que chega no
+// meio da leitura empurra as linhas e repetiria uma; o id tira a repetida.
+async function lerEmPaginas(consulta, maximo = 20000) {
+  const PAGINA = 1000, vistos = new Set(), linhas = [];
+  for (let de = 0; de < maximo;) {
+    const r = await consulta().range(de, Math.min(de + PAGINA, maximo) - 1);
+    if (r.error) return de ? { data: linhas, error: null, parcial: true } : r;
+    const lote = r.data || [];
+    if (!lote.length) break;
+    lote.forEach(x => {
+      if (x.id != null && vistos.has(x.id)) return;
+      if (x.id != null) vistos.add(x.id);
+      linhas.push(x);
+    });
+    de += lote.length;
+  }
+  return { data: linhas, error: null };
+}
 async function carregarCliquesDoAdmin() {
   const [{ data: clicks }, ...colunas] = await Promise.all([
-    sb.from('cliques').select('*').order('created_at', { ascending: false }).limit(20000),
+    lerEmPaginas(() => sb.from('cliques').select('*').order('created_at', { ascending: false }).order('id')),
     // Sem as colunas da busca, a gravação cai para uma versão sem elas e o
     // admin fica sem saber. Aqui ele fica sabendo, com o SQL.
     ...["detalhe", "cep", "lat", "origem"].map(async coluna => (await sb.from('cliques').select(coluna).limit(1)).error ? coluna : ""),
@@ -5230,6 +5254,13 @@ async function carregarPromocoes() {
 }
 function hojeEmBrasilia(maisDias = 0) {
   return new Date(Date.now() + maisDias * 86400000).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+}
+// A meia-noite em Brasília de "diasAtras" dias antes de hoje, em milissegundos
+// (o Brasil não tem mais horário de verão: -03:00 o ano todo). Os períodos das
+// Estatísticas, do Percurso e da Visão geral contam dias inteiros, como o
+// Google Analytics: "7 dias" é hoje e os 6 dias antes, desde a meia-noite.
+function meiaNoiteEmBrasilia(diasAtras = 0) {
+  return new Date(hojeEmBrasilia(-diasAtras) + "T00:00:00-03:00").getTime();
 }
 // Promoções na ficha: Completo e Premium, pagas com os créditos (por dia, em pacotes, desde a regra 342)
 // (regra 147, 22/10/2026; antes, só o Premium, regra 104).
@@ -10509,7 +10540,7 @@ function faltasDaFicha(c) {
 }
 
 function dataCurta(ts) {
-  try { return new Date(ts).toLocaleDateString("pt-BR"); } catch { return ""; }
+  try { return new Date(ts).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }); } catch { return ""; }
 }
 function dataHora(ts) {
   try {
@@ -27854,8 +27885,10 @@ const STATS_PERIODOS = [
 function statsAgregado(periodo) {
   const raw = state.clicksRaw || [];
   let lista = raw;
+  // Dias inteiros em Brasília, como no Percurso (antes, as últimas N × 24
+  // horas: os dois painéis davam números diferentes para o mesmo período).
   if (periodo !== "all") {
-    const corte = Date.now() - parseInt(periodo, 10) * 86400000;
+    const corte = meiaNoiteEmBrasilia(parseInt(periodo, 10) - 1);
     lista = raw.filter(c => new Date(c.created_at).getTime() >= corte);
   }
   const porAcademia = {};
@@ -28012,15 +28045,16 @@ function blocoTempoAteAgir(tempo) {
 const PERCURSO_PERIODOS = [{ key: "1", label: "Hoje" }, { key: "7", label: "7 dias" }, { key: "30", label: "30 dias" }];
 async function carregarPercursos() {
   const dias = parseInt(state.percursosPeriodo || "7", 10);
-  const desde = new Date();
-  desde.setHours(0, 0, 0, 0);
-  desde.setDate(desde.getDate() - (dias - 1));
+  // "Hoje" e os dias inteiros em Brasília, e não no fuso do aparelho do admin.
+  const desde = new Date(meiaNoiteEmBrasilia(dias - 1));
   state.percursos = { carregando: true, linhas: (state.percursos || {}).linhas || [] };
   render();
   try {
-    const r = await sb.from('passos_das_visitas')
-      .select('visita, site, ordem, tipo, tela, detalhe, academia_id, origem, meio, dispositivo, segundos, created_at')
-      .gte('created_at', desde.toISOString()).order('created_at', { ascending: false }).limit(5000);
+    // Uma visita grava vários passos: 7 dias já passavam das 1.000 linhas que
+    // o Supabase entrega por pedido (ver lerEmPaginas).
+    const r = await lerEmPaginas(() => sb.from('passos_das_visitas')
+      .select('id, visita, site, ordem, tipo, tela, detalhe, academia_id, origem, meio, dispositivo, segundos, created_at')
+      .gte('created_at', desde.toISOString()).order('created_at', { ascending: false }).order('id'));
     state.percursos = r.error
       ? { linhas: [], erro: /does not exist|schema cache|could not find/i.test(r.error.message || "")
           ? "O banco ainda não tem a tabela do percurso (SQL 20261005140000): ela entra sozinha com o PR." : "Não foi possível carregar os percursos agora." }
@@ -30386,9 +30420,10 @@ async function reenviarEmail(id) {
 
 // ---- números ----
 
-// Quantos eventos de um tipo entre "de" e "até" dias atrás.
+// Quantos eventos de um tipo entre "de" e "até" dias atrás, em dias inteiros
+// de Brasília (os "30 dias" daqui são os mesmos das Estatísticas).
 function admContagem(tipos, de, ate) {
-  const agora = Date.now(), ini = agora - de * 86400000, fim = agora - ate * 86400000;
+  const ini = meiaNoiteEmBrasilia(de - 1), fim = ate ? meiaNoiteEmBrasilia(ate - 1) : Infinity;
   return (state.clicksRaw || []).filter(c => {
     if (!tipos.includes(c.tipo)) return false;
     const t = new Date(c.created_at).getTime();

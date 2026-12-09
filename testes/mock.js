@@ -299,8 +299,15 @@
   window.__cliques = db.cliques;
   function builder(table) {
     let colunas = "*", rows = null, op = "select", payload = null, filtros = [], single = false;
+    // Ordem, limite e páginas (.range) só valem quando o teste pede: com
+    // window.__maxLinhas, o banco entrega no máximo essa quantidade por pedido,
+    // como o "Max rows" do Supabase (1.000).
+    const ordens = []; let lim = null, faixa = null;
     const q = {
-      select(c){ if (c) colunas = c; return q; }, order(){ return q; }, limit(){ return q; },
+      select(c){ if (c) colunas = c; return q; },
+      order(k, o){ ordens.push([k, !o || o.ascending !== false]); return q; },
+      limit(n){ lim = n; return q; },
+      range(a, b){ faixa = [a, b]; return q; },
       eq(k,v){ filtros.push([k,v]); return q; },
       gte(k,v){ filtros.push([k,v,"gte"]); return q; },
       single(){ single = true; return q; },
@@ -510,7 +517,14 @@
       if (window.__semDataDaFicha && table === "academias") { const out = JSON.parse(JSON.stringify(t.filter(pass))).map(r => { delete r.dados_atualizados_em; return r; }); return { data: single ? out[0] : out, error:null }; }
       if (window.__semConfirmada && table === "academias") { const out = JSON.parse(JSON.stringify(t.filter(pass))).map(r => { delete r.confirmada; return r; }); return { data: single ? out[0] : out, error:null }; }
       if (table === "cliques" && window.__semCep && colunas.includes("cep")) return { data:null, error:{ message:"column cliques.cep does not exist" } };
-      const out = JSON.parse(JSON.stringify(t.filter(pass)));
+      let out = JSON.parse(JSON.stringify(t.filter(pass)));
+      if (!single && (faixa || window.__maxLinhas)) {
+        if (ordens.length) out.sort((x, y) => { for (const [k, asc] of ordens) { const a = String(x[k] ?? ""), b = String(y[k] ?? ""); if (a !== b) return (a < b ? -1 : 1) * (asc ? 1 : -1); } return 0; });
+        const ini = faixa ? faixa[0] : 0;
+        let n = faixa ? faixa[1] - faixa[0] + 1 : (lim ?? Infinity);
+        if (window.__maxLinhas) n = Math.min(n, window.__maxLinhas);
+        out = out.slice(ini, ini + n);
+      }
       return { data: single ? out[0] : out, error:null };
     }
     return q;

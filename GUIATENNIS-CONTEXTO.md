@@ -466,6 +466,8 @@ sozinho vira "-", "Sob consulta"), numa linha
 - O "Banco de dados" do PR às vezes não roda sozinho depois de um push com
   SQL novo (05/11: o da regra 209 não rodou). Conferir em Actions e, se faltar,
   rodar à mão no banco de teste (`banco.yml`, `destino: teste`, na branch do PR).
+- O Supabase entrega **no máximo 1.000 linhas por pedido** ("Max rows" da API),
+  mesmo com `.limit(20000)`: leitura grande vai por `lerEmPaginas` (regra 354).
 
 ## 9. Estado atual e pendências (02/12/2026, troca de chat)
 
@@ -886,6 +888,45 @@ na Pesquisa de "aula de tênis", 2 a 3 cliques por dia com R$ 3,30; o PMax fez 2
 sem contatos em 2 semanas, testar a Pesquisa em janeiro. Aplicadas no PMax (aprovação do Breno) **28 palavras
 negativas na campanha** (marcas e lojas de calçado, "masculino", "feminino", "corrida", "calçado", "comprar", "tênis
 de mesa", "emprego"…); a lista compartilhada não vale para o PMax.
+**07/12: Pesquisa entra, PMax diminui** (o Breno: "sim os dois", "faça você isso"). Motivo: no painel de 7 dias, 331
+acessos, 67% do youtube.com e de sites parceiros (o PMax), só 3% buscaram, 21 fichas, 7 contatos. Divisão dos R$ 3,30
+por dia: **PMax R$ 0,80** (sufixo `utm_source=google-pmax`) e **Pesquisa R$ 2,50** ("Pesquisa - Aula de Tênis SP",
+24601256799: maximizar cliques com CPC máximo de R$ 2,50, só a rede de Pesquisa, cidade de São Paulo por presença,
+português, sem expansão de URL, URL final `/quadras/sao-paulo`, sufixo `utm_source=google-pesquisa`, 9 palavras de
+frase, 21 negativas, 12 títulos e 4 descrições, caminho `aula-de-tenis/sao-paulo`, não é anúncio político da UE). A
+campanha foi criada pausada pelo Supermetrics; a ativação e a mudança do PMax foram por link de aprovação, **aprovados
+e aplicados em 07/12** (a Pesquisa em aprendizado, o anúncio em análise pelo Google). O site lê o
+`utm_source` como origem e a parte depois do traço como meio ("google-pesquisa · pesquisa" no Percurso). **Em 14/12**
+(lembrete agendado nesta sessão, trig_01TfFdzkmm1Xjj8hQwcZ167u): comparar as duas por fichas, contatos e custo por
+contato (Admin › Estatísticas › Percurso ou `passos_das_visitas` por `origem`). **Meta:** act_1443579894326047 está em
+**dólar** (por isso o "$ 0,00"); a "Coppini Marinho" (act_1507125546843292) está em reais: anunciar só nela (o Pix da
+Meta só funciona em conta em reais; a moeda de uma conta não muda).
+**Meta, 07-08/12:** o Breno pôs R$ 150 por Pix na "Coppini Marinho". O mínimo da Meta para cliques no link é R$ 5,62
+por dia: R$ 6. O @guiatennis foi recusado para anúncios ("não é qualificada", subcódigo 3858233) por **data de
+nascimento errada** no Instagram (o Breno ainda não conseguiu corrigir). Campanha criada **pausada, só no Facebook**:
+"Tráfego - Carrossel Passo a Passo SP" (120261756311940537; conjunto 120261756312450537; cidade de São Paulo, 18 a
+65, cliques no link, `utm_source=meta-carrossel`), com o carrossel 1 (telas 1 a 6, pelas imagens públicas do GitHub);
+o Breno não gostou do carrossel como anúncio. Ele quer o Reel "Olá, eu sou o Breno Coppini, professor de tênis": é o
+de 27/11 (media_id 17956252194307810), datado ("Domingo, 18h" na legenda, na tela e na fala, pelo roteiro), então
+não foi postado no Facebook; recomendado gravar a versão de 20 s sem data, começando igual. Para postar na página
+pelo Supermetrics, falta conectar o Facebook (FB) no time 1125205.
+**Vídeo no lugar do carrossel (08/12):** o anúncio passou a ser o vídeo de apresentação do site (16/09), pelo Google
+Drive. A primeira versão tinha a marca do Instagram; o Breno mandou a versão **sem marca**: anúncio
+120261775335160537 "Vídeo Breno - apresentação do site (sem marca)" (vídeo 2833407987057012, "Aula de tênis em São
+Paulo", botão Saiba mais, `utm_source=meta-video`), pausado e em análise. O anúncio com a marca (120261773899240537)
+não deve ser ligado. A Meta travou a conta com **"Autentique sua conta"** (3858385): ninguém liga nem muda anúncio até
+o Breno autenticar no Gerenciador de Anúncios. Depois disso, um link só: campanha renomeada "Tráfego - Vídeo Breno SP
+(Facebook)", conjunto e o anúncio sem marca ligados, e o anúncio com marca removido.
+**Ligado em 08/12, 13h40:** o Breno autenticou pelo app e aprovou o link. Campanha "Tráfego - Vídeo Breno SP
+(Facebook)" ativa, R$ 6 por dia (cerca de 25 dias com os R$ 150); o anúncio sem marca entrou em nova análise da Meta
+ao ligar; o anúncio com marca foi removido; o carrossel segue pausado de propósito. Conferência em 10/12, junto com a
+Pesquisa do Google; `meta-video` entra na comparação de 14/12.
+**Correção, 08/12 à tarde:** o anúncio **não** está rodando: a Meta o devolveu para pausado, com o "Autentique sua
+conta" ainda ativo (a autenticação pelo app não bastou). Campanha e conjunto ligados, sem gasto. Falta autenticar pelo
+navegador em adsmanager.facebook.com e ligar o anúncio de novo.
+**Decisão, 08/12 à noite:** a Meta só roda com **Instagram e Facebook juntos**; não rodar por agora (não oferecer só
+Facebook de novo). Fica como está, sem gasto. Para voltar: o @guiatennis liberado para anúncios (data de nascimento),
+a conta autenticada pelo navegador, o Instagram incluído no conjunto e o anúncio ligado por link de aprovação.
 
 ## 10. Regras recentes (uma linha cada)
 
@@ -970,6 +1011,8 @@ mesmo histórico de 23/11 e nas descrições antigas do PR (`historico/PR5-descr
 - 352 (01/12) — Uma forma de contato obrigatória para todos e o "Telefone para ligar" também no Parceiros e no pedido pelo site. Teste `telefone-para-ligar.js`.
 
 - 353 (03/12) — "O que tem por perto" sem falha à toa (print do e-mail da falha 58HMD9: "Nenhum servidor do mapa aberto respondeu", visitante pelo Instagram, Android 10, ficha da Reinaldo Junqueira Tennis): `primeiraResposta` no lugar do `Promise.any` (que só existe do Chrome 85 em diante; o site roda desde o 80, e o navegador do Instagram usa o WebView do aparelho); quem sai da página no meio da busca (vai ao WhatsApp) não gera falha e a busca recomeça na volta (`tentarDeNovoNaVolta`); a falha no navegador do Instagram e do Facebook leva a versão do Chrome por baixo ("Instagram 83"; a Privacidade já fala de "nome e versão principal"). Teste `falhas-do-mapa-aberto.js` (9).
+
+- 354 (08/12) — Estatísticas certas em todo período ("as estatísticas do site não estão 100% corretas, em funções específicas de tempo"): o Supabase entrega no máximo 1.000 linhas por pedido e o admin lia só os 1.000 eventos mais recentes (o site já tinha mais de 1.600): 30 e 90 dias, "Tudo", "vs 30 dias antes" (quase zero) e as 12 semanas (7 zeradas) saíam errados, e o Percurso de 7 dias também (cada visita grava vários passos). `lerEmPaginas` lê de 1.000 em 1.000 até acabar (id tira a repetida); os períodos das Estatísticas, da Visão geral e do Percurso contam dias inteiros em Brasília (`meiaNoiteEmBrasilia`), como o Google Analytics; `dataCurta` em Brasília. Teste `estatisticas-paginas.js` (10; o mock ganhou `order`, `range` e `__maxLinhas`). Bateria completa: **2.851 verificações**, as mesmas 10 falhas antigas.
 
 ## 11. WhatsApp e mensagem para as academias
 

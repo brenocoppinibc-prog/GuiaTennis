@@ -2,3 +2,4 @@ guiatennis-netlify.zip
 node_modules
 _site
 __pycache__/
+.claude/settings.local.json

@@ -6626,7 +6626,8 @@ let state = {
   clicksCache: {},
   clicksRaw: [],
   estatisticas: null,
-  statsPeriodo: "30",
+  // O período de todos os números do painel: lido do aparelho na primeira vez (periodoDoPainel).
+  statsPeriodo: null,
   statsOrdem: "views",
   searchStatus: "idle",
   errorMsg: "",
@@ -9828,7 +9829,7 @@ function blocoFichasParadas() {
   const lista = fichasParadas();
   if (!lista.length) return "";
   const mostrar = state.admParadasMostrar || 20;
-  const { porAcademia } = statsAgregado("30");
+  const { porAcademia } = statsAgregado(periodoDoPainel());
   return `
     <h2 class="adm-h2">Fichas paradas há 3 meses <span class="adm-cont">${lista.length}</span></h2>
     <p class="adm-nota">No ar e sem mudar há mais de 3 meses, a mais parada primeiro. A academia com responsável recebe sozinha o e-mail "Está tudo certo na ficha?" ao completar 3 meses (e de novo a cada 3 meses); aqui você lembra de novo, confere você mesmo (Conferir, telefone, Google, Instagram) e marca "Conferi: está certo", que tira a ficha da lista por 3 meses sem mudar a data que o jogador vê.</p>
@@ -9841,7 +9842,7 @@ function blocoFichasParadas() {
       return `
       <div class="pending-item ficha-parada-item" data-ficha-parada="${x.academia_id}">
         <span class="pending-name display">${esc(x.nome || c.name || "Academia")}</span>
-        <span class="pending-detail">${esc([c.bairro, c.cidade].filter(Boolean).join(", ") || "Sem endereço")} · parada desde ${esc(paradaDesde(x.atualizada_em))} · ${c.confirmada ? "confirmada pela academia" : "ficha básica"} · ${vistas} ${plural(vistas, "ficha aberta", "fichas abertas")} em 30 dias</span>
+        <span class="pending-detail">${esc([c.bairro, c.cidade].filter(Boolean).join(", ") || "Sem endereço")} · parada desde ${esc(paradaDesde(x.atualizada_em))} · ${c.confirmada ? "confirmada pela academia" : "ficha básica"} · ${vistas} ${plural(vistas, "ficha aberta", "fichas abertas")} ${infoDoPeriodo().texto}</span>
         <span class="pending-detail">${esc(lembrete)}${x.conferida_em ? ` Você conferiu em ${dataHora(x.conferida_em)}.` : ""}</span>
         <div class="chip-row">
           ${c.id ? `<button type="button" class="chip small" data-open="${x.academia_id}">Abrir a ficha</button>
@@ -27875,12 +27876,55 @@ function irParaFalta(f) {
   state.regPassoErro = "";
 }
 
+// Um período só para todos os números do painel (09/12/2026, "eu quero que
+// todas as estatísticas siga o tempo que está selecionado, desde de acessos
+// ao contatos gerados"), como o seletor de datas do Google Analytics e do
+// admin da Shopify, que vale para todos os relatórios: a Visão geral, as
+// Estatísticas, o Percurso, a lista das Academias e as fichas paradas mostram
+// o mesmo período, e a escolha fica guardada no aparelho. Antes, a Visão
+// geral e as Academias ficavam sempre em 30 dias, o Percurso tinha um
+// período à parte e cada tela contava os contatos de um jeito.
 const STATS_PERIODOS = [
-  { key: "7", label: "7 dias" },
-  { key: "30", label: "30 dias" },
-  { key: "90", label: "90 dias" },
-  { key: "all", label: "Tudo" },
+  { key: "1", label: "Hoje", titulo: "Hoje", texto: "hoje" },
+  { key: "7", label: "7 dias", titulo: "Últimos 7 dias", texto: "nos últimos 7 dias" },
+  { key: "30", label: "30 dias", titulo: "Últimos 30 dias", texto: "nos últimos 30 dias" },
+  { key: "90", label: "90 dias", titulo: "Últimos 90 dias", texto: "nos últimos 90 dias" },
+  { key: "all", label: "Tudo", titulo: "Desde o início", texto: "desde o início" },
 ];
+const PERIODO_DO_PAINEL_KEY = "gt-periodo-do-painel";
+function periodoDoPainel() {
+  if (state.statsPeriodo == null) state.statsPeriodo = lerLocal(PERIODO_DO_PAINEL_KEY, "30");
+  const k = String(state.statsPeriodo);
+  return STATS_PERIODOS.some(p => p.key === k) ? k : "30";
+}
+function infoDoPeriodo(k = periodoDoPainel()) {
+  return STATS_PERIODOS.find(p => p.key === k) || STATS_PERIODOS[2];
+}
+// O começo do período, em milissegundos: a meia-noite de Brasília do
+// primeiro dia ("Tudo" não tem começo).
+function inicioDoPeriodo(k = periodoDoPainel()) {
+  return k === "all" ? -Infinity : meiaNoiteEmBrasilia(parseInt(k, 10) - 1);
+}
+// Os botões do período, os mesmos em todas as telas do painel.
+function chipsDoPeriodo(estilo = "margin-top:12px") {
+  const k = periodoDoPainel();
+  return `<div class="chip-row" style="${estilo}" role="group" aria-label="Período">${STATS_PERIODOS.map(p =>
+    `<button type="button" class="chip small ${k === p.key ? "active" : ""}" data-stats-per="${p.key}" aria-pressed="${k === p.key}">${p.label}</button>`).join("")}</div>`;
+}
+function escolherPeriodo(k) {
+  if (!STATS_PERIODOS.some(p => p.key === k)) return;
+  state.statsPeriodo = k;
+  gravarLocal(PERIODO_DO_PAINEL_KEY, k);
+  // O Percurso lê o banco do período: na tela dele, lê de novo agora; fora
+  // dela, lê ao abrir.
+  if (state.percursos && state.percursos.periodo !== k) {
+    state.percursoAberto = null;
+    state.percursosMostrar = 20;
+    if ((state.page === "admin" && abaDoAdmin(state.adminAba) === "percursos") || state.showPercursos) { carregarPercursos(); return; }
+    state.percursos = null;
+  }
+  render();
+}
 
 function statsAgregado(periodo) {
   const raw = state.clicksRaw || [];
@@ -27888,9 +27932,19 @@ function statsAgregado(periodo) {
   // Dias inteiros em Brasília, como no Percurso (antes, as últimas N × 24
   // horas: os dois painéis davam números diferentes para o mesmo período).
   if (periodo !== "all") {
-    const corte = meiaNoiteEmBrasilia(parseInt(periodo, 10) - 1);
+    const corte = inicioDoPeriodo(periodo);
     lista = raw.filter(c => new Date(c.created_at).getTime() >= corte);
   }
+  // Os totais contam todos os eventos do período, como a Visão geral
+  // (antes, só os das academias no ar: os números das duas telas não
+  // batiam). Contato é WhatsApp, Instagram, site e reserva, como no
+  // GuiaTennis Parceiros; compartilhar a ficha conta à parte.
+  const totais = { fichas: 0, contatos: 0, compartilhar: 0 };
+  lista.forEach(c => {
+    if (c.tipo === "visualizacao") totais.fichas++;
+    else if (TIPOS_DE_CONTATO.includes(c.tipo)) totais.contatos++;
+    else if (c.tipo === "compartilhar") totais.compartilhar++;
+  });
   const porAcademia = {};
   const porRegiao = {};
   const porCep = {};
@@ -27947,7 +28001,12 @@ function statsAgregado(periodo) {
     .map(nome => ({ nome, n: porCep[nome] }))
     .sort((a, b) => b.n - a.n);
   const lista2 = (obj) => Object.keys(obj).map(nome => ({ nome, n: obj[nome] })).sort((a, b) => b.n - a.n);
-  return { porAcademia, acessos, buscas, regioes, ceps, origens: lista2(porOrigem), aparelhos: lista2(porAparelho), pontos, tempo, totalEventos: lista.length };
+  return { porAcademia, acessos, buscas, totais, regioes, ceps, origens: lista2(porOrigem), aparelhos: lista2(porAparelho), pontos, tempo, totalEventos: lista.length };
+}
+
+// Os contatos de uma academia: WhatsApp, Instagram, site e reserva (sem os compartilhamentos).
+function contatosDe(d) {
+  return TIPOS_DE_CONTATO.reduce((s, t) => s + ((d || {})[t] || 0), 0);
 }
 
 // "Instagram 60% · Google 30%": as três primeiras, em porcentagem do total.
@@ -27959,16 +28018,15 @@ function topPublico(mapa, qtd = 3) {
 }
 
 function resumoTexto(court, d) {
-  const contatos = d.whatsapp + d.site + d.instagram + (d.reserva || 0) + d.compartilhar;
-  const per = STATS_PERIODOS.find(p => p.key === state.statsPeriodo);
-  return `GuiaTennis — ${court.name}\nPeríodo: ${per ? per.label.toLowerCase() : ""}\n\n`
+  const contatos = contatosDe(d);
+  return `GuiaTennis — ${court.name}\nPeríodo: ${infoDoPeriodo().titulo.toLowerCase()}\n\n`
     + `Visualizações da ficha: ${d.visualizacao}\n`
     + `Cliques no WhatsApp: ${d.whatsapp}\n`
     + `Cliques no Instagram: ${d.instagram}\n`
     + `Cliques no site: ${d.site}\n`
     + `Cliques em "Reservar online": ${d.reserva || 0}\n`
     + `Compartilhamentos: ${d.compartilhar}\n\n`
-    + `Total de contatos: ${contatos}\n`
+    + `Total de contatos (WhatsApp, Instagram, site e reserva): ${contatos}\n`
     + (topPublico(d.origens) ? `\nDe onde vieram: ${topPublico(d.origens)}\n` : "")
     + (topPublico(d.regioes) ? `Regiões de quem abriu a ficha: ${topPublico(d.regioes)}\n` : "")
     + (topPublico(d.aparelhos) ? `Aparelho: ${topPublico(d.aparelhos)}\n` : "")
@@ -28042,24 +28100,28 @@ function blocoTempoAteAgir(tempo) {
 // do tempo de uma sessão do Microsoft Clarity, sem gravar a tela: o funil de
 // cada site, de onde vieram (e quem chegou ao fim), os caminhos mais comuns
 // e, visita por visita, o passo a passo com o tempo em cada passo.
-const PERCURSO_PERIODOS = [{ key: "1", label: "Hoje" }, { key: "7", label: "7 dias" }, { key: "30", label: "30 dias" }];
+// O período é o mesmo de todo o painel (periodoDoPainel).
+const PASSOS_NO_MAXIMO = 50000;
 async function carregarPercursos() {
-  const dias = parseInt(state.percursosPeriodo || "7", 10);
-  // "Hoje" e os dias inteiros em Brasília, e não no fuso do aparelho do admin.
-  const desde = new Date(meiaNoiteEmBrasilia(dias - 1));
-  state.percursos = { carregando: true, linhas: (state.percursos || {}).linhas || [] };
+  const periodo = periodoDoPainel();
+  state.percursos = { carregando: true, periodo, linhas: (state.percursos || {}).linhas || [] };
   render();
   try {
     // Uma visita grava vários passos: 7 dias já passavam das 1.000 linhas que
-    // o Supabase entrega por pedido (ver lerEmPaginas).
-    const r = await lerEmPaginas(() => sb.from('passos_das_visitas')
-      .select('id, visita, site, ordem, tipo, tela, detalhe, academia_id, origem, meio, dispositivo, segundos, created_at')
-      .gte('created_at', desde.toISOString()).order('created_at', { ascending: false }).order('id'));
+    // o Supabase entrega por pedido (ver lerEmPaginas). "Hoje" e os dias
+    // inteiros em Brasília, e não no fuso do aparelho do admin.
+    const r = await lerEmPaginas(() => {
+      let q = sb.from('passos_das_visitas')
+        .select('id, visita, site, ordem, tipo, tela, detalhe, academia_id, origem, meio, dispositivo, segundos, created_at');
+      if (periodo !== "all") q = q.gte('created_at', new Date(inicioDoPeriodo(periodo)).toISOString());
+      return q.order('created_at', { ascending: false }).order('id');
+    }, PASSOS_NO_MAXIMO);
+    if (periodoDoPainel() !== periodo) return;  // o admin trocou o período no meio da leitura
     state.percursos = r.error
-      ? { linhas: [], erro: /does not exist|schema cache|could not find/i.test(r.error.message || "")
+      ? { periodo, linhas: [], erro: /does not exist|schema cache|could not find/i.test(r.error.message || "")
           ? "O banco ainda não tem a tabela do percurso (SQL 20261005140000): ela entra sozinha com o PR." : "Não foi possível carregar os percursos agora." }
-      : { linhas: r.data || [] };
-  } catch { state.percursos = { linhas: [], erro: "Não foi possível carregar os percursos agora." }; }
+      : { periodo, linhas: r.data || [], parcial: !!r.parcial || (r.data || []).length >= PASSOS_NO_MAXIMO };
+  } catch { state.percursos = { periodo, linhas: [], erro: "Não foi possível carregar os percursos agora." }; }
   render();
 }
 function duracaoTexto(seg) {
@@ -28134,7 +28196,6 @@ function renderPercursosPanel() {
 }
 function conteudoDosPercursos() {
   const site = state.percursosSite || "jogadores";
-  const periodo = state.percursosPeriodo || "7";
   const dados = state.percursos || {};
   const visitas = visitasDoPercurso(dados.linhas || [], site);
   const total = visitas.length;
@@ -28164,10 +28225,9 @@ function conteudoDosPercursos() {
           <button class="chip small ${site === "jogadores" ? "active" : ""}" data-perc-site="jogadores">Jogadores</button>
           <button class="chip small ${site === "parceiros" ? "active" : ""}" data-perc-site="parceiros">GuiaTennis Parceiros</button>
         </div>
-        <div class="chip-row" style="margin-top:8px">
-          ${PERCURSO_PERIODOS.map(p => `<button class="chip small ${periodo === p.key ? "active" : ""}" data-perc-per="${p.key}">${p.label}</button>`).join("")}
-        </div>
+        ${chipsDoPeriodo("margin-top:8px")}
         ${dados.carregando ? `<p class="footnote">${bolaGirando(16)} Carregando…</p>` : ""}
+        ${dados.parcial && !dados.carregando ? `<p class="footnote">Período muito grande: aqui estão só os passos mais recentes. Escolha um período menor para ver todos.</p>` : ""}
         ${dados.erro ? `<p class="email-sugestao">${esc(dados.erro)}</p>` : ""}
         ${!dados.carregando && !dados.erro && !total ? `<p class="footnote">Nenhuma visita nesse período ainda.</p>` : ""}
         ${total ? `
@@ -28267,8 +28327,8 @@ function renderStatsPanel() {
   `;
 }
 function conteudoDasEstatisticas() {
-  const periodo = state.statsPeriodo || "30";
-  const { porAcademia, acessos, buscas, regioes, ceps, origens, aparelhos, pontos, tempo } = statsAgregado(periodo);
+  const periodo = periodoDoPainel();
+  const { porAcademia, acessos, buscas, totais, regioes, ceps, origens, aparelhos, pontos, tempo } = statsAgregado(periodo);
   state.statsPontos = pontos;
   const listaStat = (titulo, itens) => itens.length ? `
     <p class="field-label" style="margin-top:18px">${titulo}</p>
@@ -28277,13 +28337,14 @@ function conteudoDasEstatisticas() {
 
   const linhas = state.allCourts.map(c => {
     const d = Object.assign({ whatsapp:0, site:0, instagram:0, reserva:0, compartilhar:0, visualizacao:0 }, porAcademia[c.id] || {});
-    const contatos = d.whatsapp + d.site + d.instagram + d.reserva + d.compartilhar;
+    const contatos = contatosDe(d);
     const taxa = d.visualizacao ? (contatos / d.visualizacao) * 100 : 0;
     return { court: c, d, contatos, taxa };
   });
 
-  const ativas = linhas.filter(r => r.d.visualizacao > 0 || r.contatos > 0);
-  const paradas = linhas.filter(r => r.d.visualizacao === 0 && r.contatos === 0);
+  const comMovimento = (r) => r.d.visualizacao > 0 || r.contatos > 0 || r.d.compartilhar > 0;
+  const ativas = linhas.filter(comMovimento);
+  const paradas = linhas.filter(r => !comMovimento(r));
 
   const ordem = state.statsOrdem || "views";
   ativas.sort((a, b) => {
@@ -28292,20 +28353,18 @@ function conteudoDasEstatisticas() {
     return b.d.visualizacao - a.d.visualizacao;
   });
 
-  const totViews = ativas.reduce((s, r) => s + r.d.visualizacao, 0);
-  const totContatos = ativas.reduce((s, r) => s + r.contatos, 0);
+  const totViews = totais.fichas, totContatos = totais.contatos;
   const taxaGeral = totViews ? (totContatos / totViews) * 100 : 0;
 
   return `
-        <div class="chip-row" style="margin-top:12px">
-          ${STATS_PERIODOS.map(p => `<button class="chip small ${periodo===p.key?"active":""}" data-stats-per="${p.key}">${p.label}</button>`).join("")}
-        </div>
+        ${chipsDoPeriodo()}
+        <p class="pending-detail" style="margin:8px 0 0">${esc(infoDoPeriodo(periodo).titulo)}: todos os números abaixo são desse período.</p>
 
         <div class="stats-grid">
           <div class="stat-card"><p class="stat-num">${acessos}</p><p class="stat-lbl">Acessos ao site</p></div>
           <div class="stat-card"><p class="stat-num">${buscas}</p><p class="stat-lbl">Buscas feitas</p></div>
           <div class="stat-card"><p class="stat-num">${totViews}</p><p class="stat-lbl">Fichas abertas</p></div>
-          <div class="stat-card"><p class="stat-num">${totContatos}</p><p class="stat-lbl">Contatos gerados</p></div>
+          <div class="stat-card"><p class="stat-num">${totContatos}</p><p class="stat-lbl">Contatos gerados</p>${totais.compartilhar ? `<p class="stat-det">Fora ${totais.compartilhar} ${plural(totais.compartilhar, "compartilhamento", "compartilhamentos")}</p>` : ""}</div>
           <div class="stat-card"><p class="stat-num">${acessos ? (buscas / acessos).toFixed(1).replace(".", ",") : "0"}</p><p class="stat-lbl">Buscas por acesso</p></div>
           <div class="stat-card"><p class="stat-num">${taxaGeral.toFixed(0)}%</p><p class="stat-lbl">Ficha → contato</p></div>
         </div>
@@ -30306,7 +30365,7 @@ const ADMIN_ABAS = [
   // admin da Shopify: o que falta fazer e tudo o que chegou por e-mail.
   { aba: "avisos", t: "Avisos", ic: "sino", sub: "Tudo o que falta você fazer e todos os avisos que chegaram para você." },
   { aba: "pendencias", t: "Pendências", ic: "clipboard", sub: "Academias para aprovar ou reabrir, pedidos, WhatsApp, problemas, denúncias, fichas paradas e academias que fecharam." },
-  { aba: "academias", t: "Academias", ic: "predio", sub: "Todas as academias do Guia: situação, plano, nota e movimento dos últimos 30 dias." },
+  { aba: "academias", t: "Academias", ic: "predio", sub: "Todas as academias do Guia: situação, plano, nota e movimento no período escolhido." },
   // Regra 347 (01/12/2026: "preciso que funcione uma lista de academias de SP que não estão no site e não preencher
   // igual"), como o "Adicionar empresa" do Google Maps, que confere se o lugar já existe antes de criar outro.
   { aba: "cadastrar", t: "Para cadastrar", ic: "plus", sub: "As academias de tênis do mapa aberto que ainda não estão no Guia. Cadastre cada uma sem repetir." },
@@ -30377,7 +30436,7 @@ function carregarAbaDoAdmin() {
   if (aba === "nota") carregarNotaDoGuiaAdmin();
   if (aba === "chat") carregarChatDoAdmin();
   if (aba === "falhas" || aba === "inicio") carregarFalhas();
-  if (aba === "percursos" && !(state.percursos && state.percursos.linhas && state.percursos.linhas.length)) { state.percursosMostrar = 20; carregarPercursos(); }
+  if (aba === "percursos" && !(state.percursos && state.percursos.periodo === periodoDoPainel() && (state.percursos.carregando || (state.percursos.linhas && state.percursos.linhas.length)))) { state.percursosMostrar = 20; carregarPercursos(); }
 }
 
 async function carregarNumerosDasContas() {
@@ -30420,19 +30479,43 @@ async function reenviarEmail(id) {
 
 // ---- números ----
 
-// Quantos eventos de um tipo entre "de" e "até" dias atrás, em dias inteiros
-// de Brasília (os "30 dias" daqui são os mesmos das Estatísticas).
-function admContagem(tipos, de, ate) {
-  const ini = meiaNoiteEmBrasilia(de - 1), fim = ate ? meiaNoiteEmBrasilia(ate - 1) : Infinity;
+// Quantos eventos destes tipos entre "ini" e "fim" (milissegundos). O
+// período é o do painel, em dias inteiros de Brasília, o mesmo das
+// Estatísticas (periodoDoPainel).
+function admContagem(tipos, ini, fim = Infinity) {
   return (state.clicksRaw || []).filter(c => {
     if (!tipos.includes(c.tipo)) return false;
     const t = new Date(c.created_at).getTime();
     return t >= ini && t < fim;
   }).length;
 }
-// As últimas 12 semanas, da mais antiga para esta.
-function admSemanas(tipos) {
-  return Array.from({ length: 12 }, (_, i) => admContagem(tipos, (12 - i) * 7, (11 - i) * 7));
+// Os pontos da linha, no tamanho do período, como os gráficos do Google
+// Analytics e da Shopify: "Hoje" hora a hora, 7, 30 e 90 dias dia a dia e
+// "Tudo" semana a semana (semanas de 7 dias que terminam hoje). O último
+// ponto é o de agora.
+function admBaldes(k = periodoDoPainel()) {
+  const H = 3600000, D = 86400000, agora = Date.now();
+  if (k === "1") {
+    const ini = meiaNoiteEmBrasilia(0);
+    return { ini, passo: H, n: Math.min(24, Math.floor((agora - ini) / H) + 1), total: 24, por: "hora", descricao: "hoje, hora a hora", agora: "esta hora" };
+  }
+  if (k !== "all") {
+    const n = parseInt(k, 10);
+    return { ini: meiaNoiteEmBrasilia(n - 1), passo: D, n, total: n, por: "dia", descricao: `${infoDoPeriodo(k).texto.replace(/^nos /, "os ")}, dia a dia`, agora: "hoje" };
+  }
+  const ultima = meiaNoiteEmBrasilia(6);
+  const primeiro = (state.clicksRaw || []).reduce((m, c) => Math.min(m, new Date(c.created_at).getTime() || m), ultima);
+  const n = Math.max(2, Math.ceil((ultima - primeiro) / (7 * D)) + 1);
+  return { ini: ultima - (n - 1) * 7 * D, passo: 7 * D, n, total: n, por: "semana", descricao: "semana a semana, desde o início", agora: "esta semana" };
+}
+function admSerie(tipos, k = periodoDoPainel()) {
+  const b = admBaldes(k), valores = new Array(b.n).fill(0);
+  (state.clicksRaw || []).forEach(c => {
+    if (!tipos.includes(c.tipo)) return;
+    const i = Math.floor((new Date(c.created_at).getTime() - b.ini) / b.passo);
+    if (i >= 0 && i < b.n) valores[i]++;
+  });
+  return { ...b, valores };
 }
 function numeroCurto(n) {
   n = Number(n) || 0;
@@ -30440,32 +30523,41 @@ function numeroCurto(n) {
   if (n >= 10000) return Math.round(n / 1000) + " mil";
   return n.toLocaleString("pt-BR");
 }
-// "▲ 12% vs 30 dias antes": subir é bom em todos os números do painel.
-function admVariacao(atual, antes) {
+// "▲ 12% vs 30 dias antes": subir é bom em todos os números do painel. A
+// comparação é com o mesmo tanto de tempo logo antes (em "Hoje", ontem até
+// esta hora), como a Shopify; "Tudo" não tem com o que comparar.
+function admVariacao(atual, antes, k = periodoDoPainel(), desde = null) {
+  if (k === "all") return `<span class="adm-delta">${atual && desde ? `desde ${dataCurta(desde)}` : "sem movimento"}</span>`;
+  const comp = k === "1" ? "ontem até esta hora" : `${k} dias antes`;
   if (!antes && !atual) return `<span class="adm-delta">sem movimento</span>`;
-  if (!antes) return `<span class="adm-delta bom">novo nos últimos 30 dias</span>`;
+  if (!antes) return `<span class="adm-delta bom">novo ${infoDoPeriodo(k).texto}</span>`;
   const p = Math.round((atual - antes) / antes * 100);
-  if (!p) return `<span class="adm-delta">igual aos 30 dias antes</span>`;
-  return `<span class="adm-delta ${p > 0 ? "bom" : "ruim"}">${p > 0 ? "▲" : "▼"} ${Math.abs(p)}% <small>vs 30 dias antes</small></span>`;
+  if (!p) return `<span class="adm-delta">${k === "1" ? "igual a ontem até esta hora" : `igual aos ${k} dias antes`}</span>`;
+  return `<span class="adm-delta ${p > 0 ? "bom" : "ruim"}">${p > 0 ? "▲" : "▼"} ${Math.abs(p)}% <small>vs ${comp}</small></span>`;
 }
-// Linha das 12 semanas, com a semana de agora em destaque.
-function admMiniLinha(valores, rotulo) {
-  const max = Math.max(1, ...valores), w = 120, h = 32, passo = w / (valores.length - 1);
+// A linha do período, com o ponto de agora em destaque.
+function admMiniLinha(serie, rotulo) {
+  const valores = serie.valores, max = Math.max(1, ...valores), w = 120, h = 32, passo = w / Math.max(1, serie.total - 1);
   const pts = valores.map((v, i) => [Math.round(i * passo * 10) / 10, Math.round((h - 3 - (v / max) * (h - 6)) * 10) / 10]);
   const ult = pts[pts.length - 1];
-  return `<svg class="adm-linha" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(rotulo)}: ${valores.join(", ")} por semana, nas últimas 12 semanas">
+  return `<svg class="adm-linha" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(rotulo)}: ${valores.join(", ")} (${esc(serie.descricao)})">
     <polyline points="${pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="var(--muted-dark)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
     <circle cx="${ult[0]}" cy="${ult[1]}" r="4" fill="var(--green)" stroke="var(--card)" stroke-width="2"/>
   </svg>`;
 }
-function admCartaoNumero(rotulo, tipos) {
-  const atual = admContagem(tipos, 30, 0), antes = admContagem(tipos, 60, 30);
+function admCartaoNumero(rotulo, tipos, k = periodoDoPainel()) {
+  const ini = inicioDoPeriodo(k), agora = Date.now();
+  const atual = admContagem(tipos, ini);
+  // O mesmo tanto de tempo, logo antes: em 7 dias, de 14 a 7 dias atrás até esta hora.
+  const recuo = k === "all" ? 0 : parseInt(k, 10) * 86400000;
+  const antes = k === "all" ? 0 : admContagem(tipos, ini - recuo, agora - recuo);
+  const desde = k === "all" ? (state.clicksRaw || []).reduce((m, c) => tipos.includes(c.tipo) && (!m || c.created_at < m) ? c.created_at : m, null) : null;
   return `
     <div class="adm-kpi">
       <p class="adm-kpi-l">${esc(rotulo)}</p>
       <p class="adm-kpi-v">${numeroCurto(atual)}</p>
-      ${admVariacao(atual, antes)}
-      ${admMiniLinha(admSemanas(tipos), rotulo)}
+      ${admVariacao(atual, antes, k, desde)}
+      ${admMiniLinha(admSerie(tipos, k), rotulo)}
     </div>`;
 }
 
@@ -30567,7 +30659,9 @@ function admInicioHtml() {
   const comAcesso = new Set((state.acessos || []).filter(a => a.academia_id).map(a => a.academia_id)).size;
   const avs = todasAsAvaliacoes();
   const media = avs.length ? avs.reduce((s, r) => s + r.stars, 0) / avs.length : 0;
-  const semana = avs.filter(r => new Date(r.ts).getTime() > Date.now() - 7 * 86400000).length;
+  const per = infoDoPeriodo(), iniPer = inicioDoPeriodo();
+  const noPeriodo = avs.filter(r => new Date(r.ts).getTime() >= iniPer).length;
+  const baldes = admBaldes();
   const k = state.admContas && !state.admContas.erro ? state.admContas : null;
   const linha = (rotulo, valor, aba) => `<button type="button" class="adm-linha-num" data-adm-aba="${aba}"><span>${esc(rotulo)}</span><strong>${valor}</strong></button>`;
   return `
@@ -30578,14 +30672,15 @@ function admInicioHtml() {
     </section>
 
     <section class="adm-bloco">
-      <h2 class="adm-h2">Últimos 30 dias</h2>
+      <h2 class="adm-h2">${esc(per.titulo)}</h2>
+      ${chipsDoPeriodo("margin:0 0 12px")}
       <div class="adm-kpis">
         ${admCartaoNumero("Acessos ao site", ["acesso_site"])}
         ${admCartaoNumero("Buscas", ["busca"])}
         ${admCartaoNumero("Fichas abertas", ["visualizacao"])}
         ${admCartaoNumero("Contatos com academias", TIPOS_DE_CONTATO)}
       </div>
-      <p class="adm-nota">A linha mostra as últimas 12 semanas; o ponto verde é esta semana. Os seus acessos como admin não entram na conta. <button type="button" class="inline-link" data-adm-aba="estatisticas">Ver as estatísticas ›</button></p>
+      <p class="adm-nota">Contatos: WhatsApp, Instagram, site e reserva. A linha mostra ${esc(baldes.descricao)}; o ponto verde é ${baldes.agora}. Os seus acessos como admin não entram na conta. <button type="button" class="inline-link" data-adm-aba="estatisticas">Ver as estatísticas ›</button></p>
     </section>
 
     <div class="adm-colunas">
@@ -30613,7 +30708,7 @@ function admInicioHtml() {
             ? `<p class="adm-nota" style="padding:10px 12px">Os números das contas entram com o SQL 20261006120000, que sobe junto com o PR.</p>`
             : `<p class="adm-nota" style="padding:10px 12px">${bolaGirando(14)} Carregando…</p>`}
           ${linha("Avaliações (nota média)", `${avs.length}${avs.length ? ` <small>${media.toFixed(1).replace(".", ",")}</small>` : ""}`, "avaliacoes")}
-          ${linha("Avaliações nos últimos 7 dias", semana, "avaliacoes")}
+          ${periodoDoPainel() === "all" ? "" : linha(`Avaliações ${per.texto}`, noPeriodo, "avaliacoes")}
         </div>
       </section>
     </div>
@@ -30667,11 +30762,12 @@ function admAcademiasHtml() {
     .filter(c => filtro.f(c, pausadaAgora))
     .filter(c => !termo || [c.name, c.bairro, c.cidade].some(t => slugTexto(t || "").includes(termo)))
     .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "pt-BR"));
-  const { porAcademia } = statsAgregado("30");
+  const { porAcademia } = statsAgregado(periodoDoPainel());
+  const per = infoDoPeriodo();
   const aberta = state.admAcademiaAberta;
   const linhaDe = (c) => {
     const d = porAcademia[c.id] || {};
-    const contatos = (d.whatsapp || 0) + (d.site || 0) + (d.instagram || 0) + (d.reserva || 0);
+    const contatos = contatosDe(d);
     const nota = getAppRating(c.id);
     const pessoas = pessoasDaAcademia(c.id).length;
     const situacao = c.status === "pending" ? ["analise", "Em análise"] : pausadaAgora(c) ? ["pausada", "Pausada"] : ["no-ar", "No ar"];
@@ -30688,8 +30784,8 @@ function admAcademiasHtml() {
           </span>
           <span class="adm-acad-nums">
             <span title="Nota no GuiaTennis">${nota.count ? `★ ${nota.avg.toFixed(1).replace(".", ",")} <small>(${nota.count})</small>` : `<small>sem nota</small>`}</span>
-            <span title="Fichas abertas em 30 dias">${icon('eye', 12, 'var(--muted)')} ${d.visualizacao || 0}</span>
-            <span title="Contatos em 30 dias">${icon('phone', 12, 'var(--muted)')} ${contatos}</span>
+            <span title="Fichas abertas ${per.texto}">${icon('eye', 12, 'var(--muted)')} ${d.visualizacao || 0}</span>
+            <span title="Contatos ${per.texto}">${icon('phone', 12, 'var(--muted)')} ${contatos}</span>
             <span title="Pessoas com acesso ao Parceiros">${icon('key', 12, 'var(--muted)')} ${pessoas}</span>
           </span>
         </button>
@@ -30732,7 +30828,8 @@ function admAcademiasHtml() {
         return `<button type="button" class="chip small ${filtro.k === x.k ? "active" : ""}" data-adm-filtro="${x.k}">${x.t} <small>${qtas}</small></button>`;
       }).join("")}</div>
       ${filtro.k === "fechadas" ? academiasFechadasHtml(termo) : `
-      <p class="adm-nota">${lista.length} ${plural(lista.length, "academia", "academias")}. Toque numa academia para ver as ações.</p>
+      ${chipsDoPeriodo("margin-top:10px")}
+      <p class="adm-nota">${lista.length} ${plural(lista.length, "academia", "academias")}. Fichas abertas e contatos ${per.texto}. Toque numa academia para ver as ações.</p>
       <div class="adm-acads">${lista.map(linhaDe).join("") || `<p class="adm-vazio">Nenhuma academia com esse filtro.</p>`}</div>`}
     </section>`;
 }
@@ -33494,7 +33591,6 @@ function attachEvents() {
   const percClose = document.getElementById("percursos-close");
   if (percClose) percClose.onclick = () => { state.showPercursos = false; render(); };
   document.querySelectorAll("[data-perc-site]").forEach(el => { el.onclick = () => { state.percursosSite = el.dataset.percSite; state.percursoAberto = null; state.percursosMostrar = 20; render(); }; });
-  document.querySelectorAll("[data-perc-per]").forEach(el => { el.onclick = () => { state.percursosPeriodo = el.dataset.percPer; state.percursoAberto = null; carregarPercursos(); }; });
   document.querySelectorAll("[data-percurso]").forEach(el => { el.onclick = () => { state.percursoAberto = state.percursoAberto === el.dataset.percurso ? null : el.dataset.percurso; render(); }; });
   const percMais = document.getElementById("perc-mais");
   if (percMais) percMais.onclick = () => { state.percursosMostrar = (state.percursosMostrar || 20) + 20; render(); };
@@ -33546,7 +33642,7 @@ function attachEvents() {
   if (privacyOverlay) privacyOverlay.onclick = (e) => { if (e.target === privacyOverlay) { state.showPrivacy = false; render(); } };
 
   document.querySelectorAll("[data-stats-per]").forEach(el => {
-    el.onclick = () => { state.statsPeriodo = el.dataset.statsPer; render(); };
+    el.onclick = () => escolherPeriodo(el.dataset.statsPer);
   });
   document.querySelectorAll("[data-stats-ord]").forEach(el => {
     el.onclick = () => { state.statsOrdem = el.dataset.statsOrd; render(); };
@@ -33555,8 +33651,8 @@ function attachEvents() {
     el.onclick = () => {
       const c = state.allCourts.find(x => x.id === el.dataset.copyStats);
       if (!c) return;
-      const { porAcademia } = statsAgregado(state.statsPeriodo || "30");
-      const d = Object.assign({ whatsapp:0, site:0, instagram:0, compartilhar:0, visualizacao:0 }, porAcademia[c.id] || {});
+      const { porAcademia } = statsAgregado(periodoDoPainel());
+      const d = Object.assign({ whatsapp:0, site:0, instagram:0, reserva:0, compartilhar:0, visualizacao:0 }, porAcademia[c.id] || {});
       const txt = resumoTexto(c, d);
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(txt).then(() => { el.textContent = "Copiado!"; setTimeout(() => { el.textContent = "Copiar o resumo para enviar"; }, 1800); })

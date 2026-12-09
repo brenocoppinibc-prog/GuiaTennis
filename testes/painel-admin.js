@@ -45,7 +45,7 @@ const tela = (page) => page.evaluate(() => ({
   ok(await page.evaluate(() => document.querySelectorAll('.adm-nav [data-adm-aba]').length === 19), 'dezenove seções na barra do lado (com Avisos, Para cadastrar, Metas, Falhas do site, Leilões, Compras e notas, Feedback e Chat de ajuda)');
   let inicio = await texto(page, '#painel-admin');
   ok(inicio.includes('Para fazer agora') && inicio.includes('1 academia nova esperando aprovação'), 'Para fazer agora: a academia nova esperando');
-  ok(await page.evaluate(() => document.querySelectorAll('.adm-kpi').length === 4 && document.querySelectorAll('.adm-kpi svg.adm-linha').length === 4), 'últimos 30 dias: acessos, buscas, fichas e contatos, com a linha das 12 semanas');
+  ok(await page.evaluate(() => document.querySelectorAll('.adm-kpi').length === 4 && document.querySelectorAll('.adm-kpi svg.adm-linha').length === 4), 'últimos 30 dias: acessos, buscas, fichas e contatos, cada um com a sua linha');
   ok(await page.evaluate(() => window.__rpcs.some(r => r.nome === 'numeros_das_contas_admin') && window.__rpcs.some(r => r.nome === 'situacao_dos_emails')), 'a visão geral busca os números das contas e a situação dos e-mails');
   ok(inicio.includes('Contas de jogador') && inicio.includes('Avaliações (nota média)'), 'contas e avaliações em números');
   ok(await page.evaluate(() => document.querySelector('.adm-nav [data-adm-aba="pendencias"] .adm-nav-n')?.innerText === '1'), 'Pendências com o número do que espera');

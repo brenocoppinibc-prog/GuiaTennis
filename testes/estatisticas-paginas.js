@@ -33,7 +33,8 @@ const meiaNoite = (diasAtras) => {
   ok(lidos === 2500, 'o painel lê os 2.500 eventos, de 1.000 em 1.000 — ' + lidos);
   const n = await page.evaluate(() => ({
     tudo: statsAgregado('all').acessos, d90: statsAgregado('90').acessos, d30: statsAgregado('30').acessos, d7: statsAgregado('7').acessos,
-    kpi30: admContagem(['acesso_site'], 30, 0), kpiAntes: admContagem(['acesso_site'], 60, 30), semanas: admSemanas(['acesso_site']),
+    kpi30: admContagem(['acesso_site'], inicioDoPeriodo('30')), kpiAntes: admContagem(['acesso_site'], inicioDoPeriodo('60'), inicioDoPeriodo('30')),
+    semanas: admSerie(['acesso_site'], 'all').valores,
   }));
   ok(n.tudo === 2500, '"Tudo" conta os 2.500 — ' + n.tudo);
   ok(n.d90 === esperado(meiaNoite(89)), '90 dias: todos os do período — ' + n.d90);
@@ -41,7 +42,7 @@ const meiaNoite = (diasAtras) => {
   ok(n.d7 === esperado(meiaNoite(6)), '7 dias: hoje e os 6 dias antes — ' + n.d7);
   ok(n.kpi30 === n.d30, 'a Visão geral e as Estatísticas dão o mesmo número para 30 dias');
   ok(n.kpiAntes === esperado(meiaNoite(59), meiaNoite(29)) && n.kpiAntes > 800, 'a comparação "vs 30 dias antes" conta os 30 dias anteriores inteiros (antes, quase zero) — ' + n.kpiAntes);
-  ok(n.semanas.length === 12 && n.semanas.every(v => v > 150) && n.semanas[11] === n.d7, 'as 12 semanas têm todas os seus acessos, e a última é a dos 7 dias — ' + n.semanas.join(','));
+  ok(n.semanas.length === 13 && n.semanas.reduce((a, b) => a + b, 0) === 2500 && n.semanas.slice(1).every(v => v > 150) && n.semanas[12] === n.d7, 'em "Tudo", as semanas desde o início têm todos os acessos, e a última é a dos 7 dias — ' + n.semanas.join(','));
 
   // A fronteira do dia: um minuto antes da meia-noite de 6 dias atrás fica
   // fora dos 7 dias; um minuto depois, dentro.
@@ -60,7 +61,7 @@ const meiaNoite = (diasAtras) => {
     const p = window.__db.passos_das_visitas, base = Math.max(Date.now() - 200000, meiaNoiteEmBrasilia(0) + 1);
     p.splice(0, p.length);
     for (let i = 0; i < 1500; i++) p.push({ id: 'ps' + String(i).padStart(5, '0'), visita: 'v' + Math.floor(i / 5), site: 'jogadores', ordem: (i % 5) + 1, tipo: 'tela', tela: '/', detalhe: 'Página inicial', origem: 'google-pesquisa', meio: 'pesquisa', dispositivo: 'Celular', segundos: (i % 5) * 10, created_at: new Date(base + i * 100).toISOString() });
-    state.percursosPeriodo = '1';
+    state.statsPeriodo = '1';
     await carregarPercursos();
     return state.percursos.linhas.length;
   });

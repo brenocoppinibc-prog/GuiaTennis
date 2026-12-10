@@ -3945,7 +3945,20 @@ function emailDoLogin(texto) {
 // Quem está logado não entra nas estatísticas: nem o admin, nem a academia
 // olhando a própria ficha.
 function naoConta() {
-  return isAdmin || !!contaAcademia;
+  return isAdmin || !!contaAcademia || aparelhoFora();
+}
+// Regra 356 (10/12/2026: "eu quero que o meu celular não conte como acesso
+// nas estatísticas"): o aparelho em que o admin entra fica fora das
+// estatísticas para sempre, mesmo depois de sair da conta, como o "excluir o
+// tráfego interno" do Google Analytics e o "ignorar este navegador" do
+// Plausible. Fica só no aparelho (localStorage): "1" fora, "0" o admin pediu
+// para voltar a contar (em Ferramentas), sem nada o admin nunca entrou nele.
+const APARELHO_FORA_KEY = "guiatennis_aparelho_fora_v1";
+function aparelhoFora() {
+  try { return localStorage.getItem(APARELHO_FORA_KEY) === "1"; } catch { return false; }
+}
+function marcarAparelho(fora) {
+  try { localStorage.setItem(APARELHO_FORA_KEY, fora ? "1" : "0"); } catch {}
 }
 
 // ---------- icons (hand-drawn SVG, not emoji — renders identically on every device) ----------
@@ -6257,7 +6270,7 @@ function escolhaDeCookies() {
   return v === "aceitou" || v === "recusou" ? v : null;
 }
 function precisaDoAvisoDeCookies() {
-  return !!(META_PIXEL.id || GOOGLE_ADS.id || PINTEREST_TAG.id) && !isAdmin && !escolhaDeCookies() && !state.marquei;
+  return !!(META_PIXEL.id || GOOGLE_ADS.id || PINTEREST_TAG.id) && !isAdmin && !aparelhoFora() && !escolhaDeCookies() && !state.marquei;
 }
 function carregarPixel() {
   if (!META_PIXEL.id || window.fbq || escolhaDeCookies() !== "aceitou" || isAdmin || naoConta()) return;
@@ -6439,7 +6452,7 @@ function registrarBusca(geo, cep) {
   contarBuscaSemFicha();
   diag(`busca pronta — região: ${[geo.bairro, geo.cidade].filter(Boolean).join(", ") || "não identificada"} · CEP: ${cep || "nenhum"} · admin: ${isAdmin ? "sim (não grava)" : "não"}`);
   if (isAdmin) { state.avisoBuscaAdmin = true; return; }
-  if (contaAcademia) return;
+  if (contaAcademia || aparelhoFora()) return;
   const regiao = [geo.bairro, geo.cidade].filter(Boolean).join(", ");
   const digitos = String(cep || geo.cep || "").replace(/\D/g, "");
   state.ultimaBusca = {
@@ -6515,7 +6528,7 @@ function nomeDaAcademiaDoPasso(id) {
   return c ? c.name : "";
 }
 function registrarPasso(tipo, dados = {}) {
-  if (semPercurso || isAdmin) return;
+  if (semPercurso || isAdmin || aparelhoFora()) return;
   const site = dados.site || (state.page === "parceiros" ? "parceiros" : "jogadores");
   if (contaAcademia && site === "jogadores") return;
   const v = visitaAtual();
@@ -9512,7 +9525,12 @@ async function carregarConta(session) {
   state.nomeSuspenso = null;
   const user = session && session.user;
   if (!user) return;
-  if ((user.email || "").toLowerCase() === EMAIL_ADMIN) { isAdmin = true; contaAcademia = visao; return; }
+  if ((user.email || "").toLowerCase() === EMAIL_ADMIN) {
+    isAdmin = true; contaAcademia = visao;
+    // Regra 356: o aparelho do admin sai das estatísticas, salvo se ele pediu para contar.
+    try { if (localStorage.getItem(APARELHO_FORA_KEY) === null) marcarAparelho(true); } catch {}
+    return;
+  }
   // Regra 307 ("o site está lento de novo"): as leituras que não dependem uma
   // da outra vão juntas ao banco, como o Google e o Booking carregam a página,
   // em vez de uma esperar a outra (cada ida e volta no 4G leva uns 200 ms).
@@ -31829,6 +31847,14 @@ function admFerramentasHtml() {
       ${!state.localizando && (state.naoLocalizadas || []).length ? `<p class="adm-nota">Não achei no mapa: <strong>${esc(state.naoLocalizadas.join(", "))}</strong>. Confira o endereço em "Editar" e salve.</p>` : ""}
     </section>
     <section class="adm-bloco">
+      <h2 class="adm-h2">Este aparelho nas estatísticas</h2>
+      ${aparelhoFora()
+        ? `<p class="adm-tudo-certo">${icon('check', 18, 'var(--green)')} Este aparelho não conta nas estatísticas, mesmo depois de sair da conta.</p>
+      <button type="button" class="cta-btn cta-secondary adm-botao" data-aparelho-contar="1">Voltar a contar este aparelho</button>`
+        : `<p class="adm-nota">Este aparelho conta nas estatísticas quando você sai da conta.</p>
+      <button type="button" class="cta-btn cta-secondary adm-botao" data-aparelho-contar="0">Tirar este aparelho das estatísticas</button>`}
+    </section>
+    <section class="adm-bloco">
       <h2 class="adm-h2">Banco de dados</h2>
       <p class="adm-nota">${USANDO_BANCO_DE_TESTE ? "Este site está no banco de teste: nada daqui aparece no guiatennis.com.br." : "Este site está no banco de verdade (guiatennis.com.br)."} O SQL novo entra sozinho pelo GitHub: no banco de teste com o PR, no de verdade quando o PR sobe.</p>
     </section>`;
@@ -32590,6 +32616,10 @@ function attachEvents() {
 
   const qrSiteBtn = document.getElementById("qr-site-btn");
   if (qrSiteBtn) qrSiteBtn.onclick = () => { state.showAdminPanel = false; state.qrCourt = "site"; render(); };
+  // Regra 356: tirar ou voltar a contar este aparelho nas estatísticas.
+  document.querySelectorAll("[data-aparelho-contar]").forEach(b => {
+    b.onclick = () => { marcarAparelho(b.dataset.aparelhoContar !== "1"); render(); };
+  });
 
   const qrBtn = document.getElementById("qr-btn");
   if (qrBtn) qrBtn.onclick = () => { state.qrCourt = qrBtn.dataset.court; render(); };
@@ -35350,7 +35380,7 @@ async function init() {
   state.pcAbrir = new URLSearchParams(location.search).get("abrir");
   await abrirAcademiaDoLink();
   // Login que não é do admin nem de academia (acesso removido): sai.
-  if (session && !naoConta() && !jogador) { try { await sb.auth.signOut(); } catch {} }
+  if (session && !isAdmin && !contaAcademia && !jogador) { try { await sb.auth.signOut(); } catch {} }
   diag(`site aberto · admin: ${isAdmin ? "sim" : "não"}${contaAcademia ? " · academia: " + contaAcademia.usuario : ""} · banco: ${USANDO_BANCO_DE_TESTE ? "de teste" : "de verdade"}`);
   trackClick(null, "acesso_site", null, { origem: origemDoAcesso(), dispositivo: dispositivoDoAcesso() });
   await loadEverything();

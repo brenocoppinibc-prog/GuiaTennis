@@ -75,7 +75,8 @@ para o histórico).
 - SQL entra sozinho pelo GitHub; mesmo assim, contar na conversa o que o
   SQL novo muda. Consulta só de leitura vai em bloco pronto para copiar.
 - Testa no celular, muitas vezes logado como admin (admin não grava
-  estatística; visitante = aba anônima).
+  estatística, e o aparelho em que ele entrou também não, mesmo depois de
+  sair: regra 356; visitante = aba anônima).
 - Só coisa certa e legal ("se não for legal eu não quero").
 - Não gosta de mensagem automática no WhatsApp nem de botão em pílula para
   contato. Não gosta de depender de botão para o que o site faz sozinho.
@@ -182,7 +183,8 @@ Técnica
 - Commits, comentários e nomes de função em português.
 - **Privacidade:** de uma busca, a estatística guarda só a região (bairro, cidade, os 5
   primeiros números do CEP e o ponto arredondado em ~1 km, regra 336); de cada acesso, origem e aparelho; nunca IP,
-  endereço digitado ou identificador do aparelho. Admin não grava nada.
+  endereço digitado ou identificador do aparelho. Admin não grava nada, nem o
+  aparelho em que ele entrou (regra 356, marca só no próprio aparelho).
   Mudou isso, muda a Política de Privacidade.
 
 Produto (o que já foi decidido)
@@ -1017,6 +1019,8 @@ mesmo histórico de 23/11 e nas descrições antigas do PR (`historico/PR5-descr
 
 - 354 (08/12) — Estatísticas certas em todo período ("as estatísticas do site não estão 100% corretas, em funções específicas de tempo"): o Supabase entrega no máximo 1.000 linhas por pedido e o admin lia só os 1.000 eventos mais recentes (o site já tinha mais de 1.600): 30 e 90 dias, "Tudo", "vs 30 dias antes" (quase zero) e as 12 semanas (7 zeradas) saíam errados, e o Percurso de 7 dias também (cada visita grava vários passos). `lerEmPaginas` lê de 1.000 em 1.000 até acabar (id tira a repetida); os períodos das Estatísticas, da Visão geral e do Percurso contam dias inteiros em Brasília (`meiaNoiteEmBrasilia`), como o Google Analytics; `dataCurta` em Brasília. Teste `estatisticas-paginas.js` (10; o mock ganhou `order`, `range` e `__maxLinhas`). Bateria completa: **2.851 verificações**, as mesmas 10 falhas antigas.
 - 355 (09/12) — Um período só para todas as estatísticas ("eu quero que todas as estatísticas siga o tempo que está selecionado, desde de acessos ao contatos gerados"), como o seletor de datas do Google Analytics e da Shopify: Hoje, 7, 30, 90 dias e Tudo valem juntos na Visão geral (título, cartões, comparação e linha), nas Estatísticas, no Percurso (sem botões próprios; lê o banco de novo ao trocar), na lista das Academias e nas fichas paradas; a escolha fica guardada no aparelho. A comparação é com o mesmo tanto de tempo logo antes (Hoje: ontem até esta hora); Tudo mostra "desde" a primeira data. A linha vai hora a hora (Hoje), dia a dia (7, 30, 90) ou semana a semana (Tudo). Contatos iguais em todo lugar: WhatsApp, Instagram, site e reserva, de todos os eventos do período (antes, as Estatísticas somavam o compartilhar e só as academias no ar); compartilhamentos à parte. Teste `periodo-unico.js` (33). Bateria completa: **2.884 verificações**, as mesmas 10 falhas antigas.
+
+- 356 (10/12) — O aparelho do admin fora das estatísticas ("eu quero que o meu celular não conte como acesso nas estatísticas"), como o "excluir o tráfego interno" do Google Analytics e o "ignorar este navegador" do Plausible: ao entrar como admin, o aparelho ganha `guiatennis_aparelho_fora_v1` = "1" no localStorage e, mesmo depois de sair, não grava acesso, busca, ficha, contato, percurso nem tags de anúncio, e não vê o aviso de cookies (`aparelhoFora`, dentro de `naoConta`). Admin › Ferramentas › "Este aparelho nas estatísticas" mostra e desfaz ("Voltar a contar este aparelho" grava "0", que o login do admin respeita). A aba anônima continua contando. Sem SQL. Teste `aparelho-fora.js` (8).
 
 ## 11. WhatsApp e mensagem para as academias
 

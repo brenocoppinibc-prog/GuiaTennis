@@ -10,7 +10,7 @@ export const PARCEIROS = {
   titulo: "GuiaTennis Parceiros — mais jogadores para a sua academia de tênis",
   descricao: "Cadastre grátis a sua academia de tênis: apareça para quem procura aula e quadra na região e receba o contato direto no WhatsApp, sem comissão.",
   url: "https://guiatennis.com.br/parceiros",
-  imagem: "https://guiatennis.com.br/og-parceiros.jpg",
+  imagem: "/og-parceiros.jpg",
   alt: "GuiaTennis Parceiros: mais jogadores para a sua academia de tênis. Cadastro grátis, contato direto no WhatsApp e sem comissão.",
 };
 
@@ -18,11 +18,21 @@ function esc(t) {
   return String(t).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 }
 
+// O endereço da imagem tem de ser completo. No ar, é o guiatennis.com.br; na
+// prévia de teste da Netlify, o endereço da própria prévia (a imagem só chega
+// ao guiatennis.com.br depois de publicar): assim a foto aparece no WhatsApp
+// também no teste.
+export function siteDaImagem(env = process.env) {
+  return env.CONTEXT && env.CONTEXT !== "production" && env.DEPLOY_PRIME_URL
+    ? String(env.DEPLOY_PRIME_URL).replace(/\/+$/, "")
+    : "https://guiatennis.com.br";
+}
+
 // Cada troca tem de achar a sua etiqueta: se o index.html mudar e uma delas
 // sumir, a montagem para (e a Netlify mantém o site anterior no ar), em vez
 // de publicar a prévia dos jogadores no endereço das academias.
-export function paginaDosParceiros(html) {
-  const p = PARCEIROS;
+export function paginaDosParceiros(html, site = "https://guiatennis.com.br") {
+  const p = { ...PARCEIROS, imagem: site + PARCEIROS.imagem };
   const trocas = [
     [/<title>[^<]*<\/title>/, `<title>${esc(p.titulo)}</title>`],
     [/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(p.descricao)}">`],

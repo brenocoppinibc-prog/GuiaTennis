@@ -2,7 +2,7 @@
 // Facebook, LinkedIn, Google) fala com as academias, com imagem própria.
 //   node testes/previa-parceiros.mjs
 import { readFileSync, existsSync, statSync } from 'node:fs';
-import { PARCEIROS, paginaDosParceiros } from '../scripts/previa-parceiros.mjs';
+import { PARCEIROS, paginaDosParceiros, siteDaImagem } from '../scripts/previa-parceiros.mjs';
 const ok = (c, m) => { if (!c) process.exitCode = 1; console.log((c ? 'OK    ' : 'FALHA ') + m); };
 const RAIZ = new URL('..', import.meta.url).pathname;
 const index = readFileSync(RAIZ + 'index.html', 'utf8');
@@ -22,6 +22,10 @@ ok(meta(p, 'property', 'og:url') === 'https://guiatennis.com.br/parceiros' && p.
 ok(p.split('</head>')[1] === index.split('</head>')[1] && p.length - index.length < 600, 'o resto da página é o mesmo site (só o cabeçalho muda)');
 ok(meta(index, 'property', 'og:image') === 'https://guiatennis.com.br/og-image.png' && meta(index, 'property', 'og:title') === 'GuiaTennis' && meta(index, 'property', 'og:site_name') === 'GuiaTennis' && meta(index, 'property', 'og:locale') === 'pt_BR',
   'a prévia dos jogadores continua a mesma no index.html, com nome do site e idioma');
+const prev = 'https://deploy-preview-17--stately-salamander-652f72.netlify.app';
+ok(siteDaImagem({ CONTEXT: 'production', DEPLOY_PRIME_URL: prev }) === 'https://guiatennis.com.br' && siteDaImagem({}) === 'https://guiatennis.com.br' && siteDaImagem({ CONTEXT: 'deploy-preview', DEPLOY_PRIME_URL: prev + '/' }) === prev
+  && meta(paginaDosParceiros(index, prev), 'property', 'og:image') === prev + '/og-parceiros.jpg' && meta(paginaDosParceiros(index, prev), 'property', 'og:url') === 'https://guiatennis.com.br/parceiros',
+  'na prévia de teste, a imagem vem da própria prévia (no ar, do guiatennis.com.br)');
 let parou = false;
 try { paginaDosParceiros(index.replace(/<meta property="og:image" [^>]*>/, '')); } catch { parou = true; }
 ok(parou, 'se uma etiqueta sumir do index.html, a montagem para em vez de publicar a prévia errada');
@@ -34,7 +38,7 @@ ok(/from = "\/parceiros"\s+to = "\/parceiros\.html"\s+status = 200/.test(toml) &
   'netlify.toml: /parceiros e /parceiros/* abrem o parceiros.html');
 ok(/git diff --quiet[^\n]*og-parceiros\.jpg/.test(toml), 'mudar a imagem publica o site');
 const montar = readFileSync(RAIZ + 'scripts/montar.mjs', 'utf8');
-ok(montar.includes('writeFileSync(join(SAIDA, "parceiros.html"), paginaDosParceiros(html))'), 'o montar.mjs grava o parceiros.html');
+ok(montar.includes('writeFileSync(join(SAIDA, "parceiros.html"), paginaDosParceiros(html, siteDaImagem()))'), 'o montar.mjs grava o parceiros.html');
 
 const jpg = RAIZ + 'og-parceiros.jpg';
 let w = 0, h = 0;

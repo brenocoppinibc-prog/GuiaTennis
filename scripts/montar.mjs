@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { minify } from "terser";
+import { paginaDosParceiros, siteDaImagem } from "./previa-parceiros.mjs";
 
 const RAIZ = new URL("..", import.meta.url).pathname;
 const SAIDA = join(RAIZ, "_site");
@@ -49,5 +50,11 @@ html = html.replace(/<style>([\s\S]*?)<\/style>/g, (_, css) => "<style>" + css
 // Comentários do HTML (fora dos scripts, que já saíram).
 html = html.replace(/<!--(?!\[if)[\s\S]*?-->/g, "");
 
+// Na prévia de teste, a imagem do link dos jogadores vem da própria prévia
+// (regra 358), como a das academias.
+html = html.replaceAll("https://guiatennis.com.br/og-image.jpg", siteDaImagem() + "/og-image.jpg");
 writeFileSync(join(SAIDA, "index.html"), html);
+// O mesmo site com a prévia das academias (regra 357): o netlify.toml entrega
+// este arquivo em /parceiros e /parceiros/*.
+writeFileSync(join(SAIDA, "parceiros.html"), paginaDosParceiros(html, siteDaImagem()));
 console.log(`Site montado: index.html ${Math.round(html.length / 1024)} KB, app.${hash}.js ${Math.round(code.length / 1024)} KB.`);

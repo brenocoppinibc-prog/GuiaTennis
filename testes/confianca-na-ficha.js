@@ -134,7 +134,7 @@ const abrirFicha = (page, id) => page.evaluate((id) => {
   ok(lembrete.includes('o jogador vê que ela foi atualizada em') && lembrete.includes('salve a ficha'), 'Atualizações lembra de conferir a ficha parada há meses — ' + lembrete.slice(0, 90));
   await page.evaluate(() => irParceiros('ficha', { mesmaAba: true }));
   await page.waitForTimeout(300);
-  await page.click('#parceiros .editar-academia');
+  await page.click('#parceiros .cta-btn.editar-academia');
   await page.waitForTimeout(300);
   await salvarFicha(page);
   await page.waitForTimeout(800);

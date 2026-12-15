@@ -17,14 +17,20 @@
 <meta name="p:domain_verify" content="097120c54c74f05a6f16ba9b88dee4ed"/>
 <!-- Verificação do domínio na Meta (Gerenciador de Negócios › Domínios, 24/11/2026): libera a verificação da empresa, o código automático no WhatsApp e os anúncios. -->
 <meta name="facebook-domain-verification" content="lfp3t0j310sxw497u94sm017nfob47" />
-<meta property="og:title" content="GuiaTennis">
-<meta property="og:description" content="Ache e compare quadras e academias de tênis perto de você.">
-<meta property="og:image" content="https://guiatennis.com.br/og-image.png">
+<meta property="og:title" content="GuiaTennis — quadras e academias de tênis perto de você">
+<meta property="og:description" content="Compare preço, estrutura e avaliações e fale direto com a academia no WhatsApp. Grátis e sem cadastro.">
+<meta property="og:image" content="https://guiatennis.com.br/og-image.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="GuiaTennis: aula e quadra de tênis perto de você. Compare preço e estrutura e fale direto no WhatsApp.">
+<meta property="og:site_name" content="GuiaTennis">
+<meta property="og:locale" content="pt_BR">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="GuiaTennis">
-<meta name="twitter:description" content="Ache e compare quadras e academias de tênis perto de você.">
-<meta name="twitter:image" content="https://guiatennis.com.br/og-image.png">
+<meta name="twitter:title" content="GuiaTennis — quadras e academias de tênis perto de você">
+<meta name="twitter:description" content="Compare preço, estrutura e avaliações e fale direto com a academia no WhatsApp. Grátis e sem cadastro.">
+<meta name="twitter:image" content="https://guiatennis.com.br/og-image.jpg">
 <meta property="og:url" content="https://guiatennis.com.br">
 <link rel="preconnect" href="https://unpkg.com" crossorigin>
 <link rel="preconnect" href="https://eultezheqwmxyakvgyjy.supabase.co" crossorigin>
@@ -8235,7 +8241,7 @@ function seoDaPagina() {
     const noGoogle = titulos[aba] && !(aba === "cadastro" && state.pcReivindicar);
     return {
       titulo: titulos[aba] || `${aba === "promocoes-email" ? "E-mail das promoções" : (PC_MENU_LOGADO.find(i => i.aba === aba) || {}).t || (aba === "ver" ? "Ver como academia" : "Entrar")} · GuiaTennis Parceiros`,
-      descricao: "Cadastre a sua academia de tênis no GuiaTennis: apareça para quem procura aula e quadra na região e receba contato direto no WhatsApp, sem comissão.",
+      descricao: "Cadastre grátis a sua academia de tênis: apareça para quem procura aula e quadra na região e receba o contato direto no WhatsApp, sem comissão.",
       robots: noGoogle ? "" : "noindex, follow",
     };
   }

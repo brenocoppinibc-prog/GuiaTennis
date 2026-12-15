@@ -5,8 +5,8 @@
 //   apple-touch-icon.png  180×180    ícone do iPhone (quadrado: o iPhone
 //                                    arredonda sozinho; canto transparente
 //                                    ficaria preto)
-//   og-image.png          1200×630   imagem do link compartilhado (logo com o
-//                                    nome no meio, fundo creme)
+//   (as imagens da prévia do link, og-image.jpg e og-parceiros.jpg, saem
+//   do divulgacao/previas/gerar-previas.js; regra 358)
 //   404.html                         o logo da página "não existe", entre
 //                                    <!-- LOGO --> e <!-- /LOGO -->
 //   email-nome.png        426×60     o nome no alto dos e-mails, branco e
@@ -53,9 +53,6 @@ fs.writeFileSync(p404, novo404);
 
 const sozinho = (lado, opcoes) => `<!doctype html><html><head><meta charset="utf-8">
 <style>html,body{margin:0;background:transparent}svg{display:block}</style></head><body>${logo(lado, opcoes)}</body></html>`;
-const compartilhar = `<!doctype html><html><head><meta charset="utf-8">
-<style>html,body{margin:0}body{width:1200px;height:630px;background:#F7F4EC;display:flex;align-items:center;justify-content:center}svg{display:block}</style>
-</head><body>${logo(630, { comNome: true })}</body></html>`;
 
 const perfil = sozinho(1080, { quadrado: true });
 
@@ -184,7 +181,6 @@ if (require.main === module) (async () => {
     [path.join(RAIZ, 'favicon-32.png'), sozinho(32, {}), 32, 32],
     [path.join(RAIZ, 'favicon-192.png'), sozinho(192, {}), 192, 192],
     [path.join(RAIZ, 'apple-touch-icon.png'), sozinho(180, { quadrado: true }), 180, 180],
-    [path.join(RAIZ, 'og-image.png'), compartilhar, 1200, 630],
     [path.join(RAIZ, 'email-logo.png'), sozinho(120, { pequeno: true }), 120, 120],
     [path.join(RAIZ, 'email-nome.png'), nomeDoEmail, 426, 60],
     [path.join(__dirname, 'whatsapp-perfil.png'), perfil, 1080, 1080],

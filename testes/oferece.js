@@ -68,7 +68,7 @@ const { abrir, ok } = require('./harness');
   const c2 = await abrir({ academia: 'a1', q: 'parceiros/ficha' });
   const p2 = c2.page;
   await p2.waitForTimeout(400);
-  await p2.click('.editar-academia');
+  await p2.click('.cta-btn.editar-academia');
   await p2.waitForTimeout(400);
   await p2.evaluate(() => irParaPasso(REG_PASSOS.findIndex(x => x.id === 'modalidades'), false));
   const antes = await p2.evaluate(() => passosVisiveis(window.__form).map(x => x.passo.id).join());

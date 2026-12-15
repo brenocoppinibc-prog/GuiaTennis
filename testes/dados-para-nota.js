@@ -140,7 +140,7 @@ const desligada = async (page) => page.route('**/.netlify/functions/pagamento', 
   // ---- Privacidade, Termos e ajuda ----
   ({ browser, page } = await abrir({}));
   ok(await page.evaluate(() => PRIVACY_HTML.includes('Para a nota fiscal das compras, guardamos os dados que a academia informa') && PRIVACY_HTML.includes('Do visitante e do jogador, não coletamos CPF')
-    && TERMS_HTML.includes('Toda compra, de créditos ou do plano, começa pelos dados do comprador') && PRIVACY_HTML.includes('o CPF ou CNPJ, o nome e o e-mail do comprador vão ao Mercado Pago') && TERMS_HTML.includes('Última atualização: 25 de novembro de 2026') && PRIVACY_HTML.includes('Última atualização: 25 de novembro de 2026')),
-    'Privacidade e Termos falam dos dados para a nota, com a data nova');
+    && TERMS_HTML.includes('Toda compra, de créditos ou do plano, começa pelos dados do comprador') && PRIVACY_HTML.includes('o CPF ou CNPJ, o nome e o e-mail do comprador vão ao Mercado Pago') && [TERMS_HTML, PRIVACY_HTML].every(h => ((h) => { const m = String(h).match(/Última atualização: (\d+) de (\S+) de (\d{4})/); const M = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']; return m ? +m[3] * 10000 + (M.indexOf(m[2]) + 1) * 100 + +m[1] : 0; })(h) >= 20261125)),
+    'Privacidade e Termos falam dos dados para a nota, com a data de 25/11/2026 ou mais nova');
   await browser.close();
 })();

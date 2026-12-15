@@ -76,13 +76,13 @@ const aberto = (page) => page.evaluate(() => !!document.getElementById('register
   // ---- edição: só pergunta se mudou alguma coisa ----
   ({ browser, page } = await abrir({ academia: 'a1', q: 'parceiros/ficha' }));
   await page.waitForTimeout(400);
-  await page.click('.editar-academia');
+  await page.click('.cta-btn.editar-academia');
   await page.waitForTimeout(400);
   for (const parte of ['quadras', 'fotos', 'horario', 'cancelamento', 'chegada', 'revisar']) await irParte(page, parte);
   await page.click('#register-close');
   await page.waitForTimeout(200);
   ok(!(await aberto(page)) && !(await page.$('#reg-sair-fundo')), 'passou por todas as partes sem mudar nada: o X fecha sem perguntar');
-  await page.click('.editar-academia');
+  await page.click('.cta-btn.editar-academia');
   await page.waitForTimeout(400);
   await irParte(page, 'contato');
   await page.fill('#f-phone', '11900001111');
@@ -96,7 +96,7 @@ const aberto = (page) => page.evaluate(() => !!document.getElementById('register
   ok(!(await aberto(page)) && await page.evaluate((antes) => window.__db.academias.find(a => a.id === 'a1').phone === antes, antes), 'descartou: nada foi salvo');
 
   // Na tela do plano, o X também pergunta; a tela de pronto fecha direto.
-  await page.click('.editar-academia');
+  await page.click('.cta-btn.editar-academia');
   await page.waitForTimeout(400);
   await irParte(page, 'contato');
   await page.fill('#f-instagram', '@soaula');
@@ -119,7 +119,7 @@ const aberto = (page) => page.evaluate(() => !!document.getElementById('register
   ({ browser, page } = await abrir({ academia: 'a1', q: 'parceiros/ficha' }));
   await page.waitForTimeout(400);
   await page.evaluate(async () => { const a = window.__db.academias.find(x => x.id === 'a1'); a.catalogo = [{ tipo: 'individual', cobranca: 'avulsa', preco: '150' }, { tipo: 'dupla', cobranca: '', preco: '' }]; a.modalidades = ['aulas_proprias']; await loadEverything(); render(); });
-  await page.click('.editar-academia');
+  await page.click('.cta-btn.editar-academia');
   await page.waitForTimeout(400);
   const pendente = () => page.evaluate(() => !!pendenciaDeSalvar());
   await irParte(page, 'contato');

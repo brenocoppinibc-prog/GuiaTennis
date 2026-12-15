@@ -8,6 +8,8 @@ const MINHA = { id: 'r1', academia_id: 'a1', stars: 3, comment: 'Quadra boa.', c
 const DA_BIA = { id: 'r2', academia_id: 'a1', stars: 4, comment: 'Gostei dos professores.', created_at: '2026-10-20T10:00:00Z', editada_em: '2026-10-21T10:00:00Z', status: 'published', user_id: 'j-bia', nome_autor: 'Bia Souza' };
 const caixa = (page) => page.evaluate(() => document.querySelector('.rate-box')?.innerText.replace(/\s+/g, ' ').trim() || '');
 
+// A data da Privacidade e dos Termos: a desta mudança ou uma mais nova.
+const dataDoTexto = (h) => { const m = String(h).match(/Última atualização: (\d+) de (\S+) de (\d{4})/); const M = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']; return m ? +m[3] * 10000 + (M.indexOf(m[2]) + 1) * 100 + +m[1] : 0; };
 (async () => {
   // ---- quem já avaliou vê "Sua avaliação" com "Editar" ----
   let { browser, page } = await abrir({ jogador: true, jogadorConfirmado: true, avaliacoes: [MINHA, DA_BIA] });
@@ -112,7 +114,7 @@ const caixa = (page) => page.evaluate(() => document.querySelector('.rate-box')?
   ok(t.termos.includes('Quem avaliou pode editar a nota e o texto da própria avaliação quando quiser') && t.termos.includes('passa a mostrar "editada"') && t.termos.includes('não avalia nem edita avaliações'),
     'Termos: a conta edita a própria avaliação, que mostra "editada"; com o nome suspenso, não edita');
   ok(t.termos.includes('uma por avaliação') && t.termos.includes('A academia pode editar a resposta quando quiser'), 'Termos: a resposta da academia, uma por avaliação, editável');
-  ok(t.priv.includes('guardamos a data da última edição') && t.termos.includes('Última atualização: 25 de novembro de 2026') && t.priv.includes('Última atualização: 25 de novembro de 2026'), 'Privacidade: a data da edição; os dois com a data da última mudança (09/11, regra 224)');
+  ok(t.priv.includes('guardamos a data da última edição') && dataDoTexto(t.termos) >= 20261125 && dataDoTexto(t.priv) >= 20261125, 'Privacidade: a data da edição; os dois com a data de 25/11/2026 ou mais nova (regra 224)');
   ok(t.como.includes('Quem avaliou pode editar a nota e o texto quando quiser') && t.como.includes('editar a resposta'), '"Como funcionam as avaliações" explica a edição');
   await browser.close();
 

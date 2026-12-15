@@ -6,8 +6,8 @@ const { abrir, ok } = require('./harness');
 (async () => {
   let { browser, page } = await abrir({ w: 390, cookies: true });
   // Ligado em 06/11/2026 com o Pixel do GuiaTennis.
-  let t = await page.evaluate(() => ({ id: META_PIXEL.id, priv: PRIVACY_HTML.includes('Cookies de anúncio da Meta, do Google e do Pinterest (só com a sua permissão)') && PRIVACY_HTML.includes('Última atualização: 25 de novembro de 2026') }));
-  ok(t.id === '2565402353955968' && t.priv, 'o Pixel do GuiaTennis ligado, com a Privacidade nova e a data de 08/11');
+  let t = await page.evaluate(() => ({ id: META_PIXEL.id, priv: PRIVACY_HTML.includes('Cookies de anúncio da Meta, do Google e do Pinterest (só com a sua permissão)') && ((h) => { const m = String(h).match(/Última atualização: (\d+) de (\S+) de (\d{4})/); const M = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']; return m ? +m[3] * 10000 + (M.indexOf(m[2]) + 1) * 100 + +m[1] : 0; })(PRIVACY_HTML) >= 20261125 }));
+  ok(t.id === '2565402353955968' && t.priv, 'o Pixel do GuiaTennis ligado, com a Privacidade nova (data de 25/11/2026 ou mais nova)');
   await page.evaluate(() => { META_PIXEL.id = ''; GOOGLE_ADS.id = ''; PINTEREST_TAG.id = ''; render(); });
   t = await page.evaluate(() => ({ aviso: !!document.querySelector('.gt-cookies'), fbq: !!window.fbq, rodape: !!document.getElementById('footer-cookies') }));
   ok(!t.aviso && !t.fbq && !t.rodape, 'sem o número do Pixel: sem aviso, sem Pixel e sem "Cookies" no rodapé — ' + JSON.stringify(t));

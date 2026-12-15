@@ -20,7 +20,7 @@ const foto = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ
   await page.waitForTimeout(400);
   await page.evaluate(() => { const a = window.__db.academias.find(x => x.id === 'a1'); a.lat = -23.56; a.lng = -46.68; });
   await page.evaluate(async () => { await loadEverything(); render(); });
-  await page.click('.editar-academia');
+  await page.click('.cta-btn.editar-academia');
   await page.waitForTimeout(400);
 
   // 3) Sem tentar concluir, nada de "Falta preencher"; a legenda do * fica na parte.

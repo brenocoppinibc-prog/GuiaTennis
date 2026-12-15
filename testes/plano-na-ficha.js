@@ -13,7 +13,7 @@ const { abrir, ok, irParte, salvarFicha } = require('./harness');
 const texto = (page, sel) => page.evaluate((sel) => (document.querySelector(sel)?.innerText || '').replace(/\s+/g, ' ').trim(), sel);
 const botoes = (page) => page.evaluate(() => [...document.querySelectorAll('.reg-rodape-dir .cta-btn')].map(b => b.id + (b.classList.contains('cta-primary') ? '*' : '')).join(','));
 async function editarFicha(page) {
-  await page.click('.editar-academia');
+  await page.click('.cta-btn.editar-academia');
   await page.waitForTimeout(400);
 }
 

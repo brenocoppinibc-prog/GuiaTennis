@@ -125,7 +125,7 @@ const { abrir, ok, irParte, salvarFicha } = require('./harness');
   // selecionar entre aula ou locação, pelo menos um").
   ({ browser, page } = await abrir({ academia: 'a1', q: 'parceiros/ficha' }));
   await page.waitForTimeout(400);
-  await page.click('.editar-academia');
+  await page.click('.cta-btn.editar-academia');
   await page.waitForTimeout(400);
   await irParte(page, 'modalidades');
   await page.click('[data-reg-mod="aulas_proprias"]');

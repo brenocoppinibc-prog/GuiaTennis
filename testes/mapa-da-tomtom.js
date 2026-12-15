@@ -12,7 +12,7 @@ function tomtom(pedidos, { quadros = 200 } = {}) {
   return route => {
     const u = route.request().url();
     pedidos.push(u);
-    if (u.includes('/map/1/tile/')) return quadros === 200 ? route.fulfill({ contentType: 'image/png', body: PNG }) : route.fulfill({ status: quadros, body: '' });
+    if (u.includes('/maps/orbis/display/raster/tile/')) return quadros === 200 ? route.fulfill({ contentType: 'image/png', body: PNG }) : route.fulfill({ status: quadros, body: '' });
     return route.abort();
   };
 }
@@ -20,7 +20,7 @@ const tela = (page, id = '#map') => page.evaluate(id => {
   const quadros = [...document.querySelectorAll(id + ' .leaflet-tile')].map(i => i.src);
   return {
     quadros: quadros.length,
-    tomtom: quadros.filter(s => s.includes('api.tomtom.com/map/1/tile/basic/main/')).length,
+    tomtom: quadros.filter(s => s.includes('api.tomtom.com/maps/orbis/display/raster/tile/')).length,
     exemplo: quadros[quadros.length - 1] || '',
     credito: document.querySelector(id + ' .leaflet-control-attribution')?.innerText || '',
   };
@@ -45,9 +45,9 @@ const tela = (page, id = '#map') => page.evaluate(id => {
   r = await tela(page);
   const q = new URL(r.exemplo.replace(/^.*?(https:)/, '$1') || 'https://x/').searchParams;
   ok(r.quadros > 0 && r.tomtom === r.quadros && outros.length === 0, 'todos os quadros vêm da TomTom, sem baixar os do OpenStreetMap — ' + r.tomtom + '/' + r.quadros + ', ' + outros.length + ' de fora');
-  ok(q.get('key') === 'chave-teste-123456' && q.get('language') === 'pt-BR', 'com a chave e os nomes em português — ' + r.exemplo.slice(0, 120));
+  ok(q.get('key') === 'chave-teste-123456' && q.get('apiVersion') === '2' && q.get('style') === 'street-light', 'o Orbis, com a chave e o estilo de poucos ícones — ' + r.exemplo.slice(0, 140));
   ok(q.get('tileSize') === '256', 'tela comum: o quadro de 256 pontos');
-  ok(new RegExp('© 1992–' + new Date().getFullYear() + ' TomTom').test(r.credito) && !r.credito.includes('OpenStreetMap'), 'o crédito da TomTom no canto — ' + r.credito);
+  ok(r.credito.includes('© TomTom · © colaboradores do OpenStreetMap') && !r.credito.includes('CARTO'), 'o crédito que a TomTom pede no canto — ' + r.credito);
   // O crédito acima do botão "Ver lista", sem nada por cima.
   const tampa = await page.evaluate(() => {
     const c = document.querySelector('#map .leaflet-control-attribution').getBoundingClientRect();

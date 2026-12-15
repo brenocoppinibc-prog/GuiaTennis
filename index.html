@@ -1144,6 +1144,10 @@
   .mapwrap { position: relative; z-index: 0; height: calc(100vh - 98px); height: calc(100dvh - 98px); min-height: 380px; border-top: 1px solid var(--border); background: var(--bg-alt); }
   .map { width: 100%; height: 100%; }
   .leaflet-container { font-family: var(--fonte-texto); background: var(--bg-alt); }
+  .leaflet-left .mapa-logo-google { margin: 0 0 4px 6px; pointer-events: none; }
+  .mapa-logo-google img { display: block; width: 66px; height: 26px; }
+  /* O logo e o crédito acima do botão "Ver lista", sem nada por cima (regra 360). */
+  .mapwrap .leaflet-bottom { bottom: 44px; }
   .pin { display: inline-block; transform: translate(-50%, -100%); background: var(--green); color: #fff; border: 2px solid #fff; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
   .pin.on { background: var(--gold); color: var(--green-dark); }
   .pin-me { display: block; transform: translate(-50%, -50%); width: 16px; height: 16px; border-radius: 999px; background: #fff; border: 4px solid var(--green); box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
@@ -7070,16 +7074,122 @@ async function reverseGeocode(lat, lng) {
 // os mesmos dados, e não fica cinza.
 const MAPA_OSM = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
 const MAPA_RESERVA = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png";
+const CREDITO_OSM = "© colaboradores do OpenStreetMap";
+const CREDITO_RESERVA = "© colaboradores do OpenStreetMap · © CARTO";
+
+// Regra 360: o mapa do Google ("esse mapa não é muito bom, conseguimos acesso a
+// um mais atualizado em SP"), o mesmo do Airbnb, do iFood e do QuintoAndar: rua
+// nova, condomínio e comércio de SP aparecem antes que no OpenStreetMap. Vem da
+// Map Tiles API em quadros, no mesmo Leaflet: os alfinetes, o cartão e a busca
+// não mudam. A chave é a GOOGLE_MAPS_KEY da Netlify, que o scripts/montar.mjs
+// põe aqui; ela só abre no guiatennis.com.br e nas prévias, e a cota diária do
+// Google para antes da franquia grátis. Sem chave, sem sessão ou passando da
+// cota, o mapa fica no OpenStreetMap e, se esse falhar, na CARTO (regra 280).
+const CHAVE_DO_MAPA = window.__chaveDoMapa || "";
+const SESSAO_DO_MAPA = "gt_mapa_google";
+const LOGO_DO_GOOGLE = "/mapa-google.png";
+const altaDefinicao = () => (window.devicePixelRatio || 1) > 1;
+let __sessaoDoGoogle = null;
+function sessaoGuardada() {
+  if (!CHAVE_DO_MAPA) return null;
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSAO_DO_MAPA) || "null");
+    // Uma hora de folga antes de vencer (a sessão dura cerca de duas semanas).
+    if (s && s.session && s.chave === CHAVE_DO_MAPA.slice(-6) && s.alta === altaDefinicao() && s.ate > Date.now() + 3600e3) return s.session;
+  } catch (e) {}
+  return null;
+}
+function sessaoDoGoogle() {
+  if (!CHAVE_DO_MAPA) return Promise.resolve(null);
+  const guardada = sessaoGuardada();
+  if (guardada) return Promise.resolve(guardada);
+  if (__sessaoDoGoogle) return __sessaoDoGoogle;
+  const alta = altaDefinicao();
+  __sessaoDoGoogle = fetch("https://tile.googleapis.com/v1/createSession?key=" + encodeURIComponent(CHAVE_DO_MAPA), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    // Sem os comércios do Google: os alfinetes das academias ficam sozinhos,
+    // como no mapa do Airbnb. Ruas, parques e estações continuam.
+    body: JSON.stringify({ mapType: "roadmap", language: "pt-BR", region: "BR",
+      ...(alta ? { scale: "scaleFactor2x", highDpi: true } : {}),
+      styles: [{ featureType: "poi.business", stylers: [{ visibility: "off" }] }] }),
+  }).then(r => (r.ok ? r.json() : null)).then(d => {
+    if (!d || !d.session) { __sessaoDoGoogle = null; return null; }
+    try { localStorage.setItem(SESSAO_DO_MAPA, JSON.stringify({ session: d.session, ate: Number(d.expiry) * 1000, chave: CHAVE_DO_MAPA.slice(-6), alta })); } catch (e) {}
+    return d.session;
+  }).catch(() => { __sessaoDoGoogle = null; return null; });
+  return __sessaoDoGoogle;
+}
+const quadrosDoGoogle = sessao => "https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=" + encodeURIComponent(sessao) + "&key=" + encodeURIComponent(CHAVE_DO_MAPA);
+
+// O crédito do mapa no canto, trocado também no mapa já aberto.
+function creditoDoMapa(camada, texto) {
+  const antes = camada.options && camada.options.attribution;
+  if (camada.options) camada.options.attribution = texto;
+  const controle = camada._map && camada._map.attributionControl;
+  if (controle && antes !== texto) { if (antes) controle.removeAttribution(antes); controle.addAttribution(texto); }
+}
+// O logo do Google no canto de baixo, à esquerda (exigido pelo Google com os
+// quadros dele), longe do crédito, que fica à direita.
+function logoDoGoogle(mapa, mostrar) {
+  if (!mapa || !L.control) return;
+  if (!mostrar) { if (mapa.__logoGoogle) { mapa.removeControl(mapa.__logoGoogle); mapa.__logoGoogle = null; } return; }
+  if (mapa.__logoGoogle) return;
+  const logo = L.control({ position: "bottomleft" });
+  logo.onAdd = () => { const d = L.DomUtil.create("div", "mapa-logo-google"); d.innerHTML = `<img src="${LOGO_DO_GOOGLE}" alt="Google" width="66" height="26">`; return d; };
+  mapa.__logoGoogle = logo.addTo(mapa);
+}
+// O texto do crédito vem do Google, conforme o pedaço do mapa na tela; um
+// pedido por zoom e região, só depois que o mapa para de mexer.
+function creditoDoGoogle(camada, sessao) {
+  const mapa = camada._map;
+  if (!mapa || !mapa.getBounds) return;
+  let q;
+  try {
+    const b = mapa.getBounds(), z = Math.round(mapa.getZoom());
+    const c = b.getCenter(), chave = z + ":" + c.lat.toFixed(1) + ":" + c.lng.toFixed(1);
+    if (camada.__creditoDe === chave) return;
+    camada.__creditoDe = chave;
+    q = new URLSearchParams({ session: sessao, key: CHAVE_DO_MAPA, zoom: String(z),
+      north: b.getNorth().toFixed(5), south: b.getSouth().toFixed(5), east: b.getEast().toFixed(5), west: b.getWest().toFixed(5) });
+  } catch (e) { return; }
+  fetch("https://tile.googleapis.com/tile/v1/viewport?" + q).then(r => (r.ok ? r.json() : null)).then(d => {
+    if (d && d.copyright && camada.__fonte === "google") creditoDoMapa(camada, d.copyright);
+  }).catch(() => {});
+}
+
 function camadaDoMapa(opcoes) {
-  const camada = L.tileLayer(MAPA_OSM, opcoes);
-  let erros = 0, trocou = false;
+  const guardada = sessaoGuardada();
+  const camada = L.tileLayer(guardada ? quadrosDoGoogle(guardada) : MAPA_OSM, { ...opcoes, attribution: guardada ? "© Google" : (opcoes.attribution || CREDITO_OSM) });
+  let erros = 0, sessao = guardada, espera = null;
+  camada.__fonte = guardada ? "google" : "osm";
+  const acompanhar = () => { clearTimeout(espera); espera = setTimeout(() => { if (camada.__fonte === "google") creditoDoGoogle(camada, sessao); }, 400); };
+  const usarGoogle = s => {
+    sessao = s; erros = 0; camada.__fonte = "google";
+    camada.setUrl(quadrosDoGoogle(s));
+    creditoDoMapa(camada, "© Google");
+    logoDoGoogle(camada._map, true);
+    acompanhar();
+  };
+  camada.on("add", () => {
+    const mapa = camada._map;
+    logoDoGoogle(mapa, camada.__fonte === "google");
+    if (mapa && mapa.on) mapa.on("moveend", acompanhar);
+    acompanhar();
+  });
+  camada.on("remove", () => { const mapa = camada._map; if (mapa && mapa.off) mapa.off("moveend", acompanhar); });
   camada.on("tileerror", () => {
     erros += 1;
-    if (trocou || erros < 3) return;
-    trocou = true;
+    if (camada.__fonte === "carto" || erros < 3) return;
+    // Os quadros do Google falharam (passou da cota do dia, a sessão venceu ou
+    // a chave não abre neste endereço): esquece a sessão e vai para a CARTO.
+    if (camada.__fonte === "google") { try { localStorage.removeItem(SESSAO_DO_MAPA); } catch (e) {} }
+    camada.__fonte = "carto";
     camada.setUrl(MAPA_RESERVA);
-    if (camada.options) camada.options.attribution = "© colaboradores do OpenStreetMap · © CARTO";
+    creditoDoMapa(camada, CREDITO_RESERVA);
+    logoDoGoogle(camada._map, false);
   });
+  if (!guardada && CHAVE_DO_MAPA) sessaoDoGoogle().then(s => { if (s && camada.__fonte === "osm") usarGoogle(s); });
   return camada;
 }
 
@@ -11696,6 +11806,9 @@ let __leaflet = null;
 function carregarLeaflet() {
   if (window.L) return Promise.resolve(true);
   if (__leaflet) return __leaflet;
+  // A sessão do mapa do Google (regra 360) junto com o Leaflet: quando o mapa
+  // abre, ela já está pronta e os quadros vêm direto do Google.
+  sessaoDoGoogle();
   __leaflet = new Promise(ok => {
     const css = document.createElement("link");
     css.rel = "stylesheet"; css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";

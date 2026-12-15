@@ -24,6 +24,13 @@ for (const nome of readdirSync(RAIZ)) {
 
 let html = readFileSync(join(RAIZ, "index.html"), "utf8");
 
+// A chave do mapa do Google (regra 360): GOOGLE_MAPS_KEY nas variáveis da
+// Netlify. É uma chave de navegador, presa ao endereço do site e à Map Tiles
+// API; sem ela, o mapa segue no OpenStreetMap.
+const MARCA_DA_CHAVE = 'const CHAVE_DO_MAPA = window.__chaveDoMapa || "";';
+if (!html.includes(MARCA_DA_CHAVE)) throw new Error("Não achei a chave do mapa no index.html.");
+html = html.replace(MARCA_DA_CHAVE, `const CHAVE_DO_MAPA = ${JSON.stringify((process.env.GOOGLE_MAPS_KEY || "").trim())};`);
+
 // O <script> principal (o maior sem src nem type) vira app.<hash>.js, no mesmo
 // lugar da página: roda na mesma ordem de antes.
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];

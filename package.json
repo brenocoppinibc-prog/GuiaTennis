@@ -8,5 +8,8 @@
   "dependencies": {
     "node-forge": "1.4.4",
     "terser": "5.36.0"
+  },
+  "devDependencies": {
+    "leaflet": "1.9.4"
   }
 }

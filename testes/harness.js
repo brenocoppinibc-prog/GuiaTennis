@@ -85,6 +85,10 @@ async function abrir(opts = {}) {
     // O pré-lançamento (26/11/2026) só aparece com opts.preLancamento: nos testes com opts.host, o código
     // já está liberado, como no navegador de quem recebeu o convite.
     if (!o.preLancamento) { try { localStorage.setItem('guiatennis_acesso_antecipado_v1', '1'); } catch (e) {} }
+    // O mapa do Google (regra 360): opts.chaveDoMapa faz o papel da
+    // GOOGLE_MAPS_KEY e opts.sessaoDoMapa, da sessão guardada de outra visita.
+    if (o.chaveDoMapa) window.__chaveDoMapa = o.chaveDoMapa;
+    if (o.sessaoDoMapa) { try { localStorage.setItem('gt_mapa_google', JSON.stringify(o.sessaoDoMapa)); } catch (e) {} }
   }, opts);
   // opts.host abre o site num endereço de verdade (o de teste do Netlify, por
   // exemplo) e opts.trocar mexe no index.html antes de servir.
@@ -106,8 +110,17 @@ async function abrir(opts = {}) {
     if (SITE && /\/app\.[a-f0-9]+\.js$/.test(u)) return route.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(SITE, u.split('/').pop()), 'utf8') });
     // Os prints da página do pré-lançamento (26/11/2026).
     if (u.startsWith(base + 'lancamento/')) return route.fulfill({ contentType: 'image/jpeg', body: fs.readFileSync(path.join(DIR, '..', 'lancamento', u.split('/').pop())) });
+    if (u === base + 'mapa-google.png') return route.fulfill({ contentType: 'image/png', body: fs.readFileSync(path.join(DIR, '..', 'mapa-google.png')) });
     if (u.startsWith(base)) return route.fulfill({ contentType: 'text/html', body: pagina });
     if (u.includes('supabase-js')) return route.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(DIR, 'mock.js'), 'utf8') });
+    // opts.leafletDeVerdade: o Leaflet de verdade (node_modules/leaflet), para ver
+    // os quadros, o crédito e o logo do mapa (regra 360); opts.google(route)
+    // responde a sessão, os quadros e o crédito do Google.
+    if (opts.leafletDeVerdade && u.includes('leaflet') && /\.(js|css)$/.test(u)) {
+      const css = u.endsWith('.css');
+      return route.fulfill({ contentType: css ? 'text/css' : 'application/javascript', body: fs.readFileSync(require.resolve('leaflet/dist/' + (css ? 'leaflet.css' : 'leaflet.js')), 'utf8') });
+    }
+    if (opts.google && u.includes('tile.googleapis.com')) return opts.google(route);
     if (u.includes('leaflet') && u.endsWith('.js')) return route.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(DIR, 'leaflet-stub.js'), 'utf8') });
     // opts.overpass: resposta fixa do OpenStreetMap (lista do mapa no painel)
     if (opts.overpass && u.includes('overpass')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify(opts.overpass) });

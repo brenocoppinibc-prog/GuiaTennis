@@ -27,12 +27,15 @@ const { abrir, ok } = require('./harness');
     const c = state.allCourts.find(x => x.id === 'a1');
     const original = navigator.userAgent;
     const como = (ua) => { Object.defineProperty(navigator, 'userAgent', { get: () => ua, configurable: true }); return linkComoChegar(c); };
-    const res = { android: como('Mozilla/5.0 (Linux; Android 14; Pixel 8)'), iphone: como('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'), sem: (() => { Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (Linux; Android 14)', configurable: true }); return linkComoChegar({ ...c, lat: null, lng: null }); })() };
+    const res = { android: como('Mozilla/5.0 (Linux; Android 14; Pixel 8)'), iphone: como('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'), sem: (() => { Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (Linux; Android 14)', configurable: true }); return linkComoChegar({ ...c, lat: null, lng: null }); })(),
+      semNumero: (() => { Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (Linux; Android 14)', configurable: true }); return linkComoChegar({ ...c, numero: '' }); })() };
     const r = res;
     Object.defineProperty(navigator, 'userAgent', { get: () => original, configurable: true });
     return r;
   });
-  ok(/^geo:-?\d+(\.\d+)?,-?\d+(\.\d+)?\?q=-?\d+(\.\d+)?,-?\d+(\.\d+)?\(S%C3%B3%20Aula%20Tennis\)$/.test(celular.android), 'no Android, o link "geo:" faz o celular oferecer os aplicativos de mapa — ' + celular.android);
+  // Regra 365: com a rua e o número, o destino é o endereço (o aplicativo de mapas acha a porta); sem o número, o ponto.
+  ok(celular.android === 'geo:0,0?q=Rua%20A%2C%201%2C%20Pinheiros%2C%20S%C3%A3o%20Paulo', 'no Android, o link "geo:" com o endereço e o número faz o celular oferecer os aplicativos de mapa — ' + celular.android);
+  ok(/^geo:-?\d+(\.\d+)?,-?\d+(\.\d+)?\?q=-?\d+(\.\d+)?,-?\d+(\.\d+)?\(S%C3%B3%20Aula%20Tennis\)$/.test(celular.semNumero), 'sem o número da porta, vai o ponto do mapa — ' + celular.semNumero);
   ok(celular.iphone.startsWith('https://maps.apple.com/?daddr='), 'no iPhone, abre o Mapas do aparelho — ' + celular.iphone);
   ok(celular.sem.startsWith('geo:0,0?q=') && celular.sem.length > 12, 'sem ponto no mapa, o celular procura pelo endereço — ' + celular.sem);
   // Um filtro que esconderia a academia sai.

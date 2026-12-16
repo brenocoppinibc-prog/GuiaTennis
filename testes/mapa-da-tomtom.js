@@ -23,6 +23,7 @@ const tela = (page, id = '#map') => page.evaluate(id => {
     tomtom: quadros.filter(s => s.includes('api.tomtom.com/maps/orbis/display/raster/tile/')).length,
     exemplo: quadros[quadros.length - 1] || '',
     credito: document.querySelector(id + ' .leaflet-control-attribution')?.innerText || '',
+    linkOsm: document.querySelector(id + ' .leaflet-control-attribution a[href="https://www.openstreetmap.org/copyright"]')?.textContent || '',
   };
 }, id);
 
@@ -48,6 +49,7 @@ const tela = (page, id = '#map') => page.evaluate(id => {
   ok(q.get('key') === 'chave-teste-123456' && q.get('apiVersion') === '2' && q.get('style') === 'street-light', 'o Orbis, com a chave e o estilo de poucos ícones — ' + r.exemplo.slice(0, 140));
   ok(q.get('tileSize') === '256', 'tela comum: o quadro de 256 pontos');
   ok(r.credito.includes('© TomTom · © colaboradores do OpenStreetMap') && !r.credito.includes('CARTO'), 'o crédito que a TomTom pede no canto — ' + r.credito);
+  ok(r.linkOsm === 'colaboradores do OpenStreetMap', 'regra 361: "colaboradores do OpenStreetMap" leva à página de direitos (licença ODbL)');
   // O crédito acima do botão "Ver lista", sem nada por cima.
   const tampa = await page.evaluate(() => {
     const c = document.querySelector('#map .leaflet-control-attribution').getBoundingClientRect();
@@ -71,6 +73,6 @@ const tela = (page, id = '#map') => page.evaluate(id => {
   await page.waitForTimeout(2500);
   r = await tela(page);
   ok(r.quadros > 0 && r.tomtom === 0 && r.exemplo.includes('cartocdn'), 'quadros da TomTom recusados: o mapa vai para a CARTO — ' + r.exemplo.slice(0, 60));
-  ok(r.credito.includes('CARTO') && !r.credito.includes('TomTom'), 'sai o crédito da TomTom e entra o da CARTO — ' + r.credito);
+  ok(r.credito.includes('CARTO') && !r.credito.includes('TomTom') && r.linkOsm === 'colaboradores do OpenStreetMap', 'sai o crédito da TomTom e entra o da CARTO, com o link do OpenStreetMap — ' + r.credito);
   await browser.close();
 })();

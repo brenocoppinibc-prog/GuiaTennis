@@ -59,7 +59,9 @@ const texto = (page, sel) => page.evaluate((sel) => (document.querySelector(sel)
   await salvarFicha(page);
   await page.waitForTimeout(300);
   await page.click('[data-reg-plano="premium"]');
-  await page.waitForTimeout(900);
+  // Regra 363: sem o ponto conferido, o envio procura a rua no mapa (um pedido por segundo).
+  await page.waitForFunction(() => window.__db.academias.some(a => a.name === 'Academia do Rui'), null, { timeout: 9000 }).catch(() => {});
+  await page.waitForTimeout(300);
   const fim = await page.evaluate(() => ({
     academia: window.__db.academias.find(a => a.name === 'Academia do Rui'),
     pedido: window.__db.pedidos_de_plano.map(p => p.plano + ':' + p.onde + ':' + p.user_id).join(),

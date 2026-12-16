@@ -1129,6 +1129,14 @@
   /* ---- barra de busca no formato do Trivago ---- */
   .searchcard { border: 1px solid var(--border); border-radius: 16px; background: var(--card); overflow: hidden; margin-top: 18px; box-shadow: var(--shadow); }
   .sc-row { display: flex; align-items: center; gap: 12px; padding: 9px 14px; border-bottom: 1px solid var(--border); }
+  .sc-sugestoes { border-bottom: 1px solid var(--border); padding: 4px 0; }
+  .sc-sugestoes[hidden] { display: none; }
+  .sc-sug { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 14px; background: none; border: 0; text-align: left; font-family: inherit; color: var(--text); cursor: pointer; }
+  .sc-sug:hover, .sc-sug.marcada { background: var(--bg); }
+  .sc-sug-ic { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 8px; background: var(--bg-alt); }
+  .sc-sug-txt { display: flex; flex-direction: column; min-width: 0; }
+  .sc-sug-t { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sc-sug-s { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sc-icon { flex-shrink: 0; display: flex; }
   .sc-field { flex: 1; min-width: 0; }
   .sc-label { font-size: 12px; color: var(--muted); line-height: 1.2; }
@@ -2123,6 +2131,7 @@
   .rodape-faixa .rodape-faixa-copy { margin-top: 6px; font-size: 13px; color: rgba(255,255,255,0.68); }
   .rodape-faixa .rodape-faixa-legal { margin-top: 10px; display: grid; gap: 2px; }
   .rodape-faixa .rodape-faixa-legal .rodape-faixa-copy { margin-top: 0; font-size: 12px; line-height: 1.5; }
+  .rodape-faixa .rodape-faixa-copy a { color: inherit; }
   .rodape-faixa .rodape-faixa-legal span { white-space: nowrap; }
   .rodape-faixa .rodape-faixa-empresa { color: rgba(255,255,255,0.6); }
   /* Regra 301: o cartão no próprio site, numa folha por cima da página. */
@@ -3647,6 +3656,7 @@
   .stat-lbl { text-transform: none; letter-spacing: 0; font-size: 13px; margin-top: 4px; }
   /* Regra 279: uma bolinha girando só (a do botão de buscar); o alvo fica parado. */
   .sc-locate:disabled { opacity: 0.5; cursor: default; }
+  .sc-locate.sc-locate-buscar { background: var(--green); border-color: var(--green); }
   /* Regra 280: os atalhos para o mapa quando a lista de lugares não carrega. */
   .ht-poi-fora { margin: 10px 0 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
   .ht-poi-fora a { color: var(--green); font-weight: 600; }
@@ -6800,10 +6810,30 @@ try { const idc = new URLSearchParams(location.search).get("chat"); if (/^[A-Za-
 
 // ---------- geocoding (real network calls) ----------
 
+// ---------- a busca do endereço sem travar (regra 363) ----------
+// "não está funcionando ainda a busca pelo endereço e ele não encontra a rua
+// certa com o cep e número o site fica travado": todo pedido a um serviço de
+// fora tem prazo (o celular não fica em "Procurando…" para sempre) e o
+// Nominatim recebe no máximo um pedido por segundo, como pede a regra de uso
+// dele (mais que isso, ele demora ou recusa).
+const PRAZO_DO_PEDIDO_MS = 6000;
+async function pedirComPrazo(url, opcoes, ms) {
+  const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+  const relogio = ctrl ? setTimeout(() => ctrl.abort(), ms || PRAZO_DO_PEDIDO_MS) : null;
+  try { return await fetch(url, ctrl ? { ...(opcoes || {}), signal: ctrl.signal } : opcoes); }
+  finally { if (relogio) clearTimeout(relogio); }
+}
+let __vezDoNominatim = 0;
+function vezDoNominatim() {
+  const agora = Date.now(), vez = Math.max(agora, __vezDoNominatim + 1100);
+  __vezDoNominatim = vez;
+  return vez > agora ? new Promise(r => setTimeout(r, vez - agora)) : Promise.resolve();
+}
+
 async function fetchViaCep(rawCep) {
   const cep = rawCep.replace(/\D/g, "");
   if (cep.length !== 8) throw new Error("CEP precisa ter 8 dígitos.");
-  const viaCepRes = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
+  const viaCepRes = await pedirComPrazo(`https://viacep.com.br/ws/${cep}/json/`, undefined, 5000);
   if (!viaCepRes.ok) throw new Error("Não foi possível consultar esse CEP.");
   const viaCepData = await viaCepRes.json();
   if (viaCepData.erro) throw new Error("CEP não encontrado.");
@@ -6814,14 +6844,14 @@ function stripAccents(str) {
   return (str || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
-async function geocodeCep(rawCep) {
+async function geocodeCep(rawCep, comTomTom) {
   const cep = rawCep.replace(/\D/g, "");
   if (cep.length !== 8) throw new Error("CEP precisa ter 8 dígitos.");
 
   // Fonte principal: devolve a coordenada já ligada diretamente ao CEP (base IBGE),
   // mais confiável que tentar geocodificar o endereço por texto.
   try {
-    const res = await fetch(`https://cep.awesomeapi.com.br/json/${cep}`);
+    const res = await pedirComPrazo(`https://cep.awesomeapi.com.br/json/${cep}`, undefined, 5000);
     if (res.ok) {
       const data = await res.json();
       if (data && data.lat && data.lng) {
@@ -6843,6 +6873,11 @@ async function geocodeCep(rawCep) {
   const bairro = viaCepData.bairro || "";
   const cidade = viaCepData.localidade;
   const uf = viaCepData.uf;
+  // Regra 364: na busca dos jogadores e na do painel, a rua do CEP pela TomTom.
+  if (comTomTom && logradouro && cidade) {
+    const t = await lugarNaTomTom(`${logradouro}, ${bairro ? bairro + ", " : ""}${cidade}`, { cidade, lugar: logradouro });
+    if (t) return { ...t, bairro: bairro || cidade, cidade, uf, approximate: false };
+  }
 
   const attempts = [
     `${logradouro}, ${bairro}, ${cidade}, ${uf}, Brasil`,
@@ -6872,13 +6907,85 @@ async function geocodeCep(rawCep) {
 // costuma devolver o meio da rua antes da casa. Entre os 5 primeiros
 // resultados, vale o que tem o mesmo número; sem ele, o primeiro, e "exato"
 // diz qual foi.
+// Regra 362: o número da porta sem a letra ("770A", "770-B" e "nº 770" são o
+// 770; "s/n" fica sem número), dos dois lados da comparação.
+function numeroDaPorta(n) { const m = String(n || "").match(/\d{1,5}/); return m ? m[0] : ""; }
+// "Av do Jangadeiro" é a "Avenida do Jangadeiro" do mapa: a abreviação do tipo
+// da rua por extenso, que é como o mapa conhece a rua.
+const TIPOS_DE_RUA = { av: "Avenida", r: "Rua", al: "Alameda", pca: "Praça", pc: "Praça", est: "Estrada", estr: "Estrada", rod: "Rodovia", tv: "Travessa", trav: "Travessa", lgo: "Largo", vl: "Viela" };
+function ruaPorExtenso(rua) {
+  const r = String(rua || "").trim().replace(/\s+/g, " ");
+  const m = r.match(/^([^\s.]{1,5})\.?\s+(.+)$/);
+  const tipo = m && TIPOS_DE_RUA[nomeDeLugar(m[1])];
+  return tipo ? tipo + " " + m[2] : r;
+}
+// Regra 363: a mesma rua escrita de outro jeito ("Av Jangadeiro" e "Avenida do
+// Jangadeiro", "R. Dr. Arnaldo" e "Rua Doutor Arnaldo"): as palavras do nome,
+// com os títulos por extenso e sem "de", "do", "da"; vale quando as palavras de
+// um nome estão todas no outro.
+const ABREVIACOES_DA_RUA = { dr: "doutor", dra: "doutora", prof: "professor", profa: "professora", eng: "engenheiro", gen: "general",
+  cel: "coronel", cap: "capitao", ten: "tenente", mal: "marechal", pres: "presidente", dep: "deputado", sen: "senador", ver: "vereador",
+  gov: "governador", des: "desembargador", min: "ministro", alm: "almirante", brig: "brigadeiro", cons: "conselheiro", sto: "santo",
+  sta: "santa", s: "sao", sr: "senhor", sra: "senhora", n: "nossa", pe: "padre", fr: "frei", mons: "monsenhor", jd: "jardim", pq: "parque" };
+const TIPOS_POR_EXTENSO = ["rua", "avenida", "alameda", "praca", "estrada", "rodovia", "travessa", "largo", "viela"];
+const SOLTAS_DA_RUA = ["de", "do", "da", "dos", "das", "e"];
+function palavrasDaRua(rua) {
+  const p = nomeDeLugar(ruaPorExtenso(rua)).replace(/[.,;:'"()ºª°-]/g, " ").split(" ").filter(Boolean);
+  if (p.length > 1 && TIPOS_POR_EXTENSO.includes(p[0])) p.shift();
+  return p.map(x => ABREVIACOES_DA_RUA[x] || x).filter(x => !SOLTAS_DA_RUA.includes(x));
+}
+const tipoDaRua = (rua) => { const p = nomeDeLugar(ruaPorExtenso(rua)).split(" "); return p.length > 1 && TIPOS_POR_EXTENSO.includes(p[0]) ? p[0] : ""; };
+// comTipo: no mapa, "Rua Jangadeiro" e "Avenida do Jangadeiro" são ruas
+// diferentes; com o CEP, o tipo escrito errado não importa (o CEP confirma).
+function mesmaRua(a, b, comTipo) {
+  const pa = palavrasDaRua(a), pb = palavrasDaRua(b);
+  if (!pa.length || !pb.length) return false;
+  if (comTipo && tipoDaRua(a) && tipoDaRua(b) && tipoDaRua(a) !== tipoDaRua(b)) return false;
+  if (pa.join(" ") === pb.join(" ")) return true; // "Rua A", "Rua 10": nome curto, mas igual
+  const [menor, maior] = pa.length <= pb.length ? [pa, pb] : [pb, pa];
+  return menor.join("").length >= 3 && menor.every(x => maior.includes(x));
+}
+// Quanto o CEP do trecho do mapa se parece com o digitado: os dígitos iguais
+// do começo (o CEP vai da região para a rua) e, empatando, a diferença.
+function pertoDoCep(postcode, cep) {
+  const p = String(postcode || "").replace(/\D/g, "");
+  if (p.length !== 8 || String(cep || "").length !== 8) return [0, Infinity];
+  let n = 0;
+  while (n < 8 && p[n] === cep[n]) n++;
+  return [n, Math.abs(Number(p) - Number(cep))];
+}
+// A avenida longa vem do mapa em pedaços, cada um com o seu CEP: fica o
+// trecho do CEP digitado e, empatando, o do bairro.
+function melhorTrecho(trechos, bairro, cep) {
+  return trechos.map((d, i) => ({ d, i, c: pertoDoCep(d.address && d.address.postcode, cep), b: bairro && estaNoLugar(d, bairro) ? 1 : 0 }))
+    .sort((x, y) => (y.c[0] - x.c[0]) || (y.b - x.b) || (x.c[1] - y.c[1]) || (x.i - y.i))[0].d;
+}
+// A busca por campos do Nominatim (a rua com o número, e a cidade à parte):
+// acha a porta quando o mapa tem o número e, quando não tem, os trechos da rua.
+async function buscaDaRua(rua, numero, cidade) {
+  const q = new URLSearchParams({ format: "json", addressdetails: "1", countrycodes: "br", limit: "10", street: (numero ? numero + " " : "") + rua, city: cidade });
+  const res = await pedirComPrazo("https://nominatim.openstreetmap.org/search?" + q, { headers: { "Accept": "application/json" } });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return Array.isArray(data) ? data : [];
+}
+// A mesma busca pelo texto inteiro, para quando a busca por campos não acha.
+async function buscaPeloTexto(q) {
+  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&addressdetails=1&countrycodes=br&q=${encodeURIComponent(q)}`;
+  const res = await pedirComPrazo(url, { headers: { "Accept": "application/json" } });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return Array.isArray(data) ? data : [];
+}
+const temONumero = (d, n) => !!n && !!(d && d.address) && String(d.address.house_number || "").split(/[;,]/).some(x => numeroDaPorta(x) === n);
+
 function numeroDoTexto(q) {
   const m = String(q || "").replace(/\b\d{5}-?\d{3}\b/g, "").match(/(?:^|[\s,])(\d{1,5})(?=[\s,]|$)/);
   return m ? m[1] : "";
 }
-async function geocodeAddress(query, numero, naCidade) {
+async function geocodeAddress(query, numero, naCidade, doGuia) {
   const url = `https://nominatim.openstreetmap.org/search?format=json&limit=${naCidade ? 10 : 5}&addressdetails=1&countrycodes=br&q=${encodeURIComponent(query)}`;
-  const res = await fetch(url, { headers: { "Accept": "application/json" } });
+  const res = await pedirComPrazo(url, { headers: { "Accept": "application/json" } });
   if (!res.ok) throw new Error("Não foi possível localizar esse endereço no mapa.");
   let data = await res.json();
   if (!data.length) throw new Error("Endereço não encontrado. Tente incluir bairro e cidade.");
@@ -6889,11 +6996,22 @@ async function geocodeAddress(query, numero, naCidade) {
     const doBairro = data.find(d => estaNoLugar(d, naCidade.lugar));
     if (doBairro) data = [doBairro, ...data.filter(d => d !== doBairro)];
   }
-  const n = String(numero !== undefined ? numero || "" : numeroDoTexto(query)).trim();
-  const daPorta = n ? data.find(d => d.address && String(d.address.house_number || "").split(/[;,]/).map(x => x.trim()).includes(n)) : null;
+  const n = numeroDaPorta(numero !== undefined ? numero || "" : numeroDoTexto(query));
+  // Regra 367, sem a TomTom: um nome solto ("Moema") fica no lugar com esse
+  // nome perto das academias do Guia, e a cidade homônima vira o "Procurar em".
+  if (doGuia && !n) {
+    const lugares = data.filter(d => nomeDeLugar(d.name) === nomeDeLugar(doGuia.nome) && (!doGuia.uf || ufDoOsm(d) === doGuia.uf))
+      .map(d => { const a = d.address || {}; return { lat: parseFloat(d.lat), lng: parseFloat(d.lon), nome: d.name, uf: ufDoOsm(d),
+        cidade: a.city || a.town || a.village || a.municipality || "", municipio: ["city", "town", "village", "municipality"].includes(d.addresstype) }; })
+      .filter(x => isFinite(x.lat) && isFinite(x.lng));
+    const e = escolherPeloGuia(lugares);
+    if (e) return { lat: e.escolhido.lat, lng: e.escolhido.lng, exato: false, outro: doGuia.uf ? "" : e.outro };
+  }
+  const daPorta = n ? data.find(d => temONumero(d, n)) : null;
   const d = daPorta || data[0];
   return { lat: parseFloat(d.lat), lng: parseFloat(d.lon), exato: !!daPorta };
 }
+const ufDoOsm = (d) => String(((d && d.address) || {})["ISO3166-2-lvl4"] || "").replace(/^BR-/, "").toUpperCase();
 
 // "Vila Suzana, São Paulo": o último pedaço é a cidade (pedido do Breno em
 // 27/10/2026: "não funcionou colocando bairro e cidade" — o mapa devolvia
@@ -6920,12 +7038,13 @@ function estaNoLugar(d, nome) {
 }
 async function geocodeNaCidade(lugar, cidade) {
   const base = "https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=br";
-  const rc = await fetch(`${base}&limit=5&city=${encodeURIComponent(cidade)}`, { headers: { "Accept": "application/json" } });
+  const rc = await pedirComPrazo(`${base}&limit=5&city=${encodeURIComponent(cidade)}`, { headers: { "Accept": "application/json" } });
   if (!rc.ok) throw new Error("Não foi possível localizar essa cidade no mapa.");
   const c = (await rc.json()).find(d => d.boundingbox && [d.address && (d.address.city || d.address.town || d.address.municipality), d.name].some(x => nomeDeLugar(x) === nomeDeLugar(cidade)));
   if (!c) throw new Error("Não achei essa cidade.");
   const [sul, norte, oeste, leste] = c.boundingbox.map(Number);
-  const rl = await fetch(`${base}&limit=10&bounded=1&viewbox=${oeste},${norte},${leste},${sul}&q=${encodeURIComponent(lugar)}`, { headers: { "Accept": "application/json" } });
+  await vezDoNominatim();
+  const rl = await pedirComPrazo(`${base}&limit=10&bounded=1&viewbox=${oeste},${norte},${leste},${sul}&q=${encodeURIComponent(lugar)}`, { headers: { "Accept": "application/json" } });
   if (!rl.ok) throw new Error("Não foi possível localizar esse lugar no mapa.");
   const lista = (await rl.json()).filter(d => estaNoLugar(d, cidade));
   const d = lista.find(x => estaNoLugar(x, lugar)) || lista[0];
@@ -7009,62 +7128,345 @@ function semCoordenada() {
     .filter(c => typeof c.lat !== "number" || typeof c.lng !== "number");
 }
 
+// Regra 363: no máximo quatro pedidos ao Nominatim, um por segundo, e a busca
+// inteira acaba em até ~15 segundos (antes eram até onze pedidos seguidos,
+// sem prazo). A rua escrita vale (regra 362); o CEP dá o nome oficial dela
+// quando é a mesma rua escrita de outro jeito, o trecho e, sem a rua no mapa,
+// o ponto.
+const TEMPO_DA_BUSCA_DO_PONTO_MS = 15000;
+// O resultado diz que é de outra cidade (o mapa às vezes devolve a rua de mesmo
+// nome no município vizinho mesmo com a cidade na busca).
+function deOutraCidade(d, cidade) {
+  const a = (d && d.address) || {};
+  return !!(a.city || a.town || a.municipality || a.village) && !estaNoLugar(d, cidade);
+}
 async function geocodeFormAddress(f) {
-  // Primeiro a porta: com rua e número, o ponto da casa vale mais que o
-  // centro do CEP (que pode cobrir a rua inteira).
-  if (String(f.address || "").trim() && String(f.numero || "").trim()) {
+  const inicio = Date.now(), temTempo = () => Date.now() - inicio < TEMPO_DA_BUSCA_DO_PONTO_MS;
+  let rua = ruaPorExtenso(f.address);
+  const numero = numeroDaPorta(f.numero);
+  const cidade = String(f.cidade || "").trim(), bairro = String(f.bairro || "").trim(), cep = String(f.cep || "").replace(/\D/g, "");
+  // "Av Jangadeiro" é a "Avenida do Jangadeiro" do CEP: com o nome oficial, o
+  // mapa acha. Se o CEP for de outra rua, fica a rua escrita.
+  if (rua && cep.length === 8) {
     try {
-      const g = await geocodeAddress(`${f.address}, ${f.numero}, ${f.cidade}, Brasil`, f.numero);
-      if (g.exato) return { ...g, approximate: false, grosso: false };
-    } catch (e) { /* segue para o CEP e o texto */ }
+      const doCep = await fetchViaCep(cep);
+      if (doCep.logradouro && mesmaRua(doCep.logradouro, rua)) rua = doCep.logradouro;
+    } catch (e) { /* segue com a rua escrita */ }
   }
-  // Depois o CEP, se a pessoa preencheu um
-  const cepDigits = (f.cep || "").replace(/\D/g, "");
-  if (cepDigits.length === 8) {
+  const ponto = (d, exato) => ({ lat: parseFloat(d.lat), lng: parseFloat(d.lon), exato: !!exato, approximate: false, grosso: false });
+  if (rua && cidade) {
+    let lista = [];
+    await vezDoNominatim();
+    try { lista = await buscaDaRua(rua, numero, cidade); } catch (e) { /* segue pelo texto */ }
+    const daRua = lista.filter(d => d.address && !deOutraCidade(d, cidade) && (!d.address.road || mesmaRua(d.address.road, rua, true)));
+    const porta = daRua.find(d => temONumero(d, numero));
+    if (porta) return ponto(porta, true);
+    let trechos = daRua.filter(d => d.address.road);
+    // A porta pelo texto inteiro (o mapa às vezes só acha assim), na mesma rua
+    // e na mesma cidade: o 770 da "Rua Jangadeiro" de outra cidade não vale.
+    if ((numero || !trechos.length) && temTempo()) {
+      let outra = [];
+      await vezDoNominatim();
+      try { outra = await buscaPeloTexto(`${rua}, ${numero ? numero + ", " : ""}${bairro && !numero ? bairro + ", " : ""}${cidade}, Brasil`); } catch (e) { /* segue */ }
+      const naRua = outra.filter(d => d.address && d.address.road && mesmaRua(d.address.road, rua, true) && estaNoLugar(d, cidade));
+      const p = naRua.find(d => temONumero(d, numero));
+      if (p) return ponto(p, true);
+      if (!trechos.length) trechos = naRua;
+    }
+    if (trechos.length) return ponto(melhorTrecho(trechos, bairro, cep), false);
+  }
+  // Sem a rua no mapa: o centro do CEP (o CEP pode ser de outra rua ou de outro
+  // trecho, por isso só agora).
+  if (cep.length === 8) {
     try {
-      const res = await fetch(`https://cep.awesomeapi.com.br/json/${cepDigits}`);
+      const res = await pedirComPrazo(`https://cep.awesomeapi.com.br/json/${cep}`, undefined, 5000);
       if (res.ok) {
         const data = await res.json();
-        if (data && data.lat && data.lng) return { lat: parseFloat(data.lat), lng: parseFloat(data.lng), approximate: false };
+        if (data && data.lat && data.lng) return { lat: parseFloat(data.lat), lng: parseFloat(data.lng), exato: false, approximate: true, grosso: false };
       }
-    } catch (e) { /* segue pras tentativas por texto */ }
+    } catch (e) { /* segue para o bairro */ }
   }
-
-  // Da mais exata para a mais genérica. O bairro atrapalha quando o mapa
-  // conhece o lugar por outro nome ("Vila Progredior" x "Morumbi"), por
-  // isso a rua com a cidade vem antes da rua com o bairro.
-  const temRua = !!(f.address || "").trim();
-  const attempts = [
-    temRua && { q: `${f.address}, ${f.numero}, ${f.cidade}, Brasil`, nivel: "rua" },
-    temRua && { q: `${f.address}, ${f.numero}, ${f.bairro}, ${f.cidade}, Brasil`, nivel: "rua" },
-    temRua && { q: `${stripAccents(f.address)}, ${f.numero}, ${stripAccents(f.cidade)}, Brasil`, nivel: "rua" },
-    temRua && { q: `${f.address}, ${f.cidade}, Brasil`, nivel: "rua" },
-    temRua && { q: `${f.address}, ${f.bairro}, ${f.cidade}, Brasil`, nivel: "rua" },
-    { q: `${f.bairro}, ${f.cidade}, Brasil`, nivel: "bairro" },
-    { q: `${stripAccents(f.bairro)}, ${stripAccents(f.cidade)}, Brasil`, nivel: "bairro" },
-    { q: `${f.cidade}, Brasil`, nivel: "cidade" },
-  ].filter(Boolean);
-  for (let i = 0; i < attempts.length; i++) {
-    if (!attempts[i].q.replace(/[,\s]|Brasil/g, "")) continue;
-    try {
-      const geo = await geocodeAddress(attempts[i].q);
-      // "grosso": só achou o bairro ou a cidade. Serve para a busca de quem
-      // procura, nunca para gravar como o lugar da academia.
-      return { ...geo, approximate: i >= 3, grosso: attempts[i].nivel !== "rua" };
-    } catch (e) { /* tenta a próxima, mais genérica */ }
+  // "grosso": só o bairro ou a cidade. Serve para abrir o mapa perto e a
+  // pessoa tocar na entrada; nunca é gravado como o lugar da academia.
+  for (const [q, nivel] of [[bairro && `${bairro}, ${cidade}, Brasil`, "bairro"], [cidade && `${cidade}, Brasil`, "cidade"]]) {
+    if (!q || !temTempo()) continue;
+    await vezDoNominatim();
+    try { return { ...(await geocodeAddress(q)), approximate: true, grosso: true, nivel }; } catch (e) { /* tenta a próxima */ }
   }
   throw new Error("Não foi possível localizar esse endereço. Confira o CEP, bairro e cidade.");
 }
 
 async function reverseGeocode(lat, lng) {
   const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`;
-  const res = await fetch(url, { headers: { "Accept": "application/json" } });
+  const res = await pedirComPrazo(url, { headers: { "Accept": "application/json" } });
   if (!res.ok) throw new Error("Não foi possível identificar seu endereço.");
   const data = await res.json();
   const a = data.address || {};
   const bairro = a.suburb || a.neighbourhood || a.city_district || a.village || "sua região";
   const cidade = a.city || a.town || a.municipality || "";
-  return { lat, lng, bairro, cidade, cep: (a.postcode || "").replace(/\D/g, "") };
+  return { lat, lng, bairro, cidade, cep: (a.postcode || "").replace(/\D/g, ""), osmLat: parseFloat(data.lat), osmLng: parseFloat(data.lon) };
+}
+
+// Regra 364: a busca de endereço também pela TomTom ("faça que onde procura
+// academias seja pelo tom tom tbm e todas as outras opções tbm"), o Geocoding
+// do Orbis, com a mesma chave do mapa (regra 360). Grátis até 20 mil buscas
+// por mês; passando disso, a TomTom só recusa e segue o OpenStreetMap, como
+// sem chave. Os termos dela (cláusula 11.4) proíbem guardar o que ela devolve:
+// o ponto da TomTom serve para a hora (a ordem por distância, abrir o mapa no
+// lugar certo) e o que vai para o banco ou para o aparelho vem do
+// OpenStreetMap ou do toque da pessoa.
+async function buscaNaTomTom(texto, tipos, opcoes = {}) {
+  if (!CHAVE_DO_MAPA || !String(texto || "").trim()) return [];
+  const q = new URLSearchParams({ query: texto, countryCodesIso2: "BR", maxResults: String(opcoes.maxResults || 5) });
+  if (tipos) q.set("types", tipos);
+  // Regra 367: "position" puxa os resultados para perto do ponto (longitude,latitude).
+  if (opcoes.position) q.set("position", opcoes.position);
+  try {
+    // A versão 2 só aceita a chave e a versão no cabeçalho, com o "Attributes"
+    // (a chave no endereço dá 401; conferido com a chave da prévia em 16/12).
+    const res = await pedirComPrazo("https://api.tomtom.com/maps/orbis/places/geocode?" + q, { headers: {
+      "Accept-Language": "pt-BR", "TomTom-Api-Key": CHAVE_DO_MAPA, "TomTom-Api-Version": "2", "Attributes": "results" } }, 5000);
+    if (!res.ok) return Object.assign([], { falhou: true });
+    const data = await res.json();
+    return (Array.isArray(data && data.results) ? data.results : [])
+      .filter(r => r && r.position && Array.isArray(r.position.coordinates) && isFinite(r.position.coordinates[0]) && isFinite(r.position.coordinates[1]))
+      .map(r => {
+        const a = r.address || {};
+        return { lat: +r.position.coordinates[1], lng: +r.position.coordinates[0], tipo: r.type || "", rua: a.street || "", numero: a.houseNumber || "",
+          cidade: a.municipality || "", nome: String(r.title || "").split(",")[0].trim(),
+          uf: String(a.countrySubdivisionCodeIso || "").replace(/^BR-/, "").toUpperCase(), municipio: r.type === "area" && r.areaType === "municipality" };
+      });
+  } catch (e) { return Object.assign([], { falhou: true }); }
+}
+// As palavras da rua digitada estão todas na rua achada: "Augusta" acha a Rua
+// Augusta; "Shopping Morumbi" não vira a Rua Morumbi (lugar, a TomTom não acha
+// por essa busca, e segue o OpenStreetMap).
+function ruaDigitadaEm(achada, digitada) {
+  const pa = palavrasDaRua(achada), pd = palavrasDaRua(String(digitada || "").replace(/\b\d+[a-z]?\b/gi, " "));
+  return !!pa.length && !!pd.length && pd.every(x => pa.includes(x)) && (pd.join("").length >= 3 || pd.join(" ") === pa.join(" "));
+}
+// Regra 367: o mesmo nome em mais de um lugar (16/12/2026: "pesquisaram
+// escrito Moema, só que era Moema aqui na cidade de São Paulo, e foi uma
+// Moema lá em Lagoa da Prata"). Duas buscas de "Moema" nesse dia caíram na
+// cidade de Moema, em Minas Gerais. Como no Google Maps e no Booking, a busca
+// puxa para perto de onde a pessoa está e de onde há academia no Guia, e a
+// cidade com o mesmo nome fica a um toque ("Procurar em Moema - MG", como o
+// "Pesquisar em vez disso" do Google).
+const CENTRO_DE_SAO_PAULO = { lat: -23.5505, lng: -46.6333 };
+function kmAteAcademia(lat, lng) {
+  let menor = Infinity;
+  for (const c of state.allCourts || []) {
+    const d = haversineKm(lat, lng, c.lat, c.lng);
+    if (d !== undefined && d < menor) menor = d;
+  }
+  return menor;
+}
+// Regra 368 ("se alguém tá buscando quadra em Moema, quer dizer que é de São
+// Paulo, se tá em São Paulo. Se tá no Rio, é Moema do Rio"): primeiro, de
+// onde a pessoa busca. A cidade aproximada da conexão (sem pedir permissão,
+// como o Google), senão a cidade das preferências; sem as duas, São Paulo,
+// onde está a maior parte do Guia.
+function ondeAPessoaEsta() {
+  return lerOndeAproximado() || pontoDaPreferencia(lerPreferencias()) || null;
+}
+function pontoParaOMesmoNome() {
+  return ondeAPessoaEsta() || CENTRO_DE_SAO_PAULO;
+}
+// "Moema - MG", "Moema/MG", "Moema, MG": o estado digitado. Só com espaço,
+// vale em maiúsculas ("Moema MG"): "Praca da Se" não é Sergipe.
+function ufDoTermo(termo) {
+  const t = String(termo || "");
+  const m = t.match(/^(.*\S)\s*[,\-\/]\s*([A-Za-z]{2})\s*$/) || t.match(/^(.*\S)\s+([A-Z]{2})\s*$/);
+  return m && UFS_DO_BRASIL.includes(m[2].toLowerCase()) ? { uf: m[2].toUpperCase(), resto: m[1].trim() } : null;
+}
+// Entre os lugares com o nome digitado: o que fica a até 50 km de onde a
+// pessoa está; senão, o primeiro a até 30 km de uma academia do Guia; senão,
+// o primeiro da busca. O outro, para o "Procurar em", fica a mais de 50 km
+// dali e é uma cidade ou um lugar com academia perto.
+function escolherPeloGuia(lista) {
+  if (!lista.length) return null;
+  const pessoa = ondeAPessoaEsta();
+  const km = (x, p) => { const d = haversineKm(x.lat, x.lng, p.lat, p.lng); return d === undefined ? Infinity : d; };
+  const escolhido = (pessoa && lista.find(x => km(x, pessoa) <= 50)) || lista.find(x => kmAteAcademia(x.lat, x.lng) <= 30) || lista[0];
+  const outro = lista.find(x => x !== escolhido && x.uf && km(x, escolhido) > 50 && (x.municipio || kmAteAcademia(x.lat, x.lng) <= 30));
+  return { escolhido, outro: outro ? rotuloDoLugar(outro) : "" };
+}
+// "Moema - MG" (a cidade) ou "Moema, São Paulo - SP" (o bairro).
+function rotuloDoLugar(x) {
+  const cidade = x.municipio || !x.cidade || nomeDeLugar(x.cidade) === nomeDeLugar(x.nome) ? "" : x.cidade;
+  return `${x.nome}${cidade ? ", " + cidade : ""}${x.uf ? " - " + x.uf : ""}`;
+}
+// Regra 368: as sugestões enquanto a pessoa digita ("não dar a chance de
+// digitar o erro"), como o Google Maps, o Airbnb e o Booking. Na hora, os
+// bairros e as cidades com academia no Guia, os mais perto de onde a pessoa
+// está primeiro; com a chave do mapa, também os lugares da TomTom (a busca
+// com "typeahead", puxada para onde a pessoa está), cada um com a cidade e o
+// estado. Tocar numa sugestão busca o lugar sem dúvida de qual é. A TomTom
+// só aparece na tela: o que vai para o aparelho e para o banco vem do
+// OpenStreetMap (regra 364).
+const SUGESTOES = { lista: [], marcada: -1, pedido: 0, espera: null };
+const chaveDoLugar = (nome, cidade) => nomeDeLugar(nome) + "|" + nomeDeLugar(cidade && nomeDeLugar(cidade) !== nomeDeLugar(nome) ? cidade : "");
+function regioesDoGuia() {
+  const mapa = new Map();
+  for (const c of state.allCourts || []) {
+    const cidade = String(c.cidade || "").trim();
+    if (!cidade) continue;
+    const bairro = String(c.bairro || "").trim();
+    for (const [nome, daCidade] of [[cidade, ""], ...(bairro && nomeDeLugar(bairro) !== nomeDeLugar(cidade) ? [[bairro, cidade]] : [])]) {
+      const chave = chaveDoLugar(nome, daCidade);
+      const r = mapa.get(chave) || { nome, cidade: daCidade, chave, n: 0, lat: 0, lng: 0, pontos: 0 };
+      r.n++;
+      if (typeof c.lat === "number" && typeof c.lng === "number") { r.lat += c.lat; r.lng += c.lng; r.pontos++; }
+      mapa.set(chave, r);
+    }
+  }
+  return [...mapa.values()].map(r => ({ ...r, lat: r.pontos ? r.lat / r.pontos : NaN, lng: r.pontos ? r.lng / r.pontos : NaN }));
+}
+// 2: o nome começa pelo digitado; 1: uma das palavras começa.
+function combinaComODigitado(texto, digitado) {
+  const t = nomeDeLugar(texto), d = nomeDeLugar(digitado);
+  if (!t || !d) return 0;
+  if (t.startsWith(d)) return 2;
+  return t.split(/[\s,\-]+/).some(p => p && p.startsWith(d)) ? 1 : 0;
+}
+function sugestoesDoGuia(digitado) {
+  const pessoa = ondeAPessoaEsta();
+  const km = r => pessoa && isFinite(r.lat) ? (haversineKm(r.lat, r.lng, pessoa.lat, pessoa.lng) ?? Infinity) : Infinity;
+  return regioesDoGuia()
+    .map(r => ({ r, nota: Math.max(combinaComODigitado(r.nome, digitado), combinaComODigitado(r.cidade ? `${r.nome}, ${r.cidade}` : "", digitado)) }))
+    .filter(x => x.nota)
+    .sort((a, b) => b.nota - a.nota || km(a.r) - km(b.r) || b.r.n - a.r.n || a.r.nome.localeCompare(b.r.nome, "pt-BR"))
+    .slice(0, 5)
+    .map(({ r }) => ({ chave: r.chave, titulo: r.nome, sub: [r.cidade, `${r.n} ${r.n === 1 ? "academia" : "academias"} no Guia`].filter(Boolean).join(" · "),
+      termo: r.cidade ? `${r.nome}, ${r.cidade}` : r.nome, cidadeDoGuia: r.cidade ? "" : r.nome }));
+}
+async function sugestoesDaTomTom(digitado) {
+  if (!CHAVE_DO_MAPA || nomeDeLugar(digitado).length < 3) return [];
+  const p = pontoParaOMesmoNome();
+  const q = new URLSearchParams({ typeahead: "true", idxSet: "Geo", countrySet: "BR", limit: "5", language: "pt-BR", lat: String(p.lat), lon: String(p.lng), key: CHAVE_DO_MAPA });
+  try {
+    const res = await pedirComPrazo(`https://api.tomtom.com/search/2/search/${encodeURIComponent(digitado)}.json?${q}`, { headers: { "Accept": "application/json" } }, 4000);
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (Array.isArray(data && data.results) ? data.results : [])
+      .filter(x => ["Municipality", "MunicipalitySubdivision", "Neighbourhood"].includes(x.entityType) && x.address)
+      .map(x => {
+        const a = x.address, municipio = x.entityType === "Municipality";
+        const nome = String(a.freeformAddress || a.municipality || "").split(",")[0].trim();
+        const lugar = { nome, cidade: municipio ? "" : a.municipality || "", uf: String(a.countrySubdivisionCode || "").toUpperCase(), municipio };
+        return { chave: chaveDoLugar(nome, lugar.cidade), titulo: nome, daTomTom: true, termo: rotuloDoLugar(lugar),
+          sub: municipio ? a.countrySubdivisionName || lugar.uf : [lugar.cidade, lugar.uf].filter(Boolean).join(" - ") };
+      })
+      .filter(x => x.titulo);
+  } catch (e) { return []; }
+}
+function mostrarSugestoes(lista) {
+  SUGESTOES.lista = lista;
+  SUGESTOES.marcada = -1;
+  const caixa = document.getElementById("sc-sugestoes"), campo = document.getElementById("cep-input");
+  if (!caixa) return;
+  caixa.innerHTML = lista.map((x, i) => `
+    <button type="button" class="sc-sug" role="option" id="sc-sug-${i}" data-sug="${i}" aria-selected="false">
+      <span class="sc-sug-ic" aria-hidden="true">${icon('pin', 16, 'var(--green)')}</span>
+      <span class="sc-sug-txt"><span class="sc-sug-t">${esc(x.titulo)}</span>${x.sub ? `<span class="sc-sug-s">${esc(x.sub)}</span>` : ""}</span>
+    </button>`).join("");
+  caixa.hidden = !lista.length;
+  if (campo) { campo.setAttribute("aria-expanded", lista.length ? "true" : "false"); campo.removeAttribute("aria-activedescendant"); }
+  caixa.querySelectorAll("[data-sug]").forEach(b => {
+    // Sem tirar o foco do campo antes do toque.
+    b.onmousedown = (e) => e.preventDefault();
+    b.onclick = () => escolherSugestao(SUGESTOES.lista[+b.dataset.sug]);
+  });
+}
+function fecharSugestoes() {
+  clearTimeout(SUGESTOES.espera);
+  SUGESTOES.pedido++;
+  mostrarSugestoes([]);
+}
+function atualizarSugestoes(texto) {
+  const digitado = String(texto || "").trim();
+  clearTimeout(SUGESTOES.espera);
+  const pedido = ++SUGESTOES.pedido;
+  // CEP e endereço com número: sem sugestão.
+  if (nomeDeLugar(digitado).length < 2 || /\d/.test(digitado)) { mostrarSugestoes([]); return; }
+  const doGuia = sugestoesDoGuia(digitado);
+  mostrarSugestoes(doGuia);
+  if (!CHAVE_DO_MAPA || nomeDeLugar(digitado).length < 3) return;
+  SUGESTOES.espera = setTimeout(async () => {
+    const daTomTom = await sugestoesDaTomTom(digitado);
+    if (pedido !== SUGESTOES.pedido) return;
+    const vistas = new Set(doGuia.map(x => x.chave));
+    mostrarSugestoes([...doGuia, ...daTomTom.filter(x => !vistas.has(x.chave) && vistas.add(x.chave))].slice(0, 7));
+  }, 250);
+}
+function moverSugestao(passo) {
+  const n = SUGESTOES.lista.length;
+  if (!n) return;
+  // Passando da última, volta ao campo (-1); subindo do campo, vai à última.
+  let i = SUGESTOES.marcada + passo;
+  if (i < -1) i = n - 1;
+  if (i >= n) i = -1;
+  SUGESTOES.marcada = i;
+  document.querySelectorAll("#sc-sugestoes [data-sug]").forEach((b, i) => { b.classList.toggle("marcada", i === SUGESTOES.marcada); b.setAttribute("aria-selected", i === SUGESTOES.marcada ? "true" : "false"); });
+  const campo = document.getElementById("cep-input");
+  if (campo) { if (SUGESTOES.marcada >= 0) campo.setAttribute("aria-activedescendant", "sc-sug-" + SUGESTOES.marcada); else campo.removeAttribute("aria-activedescendant"); }
+}
+function escolherSugestao(x) {
+  if (!x) return;
+  fecharSugestoes();
+  // A cidade com academia: a página da cidade, como o "Ver as academias de".
+  if (x.cidadeDoGuia) { abrirRegiao({ cidade: x.cidadeDoGuia }); return; }
+  state.cep = x.termo;
+  // O texto exato que veio da TomTom: outro texto na caixa, outra busca.
+  state.termoDaTomTom = x.daTomTom ? x.termo : "";
+  const campo = document.getElementById("cep-input");
+  if (campo) { campo.value = x.termo; campo.blur(); }
+  document.getElementById("search-btn")?.click();
+}
+
+// A busca dos jogadores: endereço, rua, bairro ou cidade. Um nome solto
+// ("Moema", "Campinas") procura primeiro os bairros e as cidades: junto com as
+// ruas, "Campinas" virava a Alameda Campinas, em São Paulo.
+async function lugarNaTomTom(termo, naCidade) {
+  const comUf = !naCidade && ufDoTermo(termo);
+  const texto = comUf ? comUf.resto : String(termo || "");
+  const primeira = texto.split(",")[0].trim();
+  const numero = numeroDoTexto(termo);
+  const ref = pontoParaOMesmoNome();
+  const position = `${ref.lng},${ref.lat}`;
+  const nomeSolto = !/\d/.test(texto) && !comecaComTipoDeRua(primeira);
+  const [areas, outros] = await Promise.all([
+    nomeSolto ? buscaNaTomTom(termo, "area", { maxResults: 10, position }) : Promise.resolve([]),
+    buscaNaTomTom(termo, nomeSolto ? "address,street" : "address,street,area", { position }),
+  ]);
+  const vale = r => {
+    if (comUf && r.uf && r.uf !== comUf.uf) return false;
+    if (naCidade && r.cidade && nomeDeLugar(r.cidade) !== nomeDeLugar(naCidade.cidade)) return false;
+    if (r.tipo === "area") return !!r.nome && nomeDeLugar(r.nome) === nomeDeLugar(naCidade ? naCidade.lugar : primeira);
+    return !!r.rua && ruaDigitadaEm(r.rua, primeira);
+  };
+  // Sem a resposta dos bairros e das cidades (a TomTom recusou, como passando
+  // de 5 pedidos por segundo), a rua não decide: "Campinas" seria a Alameda
+  // Campinas. Segue o OpenStreetMap, que faz a mesma escolha.
+  if (nomeSolto && areas.falhou) return null;
+  const lugares = areas.filter(vale);
+  const lista = lugares.length ? lugares : outros.filter(vale);
+  const daPorta = numero ? lista.find(x => numeroDaPorta(x.numero) === numero) : null;
+  const e = escolherPeloGuia(lista);
+  const r = daPorta || (e && e.escolhido);
+  return r ? { lat: r.lat, lng: r.lng, exato: !!daPorta, approximate: false, daTomTom: true,
+    outro: !naCidade && !comUf && !daPorta && e ? e.outro : "" } : null;
+}
+// O cadastro: a rua e o número na cidade digitada.
+async function enderecoNaTomTom(f) {
+  const rua = ruaPorExtenso(f.address), numero = numeroDaPorta(f.numero), cidade = String(f.cidade || "").trim();
+  if (!rua || !cidade) return null;
+  const cep = String(f.cep || "").replace(/\D/g, "");
+  const texto = [rua + (numero ? " " + numero : ""), f.bairro, cidade, cep.length === 8 ? cep.replace(/^(\d{5})(\d{3})$/, "$1-$2") : ""].map(x => String(x || "").trim()).filter(Boolean).join(", ");
+  const lista = (await buscaNaTomTom(texto, "address,street"))
+    .filter(r => r.rua && mesmaRua(r.rua, rua, true) && (!r.cidade || nomeDeLugar(r.cidade) === nomeDeLugar(cidade)));
+  const r = lista.find(x => numero && numeroDaPorta(x.numero) === numero) || lista[0];
+  return r ? { lat: r.lat, lng: r.lng, exato: !!numero && numeroDaPorta(r.numero) === numero } : null;
 }
 
 // Regra 280: os quadros do mapa vêm do OpenStreetMap; se começarem a falhar (o
@@ -7072,8 +7474,12 @@ async function reverseGeocode(lat, lng) {
 // os mesmos dados, e não fica cinza.
 const MAPA_OSM = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
 const MAPA_RESERVA = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png";
-const CREDITO_OSM = "© colaboradores do OpenStreetMap";
-const CREDITO_RESERVA = "© colaboradores do OpenStreetMap · © CARTO";
+// Regra 361: o crédito do OpenStreetMap com o link para a página de direitos
+// dele, que diz que os dados são da licença ODbL (o OpenStreetMap exige deixar
+// isso claro; o link é o jeito que ele indica).
+const LINK_OSM = '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">colaboradores do OpenStreetMap</a>';
+const CREDITO_OSM = "© " + LINK_OSM;
+const CREDITO_RESERVA = "© " + LINK_OSM + " · © CARTO";
 
 // Regra 360: o mapa da TomTom ("esse mapa não é muito bom, conseguimos acesso a
 // um mais atualizado em SP"), o Orbis, que junta os dados da TomTom aos do
@@ -7089,7 +7495,7 @@ const CREDITO_RESERVA = "© colaboradores do OpenStreetMap · © CARTO";
 // (regra 280).
 const CHAVE_DO_MAPA = window.__chaveDoMapa || "";
 // O crédito que a TomTom pede para o Orbis ("©TomTom, ©OpenStreetMap").
-const CREDITO_TOMTOM = "© TomTom · © colaboradores do OpenStreetMap";
+const CREDITO_TOMTOM = "© TomTom · © " + LINK_OSM;
 const altaDefinicao = () => (window.devicePixelRatio || 1) > 1;
 // Na tela de alta definição, o quadro de 512 pontos no lugar do de 256 (o
 // mesmo pedaço do mapa, com a letra nítida). Os nomes saem na língua do
@@ -8083,6 +8489,7 @@ function render() {
     ${renderNomeSuspenso()}
     ${pushAvaliarHtml()}
     ${pushViagemHtml()}
+    ${pushMesmoLugarHtml()}
     ${pushAjudaBuscaHtml()}
     ${renderPararAvisos()}
     ${renderMarquei()}
@@ -8162,12 +8569,40 @@ function render() {
     carregarPerto(state.selected);
   } else {
     if (__miniMap) { __miniMap.remove(); __miniMap = null; }
+    __portaPronta.clear();
     atualizarSeo(null);
   }
   janelaDaReserva();
   sincronizarLink();
   anotarTelaNoPercurso();
   guardarRascunho();
+}
+
+// Regra 365 ("o mapa nas academias nunca acha o número certo da
+// localização"): o ponto guardado vem do OpenStreetMap, que em São Paulo
+// quase nunca tem o número das casas, e cai no meio da rua. Na ficha, o
+// alfinete vai para a porta achada pela TomTom pelo número, na hora: os termos
+// dela (regra 364) não deixam guardar esse ponto, então ele fica só na memória
+// da aba enquanto a ficha fica aberta (a TomTom responde "no-cache": sair da
+// ficha apaga, e abrir de novo busca de novo). Vale só a porta do mesmo
+// número, na mesma cidade e a até 2 km do ponto guardado; senão, fica o
+// guardado.
+const __portaPronta = new Map();
+function portaDaFicha(c) {
+  if (!c || !c.id) return null;
+  if (__portaPronta.has(c.id)) return __portaPronta.get(c.id);
+  __portaPronta.clear();
+  if (!CHAVE_DO_MAPA || !c.address || !numeroDaPorta(c.numero) || !c.cidade) return null;
+  __portaPronta.set(c.id, null);
+  enderecoNaTomTom({ address: c.address, numero: c.numero, bairro: c.bairro, cidade: c.cidade, cep: cepDoTexto(c.endereco) || "" })
+    .then(t => {
+      const temCoord = typeof c.lat === "number" && typeof c.lng === "number";
+      if (!t || !t.exato || (temCoord && haversineKm(c.lat, c.lng, t.lat, t.lng) > 2)) return;
+      __portaPronta.set(c.id, { lat: t.lat, lng: t.lng });
+      if (state.page === "court" && state.selected && state.selected.id === c.id) mountMiniMap(state.selected);
+    })
+    .catch(() => {});
+  return null;
 }
 
 // Mapinha da seção "Explore a região", como o mapa das páginas de hotel.
@@ -8178,26 +8613,30 @@ function mountMiniMap(c) {
     return;
   }
   const temCoord = typeof c.lat === "number" && typeof c.lng === "number";
-  if (!temCoord) { if (__miniMap) { __miniMap.remove(); __miniMap = null; } return; }
+  // Regra 365: a porta pelo número, achada pela TomTom na hora (não é gravada).
+  const porta = portaDaFicha(c);
+  const ponto = porta || (temCoord ? { lat: c.lat, lng: c.lng } : null);
+  if (!ponto) { if (__miniMap) { __miniMap.remove(); __miniMap = null; } return; }
   if (!window.L) {
     esperarLeaflet(el, "ht-map-empty", `Não foi possível carregar o mapa agora. Toque em "Como chegar" para abrir no aplicativo de mapas.`);
     return;
   }
+  if (!temCoord) el.innerHTML = "";
   if (__miniMap && __miniMap.getContainer() !== el) { __miniMap.remove(); __miniMap = null; }
   if (!__miniMap) {
     __miniMap = L.map(el, { zoomControl: true, scrollWheelZoom: false });
     camadaDoMapa({
       maxZoom: 19,
-      attribution: '© colaboradores do OpenStreetMap',
+      attribution: CREDITO_OSM,
     }).addTo(__miniMap);
   } else {
     __miniMap.eachLayer(l => { if (l instanceof L.Marker) __miniMap.removeLayer(l); });
   }
-  L.marker([c.lat, c.lng], {
+  L.marker([ponto.lat, ponto.lng], {
     interactive: false,
     icon: L.divIcon({ className: "pin-wrap", iconSize: null, html: `<span class="pin-court"></span>` }),
   }).addTo(__miniMap);
-  __miniMap.setView([c.lat, c.lng], 15);
+  __miniMap.setView([ponto.lat, ponto.lng], porta ? 17 : 15);
   setTimeout(() => { if (__miniMap) __miniMap.invalidateSize(); }, 60);
 }
 
@@ -11461,9 +11900,14 @@ function celularDoVisitante() {
   if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return "ios";
   return "";
 }
+// Regra 365: com a rua e o número escritos, o destino é o endereço: o Google
+// Maps, o Mapas do iPhone e o Waze acham a porta pelo número com os dados
+// deles (o ponto guardado costuma cair no meio da rua). Sem o número, o ponto.
 function linkComoChegar(c) {
-  const temCoord = typeof c.lat === "number" && typeof c.lng === "number";
-  const endereco = c.endereco || [c.address, c.numero, c.bairro, c.cidade].filter(Boolean).join(", ") || c.name || "";
+  const comNumero = !!(c.address && numeroDaPorta(c.numero));
+  const temCoord = !comNumero && typeof c.lat === "number" && typeof c.lng === "number";
+  const endereco = comNumero ? [`${c.address}, ${c.numero}`, c.bairro, c.cidade].filter(Boolean).join(", ")
+    : c.endereco || [c.address, c.numero, c.bairro, c.cidade].filter(Boolean).join(", ") || c.name || "";
   const destino = temCoord ? `${c.lat},${c.lng}` : endereco;
   const aparelho = celularDoVisitante();
   if (aparelho === "android") return temCoord
@@ -11494,6 +11938,34 @@ function totalQuadras(c) {
 // busca volta ao desenho do Trivago, como era antes da regra 263: uma linha para
 // onde (com o alvo da localização à direita), outra para o que a pessoa procura
 // (lista que abre, com a seta) e o botão.
+// Regra 370 ("ao digitar algo na pesquisa o botão de localização mudar para a
+// lupa que confirma a busca"): com algo digitado e ainda não buscado, o alvo
+// vira a lupa verde que busca, como o botão de buscar ao lado do campo no
+// Google Maps e no Booking; buscou (ou usou a localização) ou apagou o texto,
+// volta o alvo. Troca na hora, sem redesenhar a página.
+function campoParaBuscar() {
+  return !!state.digitouNaBusca && !!String(state.cep || "").trim();
+}
+function botaoDoCampo(buscando) {
+  const buscar = campoParaBuscar();
+  const rotulo = buscar ? "Buscar" : "Usar minha localização";
+  return `<button type="button" class="sc-locate${buscar ? " sc-locate-buscar" : ""}" id="locate-btn" data-modo="${buscar ? "buscar" : "local"}" title="${rotulo}" aria-label="${rotulo}" ${buscando ? "disabled" : ""}>${buscar ? icon('search', 18, '#FFFFFF') : icon('locate', 18, 'var(--green)')}</button>`;
+}
+function trocarBotaoDoCampo() {
+  const b = document.getElementById("locate-btn");
+  if (!b || b.dataset.modo === (campoParaBuscar() ? "buscar" : "local")) return;
+  b.outerHTML = botaoDoCampo(b.disabled);
+  const novo = document.getElementById("locate-btn");
+  if (novo) novo.onclick = cliqueNoBotaoDoCampo;
+}
+function cliqueNoBotaoDoCampo() {
+  const b = document.getElementById("locate-btn");
+  if (b && b.dataset.modo === "buscar") { fecharSugestoes(); document.getElementById("search-btn")?.click(); return; }
+  state.page = "search";
+  syncUrl(true);
+  useMyLocation();
+}
+
 function renderSearchCard() {
   const modalidade = state.modalidadeFilters.length === 1 ? state.modalidadeFilters[0] : "";
   const buscando = state.searchStatus === "loading";
@@ -11503,10 +11975,12 @@ function renderSearchCard() {
         <span class="sc-icon">${icon('search', 18, 'var(--muted)')}</span>
         <div class="sc-field">
           <div class="sc-label">Onde você quer jogar</div>
-          <input class="sc-input" id="cep-input" placeholder="CEP, bairro ou endereço" enterkeyhint="search" value="${esc(state.cep)}" />
+          <input class="sc-input" id="cep-input" placeholder="CEP, bairro ou endereço" enterkeyhint="search" value="${esc(state.cep)}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="sc-sugestoes" aria-expanded="false" />
         </div>
-        <button type="button" class="sc-locate" id="locate-btn" title="Usar minha localização" aria-label="Usar minha localização" ${buscando ? "disabled" : ""}>${icon('locate', 18, 'var(--green)')}</button>
+        ${botaoDoCampo(buscando)}
       </div>
+      ${/* Regra 368: as sugestões enquanto digita. */ ""}
+      <div class="sc-sugestoes" id="sc-sugestoes" role="listbox" aria-label="Lugares sugeridos" hidden></div>
       <label class="sc-row" for="sc-modalidade">
         <span class="sc-icon">${icon('ball', 18, 'var(--muted)')}</span>
         <span class="sc-field">
@@ -11792,7 +12266,7 @@ function mountMap(results) {
     __map = L.map(el, { zoomControl: true });
     camadaDoMapa({
       maxZoom: 19,
-      attribution: '© colaboradores do OpenStreetMap',
+      attribution: CREDITO_OSM,
     }).addTo(__map);
     __map.on("click", () => selectOnMap(null));
     __map.on("moveend", () => {
@@ -18820,7 +19294,7 @@ function pushContaHtml() {
 // com o clique no x"); um por visita, e a mensagem muda a cada dia.
 function ligarPushesDaConta() {
   const podeMostrar = () => {
-    if (isAdmin || contaAcademia || jogador || state.page === "parceiros" || state.pushAvaliar || state.pushViagem || state.pushAjudaBusca) return false;
+    if (isAdmin || contaAcademia || jogador || state.page === "parceiros" || state.pushAvaliar || state.pushViagem || state.pushAjudaBusca || state.pushMesmoLugar) return false;
     const fechado = lerLocal(PUSH_CONTA_KEY, 0);
     if (fechado && Date.now() - fechado < 3 * 864e5) return false;
     if (document.querySelector(".overlay.open, .drawer-overlay.open, .convite-conta, #convite-chamadas")) return false;
@@ -19363,12 +19837,61 @@ function contarBuscaSemFicha() {
 // Abriu uma ficha ou foi a outra página: a conta recomeça.
 function zerarBuscasSemFicha() {
   if (state.pushAjudaBusca) state.pushAjudaBusca = false;
+  // Regra 369: achou o que queria; a próxima busca no mesmo lugar não é repetição.
+  state.pushMesmoLugar = null;
+  state.lugarDaBuscaAnterior = null;
   const x = lerAjudaBusca();
   if (x.buscas) { x.buscas = 0; gravarAjudaBusca(x); }
 }
 function fecharAjudaBusca() {
   state.pushAjudaBusca = false;
   gravarAjudaBusca({ ...lerAjudaBusca(), buscas: 0, fechado: true });
+}
+// Regra 369 ("deixa ele um pouquinho secundário, não logo de cara, para ser
+// como uma ajuda… se a pessoa pesquisar 2 vezes no mesmo lugar, aparecer um
+// push"): o "Procurar em Moema - MG" (regra 367) sai da linha da busca e vira
+// ajuda. A mesma busca duas vezes seguidas (o mesmo texto, caindo no mesmo
+// ponto, a menos de 1 km), com os mesmos filtros e sem abrir uma ficha no
+// meio, mostra "Está com dificuldade para achar o lugar?", com o
+// outro lugar de mesmo nome (quando existe) e a localização do celular, como
+// a ajuda do Booking e do Airbnb a quem repete a busca. Usado ou fechado, não
+// volta nesta aba.
+const MESMO_LUGAR_KEY = "guiatennis_mesmo_lugar_v1";
+function filtrosDaBusca() {
+  return JSON.stringify([state.modalidadeFilters, state.pisoFilters, state.coberturaFilters, state.amenityFilters].map(x => (x || []).slice().sort()));
+}
+function conferirMesmoLugar(geo) {
+  if (isAdmin || contaAcademia || !geo || !isFinite(geo.lat)) return;
+  let fechado = false;
+  try { fechado = sessionStorage.getItem(MESMO_LUGAR_KEY) === "1"; } catch { /* aba sem armazenamento */ }
+  const agora = { termo: nomeDeLugar(state.termoBuscado), lat: geo.lat, lng: geo.lng, filtros: filtrosDaBusca() };
+  const antes = state.lugarDaBuscaAnterior;
+  state.lugarDaBuscaAnterior = agora;
+  const km = antes ? haversineKm(antes.lat, antes.lng, agora.lat, agora.lng) : undefined;
+  const mesmo = !!antes && !!agora.termo && antes.termo === agora.termo && antes.filtros === agora.filtros && (km === undefined || km < 1);
+  if (mesmo && !fechado) state.pushMesmoLugar = { aqui: [geo.bairro, geo.cidade].filter(Boolean).join(", "), outro: geo.outro || "" };
+}
+function fecharMesmoLugar() {
+  state.pushMesmoLugar = null;
+  state.lugarDaBuscaAnterior = null;
+  try { sessionStorage.setItem(MESMO_LUGAR_KEY, "1"); } catch { /* aba sem armazenamento */ }
+}
+function pushMesmoLugarHtml() {
+  const m = state.pushMesmoLugar;
+  // Na quinta busca seguida, vale o aviso da regra 181 (com o chat), um de cada vez.
+  if (!m || state.pushAjudaBusca || state.page !== "search" || state.searchStatus !== "done" || isAdmin || contaAcademia || (state.chat && state.chat.aberto)) return "";
+  return `
+    <div class="push-conta push-avaliar push-ajuda-busca no-alto" id="push-mesmo-lugar" role="dialog" aria-label="Está com dificuldade para achar o lugar?">
+      <span class="push-conta-ic" aria-hidden="true">${icon('pin', 20, '#C99A1C')}</span>
+      <span>
+        <p class="push-conta-t">Está com dificuldade para achar o lugar?</p>
+        <p class="push-conta-s">${m.aqui ? `A busca está em ${esc(m.aqui)}.` : ""}${m.outro ? ` Existe também ${esc(m.outro)}.` : " Use a localização do celular ou escreva o bairro com a cidade."}</p>
+        <span class="push-avaliar-acoes">${m.outro
+          ? `<button type="button" class="push-viagem-sim" id="buscar-outro-lugar" data-termo="${esc(m.outro)}">Procurar em ${esc(m.outro)}</button><button type="button" id="push-mesmo-local">Usar minha localização</button>`
+          : `<button type="button" class="push-viagem-sim" id="push-mesmo-local">Usar minha localização</button><button type="button" id="push-mesmo-chat">Falar com o chat de ajuda</button>`}</span>
+      </span>
+      <button type="button" class="push-conta-x" id="push-mesmo-x" aria-label="Fechar">✕</button>
+    </div>`;
 }
 function pushAjudaBuscaHtml() {
   if (!state.pushAjudaBusca || state.page !== "search" || isAdmin || contaAcademia || state.pushViagem || (state.chat && state.chat.aberto)) return "";
@@ -21816,7 +22339,9 @@ function buscaAtualParaSalvar() {
   const cidade = state.cidadeDaPagina;
   const bairroPag = state.bairroDaPagina; // regra 280: a página do bairro também se salva
   if (!o && !cidade && !bairroPag) return null;
-  const termo = cidade ? cidade : bairroPag ? termoDaRegiao(bairroPag) : ((state.cep || "").trim() || [o.bairro, o.cidade].filter(Boolean).join(", "));
+  // Regra 368: o texto de uma sugestão da TomTom não vai para o banco; vai o bairro e a cidade do OpenStreetMap.
+  const daTomTom = !!state.termoDaTomTom && state.termoDaTomTom === state.cep;
+  const termo = cidade ? cidade : bairroPag ? termoDaRegiao(bairroPag) : ((!daTomTom && (state.cep || "").trim()) || [o.bairro, o.cidade].filter(Boolean).join(", "));
   if (!termo) return null;
   const p = new URLSearchParams();
   if (!cidade && !bairroPag) p.set("q", termo);
@@ -22066,7 +22591,7 @@ function rodapeFaixa(parceiros) {
         <p class="rodape-faixa-copy rodape-faixa-empresa"><span>São Paulo, SP</span> · <span>CEP 05630-090</span></p>
         <p class="rodape-faixa-copy rodape-faixa-empresa"><span>contato@guiatennis.com.br</span></p>` : `
         <p class="rodape-faixa-copy"><span>CNPJ ${CNPJ_DO_GUIA}</span></p>
-        <p class="rodape-faixa-copy"><span>Dados de localização ©</span> <span>colaboradores do OpenStreetMap</span></p>`}
+        <p class="rodape-faixa-copy"><span>Dados de localização ©</span> <span><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">colaboradores do OpenStreetMap</a></span></p>`}
       </div>
     </div>`;
 }
@@ -22923,7 +23448,7 @@ function renderSearchPage(results, activeFilters, topBadge) {
              busca"): a mesma caixa da página inicial (desfaz a compacta da 270). */ ""}
         ${renderSearchCard()}
         ${state.searchStatus === "error" ? `<div class="status-line status-error">${icon('warning',13)} ${esc(state.errorMsg)}</div>` : ""}
-        ${state.origin && state.searchStatus === "done" && (state.origin.approximate || semAcento(String(state.cep || "").trim().toLowerCase()) !== semAcento(`${state.origin.bairro}, ${state.origin.cidade}`.toLowerCase())) ? `<div class="status-line status-info">${icon('pin',13)} A partir de ${esc(state.origin.bairro)}, ${esc(state.origin.cidade)}${state.origin.approximate ? " (localização aproximada)" : ""}</div>` : ""}
+        ${state.origin && state.searchStatus === "done" && (state.origin.approximate || semAcento(String(state.cep || "").trim().toLowerCase()) !== semAcento(`${state.origin.bairro}, ${state.origin.cidade}`.toLowerCase())) ? `<div class="status-line status-info">${icon('pin',13)} <span>A partir de ${esc(state.origin.bairro)}, ${esc(state.origin.cidade)}${state.origin.approximate ? " (localização aproximada)" : ""}</span></div>` : ""}
         ${state.bairroDaPagina && state.searchStatus === "done" ? `<div class="status-line status-info">${icon('pin',13)} Todas as academias de ${esc(termoDaRegiao(state.bairroDaPagina))}. <a href="${caminhoDaRegiao({ cidade: state.bairroDaPagina.cidade })}" class="inline-link" data-regiao-link data-cidade="${esc(state.bairroDaPagina.cidade)}">Ver as de ${esc(state.bairroDaPagina.cidade)}</a></div>` : ""}
         ${state.cidadeDaPagina && state.searchStatus === "done" ? `<div class="status-line status-info">${icon('pin',13)} Todas as academias de ${esc(state.cidadeDaPagina)}. Para ver as mais perto, digite o bairro, o endereço ou o CEP.</div>` : ""}
         ${perguntaViagem()}
@@ -23797,7 +24322,10 @@ function avisoDeRepetidaHtml(f) {
 // caminho da busca do site.
 async function pontoDaRegiao(regiao) {
   const digitos = regiao.replace(/\D/g, "");
-  if (digitos.length === 8 && regiao.replace(/[\d\s-]/g, "") === "") return geocodeCep(regiao);
+  if (digitos.length === 8 && regiao.replace(/[\d\s-]/g, "") === "") return geocodeCep(regiao, true);
+  // Regra 364: primeiro a TomTom (o ponto só centra a lista, não é guardado).
+  const daTomTom = await lugarNaTomTom(regiao, cidadeDoTermo(regiao));
+  if (daTomTom) return daTomTom;
   try { return await geocodeAddress(`${regiao}, Brasil`); }
   catch { return geocodeAddress(regiao); }
 }
@@ -26903,7 +27431,9 @@ function regPontoHtml(f) {
   const situacao = f.__pontoManual ? "✓ Ponto ajustado por você."
     : f.__pontoAtual ? "É o ponto que aparece hoje na ficha. Se não for a entrada, arraste o alfinete ou toque no lugar certo."
     : f.__pontoDoMapa ? "Ponto do mapa aberto. Se não for a entrada, arraste o alfinete ou toque no lugar certo."
+    : f.__pontoTomTom ? "Achamos o endereço. Toque na entrada da academia para confirmar o ponto."
     : f.__pontoExato ? "Achado pelo número. Se não for a entrada, arraste o alfinete ou toque no lugar certo."
+    : f.__pontoPerto ? "O mapa não achou essa rua. Toque na entrada da academia."
     : "O mapa não achou o número exato: arraste o alfinete ou toque na entrada da academia.";
   return `
         <div class="reg-ponto" id="reg-ponto">
@@ -26925,9 +27455,22 @@ async function buscarPontoDaFicha() {
   }
   state.regPontoBuscando = true; state.regPontoErro = ""; render();
   try {
-    const g = await geocodeFormAddress(f);
-    if (g.grosso) throw new Error("só o bairro");
-    Object.assign(f, { __lat: g.lat, __lng: g.lng, __pontoExato: !!g.exato, __pontoManual: false, __pontoAtual: false, __pontoDoMapa: false });
+    // Regra 363: só o bairro ou a cidade também abre o mapa (mais de longe),
+    // para a pessoa tocar na entrada, em vez de parar num erro.
+    // Regra 364: a TomTom ao mesmo tempo. Quando os dois acham o mesmo lugar
+    // (até 150 m), vale o ponto do OpenStreetMap, que pode ser gravado; senão,
+    // o mapa abre no ponto da TomTom e a pessoa toca na entrada (o ponto da
+    // TomTom não pode ser gravado). Regra 365: a porta do número na TomTom
+    // vence o trecho da rua do OpenStreetMap, mesmo perto.
+    const [g, t] = await Promise.all([geocodeFormAddress(f).catch(() => null), enderecoNaTomTom(f).catch(() => null)]);
+    const longe = g && t ? haversineKm(g.lat, g.lng, t.lat, t.lng) : Infinity;
+    const base = { __pontoManual: false, __pontoAtual: false, __pontoDoMapa: false, __pontoTomTom: false, __pontoGuardavel: null };
+    if (t && (!g || g.grosso || longe > 0.15 || (t.exato && !g.exato))) {
+      Object.assign(f, base, { __lat: t.lat, __lng: t.lng, __pontoExato: t.exato, __pontoPerto: false, __pontoTomTom: true,
+        __pontoGuardavel: g && !g.grosso && longe <= 0.5 ? { lat: g.lat, lng: g.lng } : null });
+    } else if (g) {
+      Object.assign(f, base, { __lat: g.lat, __lng: g.lng, __pontoExato: !!(g.exato || (t && t.exato)), __pontoPerto: !!g.grosso });
+    } else throw new Error("não achou");
   } catch (e) {
     state.regPontoErro = "Não achei esse endereço no mapa. Confira a rua, o número e a cidade.";
   }
@@ -26950,12 +27493,12 @@ function montarMapaDoPonto() {
   if (!el || !f || typeof f.__lat !== "number") return;
   if (!window.L) { __mapaEsperando = true; carregarLeaflet(); return; }
   __mapaPonto = L.map(el, { zoomControl: true, scrollWheelZoom: false });
-  camadaDoMapa({ maxZoom: 19, attribution: "© colaboradores do OpenStreetMap" }).addTo(__mapaPonto);
+  camadaDoMapa({ maxZoom: 19, attribution: CREDITO_OSM }).addTo(__mapaPonto);
   const alfinete = L.marker([f.__lat, f.__lng], { draggable: true, autoPan: true,
     icon: L.divIcon({ className: "pin-wrap", iconSize: null, html: `<span class="pin-court"></span>` }) }).addTo(__mapaPonto);
   alfinete.on("dragend", () => { const p = alfinete.getLatLng(); moverPontoDaFicha(p.lat, p.lng); });
   __mapaPonto.on("click", (e) => { alfinete.setLatLng(e.latlng); moverPontoDaFicha(e.latlng.lat, e.latlng.lng); });
-  __mapaPonto.setView([f.__lat, f.__lng], 18);
+  __mapaPonto.setView([f.__lat, f.__lng], f.__pontoPerto && !f.__pontoManual ? 15 : 18);
   setTimeout(() => { if (__mapaPonto) __mapaPonto.invalidateSize(); }, 60);
 }
 
@@ -27334,7 +27877,7 @@ function regPassoHtml(id, f, obrigatorio) {
         <input class="form-field" id="f-name" placeholder="Nome da academia/quadra *" value="${esc(f.name)}" style="margin-top:0" />
         ${!isEditing ? `<div id="reg-repetida">${avisoDeRepetidaHtml(f)}</div>` : ""}
         <p class="field-label">Endereço</p>
-        ${!isEditing ? `<input class="form-field" id="f-cep" inputmode="numeric" placeholder="CEP" value="${esc(f.cep || '')}" style="margin-top:0" />` : ""}
+        ${!isEditing ? `<input class="form-field" id="f-cep" placeholder="CEP ou o endereço completo" autocomplete="off" value="${esc(f.cep || '')}" style="margin-top:0" />` : ""}
         <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px">
           <input class="form-field" id="f-address" placeholder="Endereço (rua)${obrigatorio || (isAdmin ? " *" : "")}" value="${esc(f.address)}" style="margin-top:10px" />
           <input class="form-field" id="f-numero" placeholder="Número${obrigatorio}" value="${esc(f.numero || '')}" style="margin-top:10px" />
@@ -27346,6 +27889,7 @@ function regPassoHtml(id, f, obrigatorio) {
         </div>
         ${state.cepStatus === "loading" ? `<p class="footnote">${bolaGirando(14)} Buscando o endereço pelo CEP…</p>` : ""}
         ${state.cepStatus === "error" ? `<p class="footnote" style="color:var(--red)">CEP não encontrado — preencha manualmente.</p>` : ""}
+        ${state.cepStatus === "preenchido" ? `<p class="footnote" id="reg-endereco-preenchido">${icon('check', 13, 'var(--green)')} Endereço preenchido. Confira a rua, o número, o bairro e a cidade.</p>` : ""}
         ${regPontoHtml(f)}`;
 
   if (id === "modalidades") return `
@@ -28515,9 +29059,9 @@ const TERMS_HTML = `
 `;
 
 const PRIVACY_HTML = `
-<p class="footnote">Última atualização: 29 de novembro de 2026</p>
+<p class="footnote">Última atualização: 16 de dezembro de 2026</p>
 <p class="field-label" style="margin-top:16px">1. Quais dados coletamos</p>
-<p style="font-size:14px"><strong>Conta do jogador:</strong> para avaliar, guardamos o nome e o sobrenome, o e-mail, a cidade (se você informar), os avisos por e-mail que você escolheu (e quando escolheu), a data da sua última visita com a conta aberta, a viagem do aviso "Vou viajar" (estado, cidade e datas), se você ligar esse aviso, as <strong>buscas que você salvar</strong> (o que você digitou, o bairro e a cidade encontrados, um ponto aproximado de cerca de 100 metros e os filtros, e se cada uma avisa por e-mail), a sua última busca (do mesmo jeito, para mostrar na página inicial as academias perto dela em qualquer aparelho), a data do aceite dos Termos e a ligação de cada avaliação com a conta. A senha fica guardada cifrada pelo Supabase — nem o GuiaTennis consegue vê-la. O e-mail não aparece no site e só é usado para entrar e para mandar os avisos que você ligou: academias novas na sua cidade ou nas buscas salvas (no máximo um e-mail por dia) e as academias da cidade da viagem (uma vez por viagem, 7 dias antes da ida). Se você ficar 3 meses sem entrar, mandamos também um lembrete com as academias novas da sua cidade — este vem ligado, sai uma vez a cada ausência e você desliga em Minha conta ou pelo link do próprio e-mail. Os avisos só saem depois de você confirmar o e-mail pelo código, e cada e-mail traz um link para parar de receber, que funciona sem entrar na conta. Quem tem conta no GuiaTennis Parceiros usa a mesma conta no site dos jogadores: a parte de jogador é criada com o nome e o e-mail do Parceiros, e não avalia a academia que administra. Do mesmo jeito, quem tem conta de jogador pode usar a mesma conta (o mesmo e-mail e a mesma senha) no GuiaTennis Parceiros, informando os dados de contato. Você muda os avisos ou exclui a conta quando quiser, em "Minha conta" (o seu perfil, em guiatennis.com.br/perfil); a conta é a mesma do GuiaTennis Parceiros, e excluir num lugar exclui nos dois (com o acesso às academias que ela administra); ao excluir, os dados da conta são apagados, e as avaliações continuam publicadas sem o nome, sem o e-mail e sem a ligação com ela (aparecem como "Usuário do GuiaTennis").<br><br><strong>Acompanhamento depois de chamar uma academia:</strong> quando você, com a conta e o e-mail confirmado, chama uma academia pelo WhatsApp do GuiaTennis, guardamos qual academia e quando, para perguntar por e-mail, cerca de duas horas depois (das 9h às 21h), se você marcou. Se responder, guardamos se é aula ou locação, o dia e a hora e o texto da ficha sobre como chegar, o estacionamento e o cancelamento e a reposição, para mandar esse texto por e-mail duas horas antes; depois do horário, mandamos o convite para avaliar (não sai se você já avaliou a academia). O GuiaTennis não reserva nem avisa a academia: só pergunta a você. O acompanhamento vem ligado; você desliga em Minha conta › Avisos por e-mail ou pelo link de cada e-mail, e tira cada lembrete em Minha conta › Seus horários. Tudo é apagado 60 dias depois da chamada. <strong>WhatsApp (opcional):</strong> se você informar o seu WhatsApp, com o aceite, guardamos o número e a data do aceite para mandar os lembretes também por lá quando esse envio estiver ligado (por enquanto, eles chegam por e-mail); o número não aparece no site e não vai para a academia, e você apaga quando quiser em Minha conta.<br><br><strong>Nome e WhatsApp (identificação):</strong> ao enviar uma solicitação de cadastro de academia, pedimos seu nome e sobrenome e o WhatsApp — usados para identificar as suas próximas avaliações e os seus próximos cadastros, sem pedir de novo. <strong>Seu nome fica público</strong>, exibido junto de cada avaliação sua. Seu WhatsApp <strong>não é exibido publicamente</strong> — fica visível apenas para a administração do GuiaTennis, para confirmar que a avaliação ou o cadastro são legítimos.<br><br><strong>Localização:</strong> ao buscar por CEP ou usar "minha localização atual", o endereço/coordenada é enviado a serviços externos (ViaCEP e OpenStreetMap/Nominatim) só para calcular distância. De cada busca guardamos só a região: o <strong>bairro, a cidade, os 5 primeiros números do CEP</strong> (que indicam a área, não a rua) e um <strong>ponto arredondado em cerca de 1 km</strong> — sem ligar a nenhuma pessoa, para saber onde há procura por quadra. Não guardamos a rua, o número, o que foi digitado nem a localização exata. Com a conta aberta, a última busca e as buscas que você salvar ficam também na sua conta, como explicado em “Conta do jogador”, para você usar em qualquer aparelho; as buscas salvas podem ser apagadas quando você quiser. O lugar onde você vai ficar numa viagem (hotel ou endereço) também vai ao OpenStreetMap só para achar o ponto no mapa, e fica guardado só na sua conta, junto da viagem.<br><br><strong>Origem e aparelho:</strong> em cada acesso registramos de onde a pessoa chegou (por exemplo, Instagram, Google ou acesso direto) e se usou celular, tablet ou computador. Não guardamos IP, nome de usuário nem identificador do aparelho.<br><br><strong>Tempo até agir:</strong> em cada visita, guardamos quantos segundos a pessoa levou desde que chegou ao site até a primeira busca e até chamar uma academia pela primeira vez, e quanto tempo olhou a ficha antes de chamar. São só números, sem ligar a ninguém, para entender se o site ajuda a achar quadra rápido.<br><br><strong>Chat de ajuda:</strong> sem entrar na conta, a conversa fica só na sua tela: o GuiaTennis não grava o que você escreve. Com a sua conta aberta, no site dos jogadores e no GuiaTennis Parceiros, cada conversa fica guardada na conta (o que você escreveu, as respostas do chat, o título, se está em aberto ou resolvida e quando), para você ver o histórico em "Suas conversas" e continuar depois, em qualquer aparelho. Ficam as 50 conversas mais recentes de cada site; você apaga cada uma quando quiser, e excluir a conta apaga todas. O GuiaTennis pode ler as conversas guardadas na conta, para responder e melhorar o site, e responder por ali: a resposta fica na conversa, e você recebe um e-mail avisando. O erro ou a sugestão que você manda pelo chat fica guardado na conta, com o endereço da página em que você estava, a situação (recebido, em correção ou em andamento, corrigido ou no ar, ou "não vamos fazer agora") e as datas, para você acompanhar na página Feedback e receber um e-mail a cada mudança; excluir a conta apaga tudo. Se você escolher falar no WhatsApp, a sua dúvida vai escrita na mensagem, e você decide se envia.<br><br><strong>Avaliações:</strong> nota, comentário e nome ficam guardados em nosso banco de dados e são visíveis para todos os usuários do site. A academia avaliada pode compartilhar a avaliação publicada nas redes sociais dela, numa imagem do GuiaTennis, com a nota, o comentário e o nome como aparecem no site (o nome oculto continua oculto). Se você editar a avaliação, a nota e o texto novos ficam no lugar dos de antes, e guardamos a data da última edição (a avaliação mostra "editada"); quem administra a academia recebe um e-mail com a avaliação editada. A resposta da academia editada também guarda a data da edição. O nome é o da conta, e trocar o nome da conta troca o nome nas avaliações. Se a conta for excluída, ou enquanto o nome estiver suspenso, a avaliação aparece como "Usuário do GuiaTennis".<br><br><strong>Reserva online:</strong> quando você toca em "Reservar online" numa ficha, contamos o clique como um contato com a academia e abrimos o sistema de reservas que ela escolheu, em outra aba ou numa janela dentro do site. Esse sistema é de outra empresa: a partir daí ele recebe os dados da sua conexão (como o endereço IP e o navegador), pode usar cookies próprios e recebe o que você informar para reservar e pagar. O GuiaTennis não vê nem guarda esses dados, e a agenda só é carregada quando você toca no botão.<br><br><strong>Favoritos, buscas e preferências:</strong> no navegador do seu próprio aparelho ficam apenas as academias vistas recentemente, a última busca, a hora em que o site mostrou um aviso ou uma dica (para não repetir no mesmo dia) e, só enquanto a aba estiver aberta, quantas buscas seguidas você fez sem abrir uma academia (depois de cinco, o site oferece ajuda para encontrar as quadras mais perto). Nada disso usa o seu IP. Com a sua conta, ficam guardados nela — e aparecem em qualquer aparelho em que você entrar — os favoritos, as academias que você chamou, as preferências de busca (estado, cidade e o que você costuma procurar), as viagens que você guardar (cidade, onde vai ficar e datas) e as buscas que você salvar. Sem conta, nada disso é guardado. Se você ligar as promoções das academias, os favoritos, a cidade da conta ou das preferências, as buscas salvas e a última busca também servem para isso: até duas vezes por semana, mandamos um e-mail com a promoção patrocinada de uma academia do seu bairro ou perto de você (a academia não recebe o seu nome nem o seu e-mail, só quantas pessoas foram avisadas). A lista de comparação fica só na tela e no link da comparação. O que você está preenchendo num formulário (sem senha nem código) fica guardado só na aba aberta, para não se perder se a página recarregar, e some ao fechar a aba ou sair da conta. Um dia depois de você chamar uma academia, o site pergunta se você jogou lá e quer avaliar; a resposta ("Agora não", "Não joguei aqui") e as academias que você já avaliou também ficam na sua conta. Você apaga cada item no próprio site (favoritos, academias chamadas, viagens, preferências e buscas salvas), e excluir a conta apaga tudo. O que estava guardado no aparelho antes de 8 de outubro de 2026 passa para a sua conta quando você entra. Sem conta, as academias que você chama ficam só na aba aberta do navegador, para irem para a sua conta se você criar uma (o site convida depois da segunda academia chamada); ao fechar a aba, elas somem.<br><br><strong>Percurso da visita:</strong> para entender como o site é usado e melhorar o caminho de quem procura academia (e de quem cadastra uma), guardamos os passos de cada visita: as telas abertas, a região das buscas (bairro e cidade, nunca o endereço digitado), as fichas vistas, os contatos com as academias, as etapas do cadastro do GuiaTennis Parceiros e o tempo entre um passo e outro, com a origem do acesso (Instagram, Google, Direto…), o meio (bio, stories, link compartilhado, busca do Google…) e o tipo de aparelho. Cada visita recebe um número sorteado que vale só para ela — some ao fechar a aba ou depois de 30 minutos parada —, então o percurso não identifica você, o seu aparelho nem a sua conta, e não guardamos IP. Só a administração do GuiaTennis vê esses dados, em conjunto e visita por visita. Não vão para o nosso banco de dados. Você apaga o histórico e a lista de academias chamadas pelo menu, em "Minhas quadras", e as preferências em "Preferências de busca".<br><br><strong>Falhas do site:</strong> quando algo do site não funciona (a internet caiu, o banco ou um serviço de fora não respondeu, ou o próprio site deu erro), guardamos o que falhou: a ação (por exemplo, "enviar a avaliação"), a mensagem técnica sem dados pessoais (tiramos e-mails, telefones e números longos), a tela, o tipo de aparelho, o navegador e o sistema (só o nome e a versão principal, como "Safari 17"), se foi um visitante, um jogador com conta ou uma conta do GuiaTennis Parceiros, o número sorteado da visita (o mesmo do percurso) e um código de 6 letras e números. O código aparece para você no aviso da falha: se você o mandar ao GuiaTennis, dá para achar exatamente o que aconteceu. Não guardamos a sua conta, o seu e-mail, o que você digitou, IP nem identificador do aparelho. Sem internet, o registro espera na própria aba e vai quando a conexão voltar. Só a administração do GuiaTennis vê, e tudo é apagado depois de 90 dias.<br><br><strong>Cadastro de academia:</strong> nome da academia, endereço, WhatsApp, preço e demais dados enviados no formulário ficam armazenados para permitir a publicação: na hora, quando a conta do GuiaTennis Parceiros tem o e-mail confirmado; senão, depois da aprovação.<br><br><strong>Fotos:</strong> armazenadas para exibição no site.<br><br><strong>Cliques e acessos:</strong> contamos, de forma agregada, cliques em WhatsApp/site/Instagram/compartilhar de cada academia, quando ela vai numa lista para o próprio WhatsApp ou tem o contato salvo pelo site e visualizações de cada ficha — com a origem do acesso, o aparelho e a região da busca feita antes, quando houver — buscas feitas (com bairro, cidade, CEP e ponto aproximado) e acessos totais ao site — sem identificar quem gerou o acesso. Na página inicial e no GuiaTennis Parceiros aparecem publicamente, arredondados, os totais do site desde o começo: quantas visitas o site teve, quantas fichas de academia foram abertas e quantos contatos as academias receberam. Os números de cada academia aparecem também para a própria academia, no GuiaTennis Parceiros: só contagens da ficha dela (visitas, contatos, origem, aparelho e, conforme o plano, os bairros de quem procurou antes de abrir a ficha), sem identificar ninguém. A lista de CEPs buscados continua visível só para a administração.</p>
+<p style="font-size:14px"><strong>Conta do jogador:</strong> para avaliar, guardamos o nome e o sobrenome, o e-mail, a cidade (se você informar), os avisos por e-mail que você escolheu (e quando escolheu), a data da sua última visita com a conta aberta, a viagem do aviso "Vou viajar" (estado, cidade e datas), se você ligar esse aviso, as <strong>buscas que você salvar</strong> (o que você digitou, o bairro e a cidade encontrados, um ponto aproximado de cerca de 100 metros e os filtros, e se cada uma avisa por e-mail), a sua última busca (do mesmo jeito, para mostrar na página inicial as academias perto dela em qualquer aparelho), a data do aceite dos Termos e a ligação de cada avaliação com a conta. A senha fica guardada cifrada pelo Supabase — nem o GuiaTennis consegue vê-la. O e-mail não aparece no site e só é usado para entrar e para mandar os avisos que você ligou: academias novas na sua cidade ou nas buscas salvas (no máximo um e-mail por dia) e as academias da cidade da viagem (uma vez por viagem, 7 dias antes da ida). Se você ficar 3 meses sem entrar, mandamos também um lembrete com as academias novas da sua cidade — este vem ligado, sai uma vez a cada ausência e você desliga em Minha conta ou pelo link do próprio e-mail. Os avisos só saem depois de você confirmar o e-mail pelo código, e cada e-mail traz um link para parar de receber, que funciona sem entrar na conta. Quem tem conta no GuiaTennis Parceiros usa a mesma conta no site dos jogadores: a parte de jogador é criada com o nome e o e-mail do Parceiros, e não avalia a academia que administra. Do mesmo jeito, quem tem conta de jogador pode usar a mesma conta (o mesmo e-mail e a mesma senha) no GuiaTennis Parceiros, informando os dados de contato. Você muda os avisos ou exclui a conta quando quiser, em "Minha conta" (o seu perfil, em guiatennis.com.br/perfil); a conta é a mesma do GuiaTennis Parceiros, e excluir num lugar exclui nos dois (com o acesso às academias que ela administra); ao excluir, os dados da conta são apagados, e as avaliações continuam publicadas sem o nome, sem o e-mail e sem a ligação com ela (aparecem como "Usuário do GuiaTennis").<br><br><strong>Acompanhamento depois de chamar uma academia:</strong> quando você, com a conta e o e-mail confirmado, chama uma academia pelo WhatsApp do GuiaTennis, guardamos qual academia e quando, para perguntar por e-mail, cerca de duas horas depois (das 9h às 21h), se você marcou. Se responder, guardamos se é aula ou locação, o dia e a hora e o texto da ficha sobre como chegar, o estacionamento e o cancelamento e a reposição, para mandar esse texto por e-mail duas horas antes; depois do horário, mandamos o convite para avaliar (não sai se você já avaliou a academia). O GuiaTennis não reserva nem avisa a academia: só pergunta a você. O acompanhamento vem ligado; você desliga em Minha conta › Avisos por e-mail ou pelo link de cada e-mail, e tira cada lembrete em Minha conta › Seus horários. Tudo é apagado 60 dias depois da chamada. <strong>WhatsApp (opcional):</strong> se você informar o seu WhatsApp, com o aceite, guardamos o número e a data do aceite para mandar os lembretes também por lá quando esse envio estiver ligado (por enquanto, eles chegam por e-mail); o número não aparece no site e não vai para a academia, e você apaga quando quiser em Minha conta.<br><br><strong>Nome e WhatsApp (identificação):</strong> ao enviar uma solicitação de cadastro de academia, pedimos seu nome e sobrenome e o WhatsApp — usados para identificar as suas próximas avaliações e os seus próximos cadastros, sem pedir de novo. <strong>Seu nome fica público</strong>, exibido junto de cada avaliação sua. Seu WhatsApp <strong>não é exibido publicamente</strong> — fica visível apenas para a administração do GuiaTennis, para confirmar que a avaliação ou o cadastro são legítimos.<br><br><strong>Localização:</strong> ao buscar por CEP ou usar "minha localização atual", o endereço/coordenada é enviado a serviços externos (ViaCEP, TomTom e OpenStreetMap/Nominatim) só para calcular distância. De cada busca guardamos só a região: o <strong>bairro, a cidade, os 5 primeiros números do CEP</strong> (que indicam a área, não a rua) e um <strong>ponto arredondado em cerca de 1 km</strong> — sem ligar a nenhuma pessoa, para saber onde há procura por quadra. Não guardamos a rua, o número, o que foi digitado nem a localização exata. Com a conta aberta, a última busca e as buscas que você salvar ficam também na sua conta, como explicado em “Conta do jogador”, para você usar em qualquer aparelho; as buscas salvas podem ser apagadas quando você quiser. O lugar onde você vai ficar numa viagem (hotel ou endereço) também vai ao OpenStreetMap só para achar o ponto no mapa, e fica guardado só na sua conta, junto da viagem.<br><br><strong>Mapa:</strong> o mapa do site vem da TomTom ou, quando ela não responde, da CARTO. Para desenhar o mapa, o seu navegador pede a elas os pedaços da região que aparece na tela, e elas recebem o endereço de internet (IP) do aparelho, como em qualquer site que mostra um mapa. A busca de endereço também passa pela TomTom: o que você digita na busca (endereço, rua, bairro, cidade ou CEP, já enquanto digita, para sugerir os lugares), o ponto aproximado da sua cidade (para mostrar primeiro os lugares perto de você) e o endereço do cadastro de academia vão a ela, com o IP, só para sugerir os lugares e achar o ponto no mapa, e o GuiaTennis não guarda o que ela devolve. Fora isso, o GuiaTennis não manda a elas nenhum outro dado seu.<br><br><strong>Origem e aparelho:</strong> em cada acesso registramos de onde a pessoa chegou (por exemplo, Instagram, Google ou acesso direto) e se usou celular, tablet ou computador. Não guardamos IP, nome de usuário nem identificador do aparelho.<br><br><strong>Tempo até agir:</strong> em cada visita, guardamos quantos segundos a pessoa levou desde que chegou ao site até a primeira busca e até chamar uma academia pela primeira vez, e quanto tempo olhou a ficha antes de chamar. São só números, sem ligar a ninguém, para entender se o site ajuda a achar quadra rápido.<br><br><strong>Chat de ajuda:</strong> sem entrar na conta, a conversa fica só na sua tela: o GuiaTennis não grava o que você escreve. Com a sua conta aberta, no site dos jogadores e no GuiaTennis Parceiros, cada conversa fica guardada na conta (o que você escreveu, as respostas do chat, o título, se está em aberto ou resolvida e quando), para você ver o histórico em "Suas conversas" e continuar depois, em qualquer aparelho. Ficam as 50 conversas mais recentes de cada site; você apaga cada uma quando quiser, e excluir a conta apaga todas. O GuiaTennis pode ler as conversas guardadas na conta, para responder e melhorar o site, e responder por ali: a resposta fica na conversa, e você recebe um e-mail avisando. O erro ou a sugestão que você manda pelo chat fica guardado na conta, com o endereço da página em que você estava, a situação (recebido, em correção ou em andamento, corrigido ou no ar, ou "não vamos fazer agora") e as datas, para você acompanhar na página Feedback e receber um e-mail a cada mudança; excluir a conta apaga tudo. Se você escolher falar no WhatsApp, a sua dúvida vai escrita na mensagem, e você decide se envia.<br><br><strong>Avaliações:</strong> nota, comentário e nome ficam guardados em nosso banco de dados e são visíveis para todos os usuários do site. A academia avaliada pode compartilhar a avaliação publicada nas redes sociais dela, numa imagem do GuiaTennis, com a nota, o comentário e o nome como aparecem no site (o nome oculto continua oculto). Se você editar a avaliação, a nota e o texto novos ficam no lugar dos de antes, e guardamos a data da última edição (a avaliação mostra "editada"); quem administra a academia recebe um e-mail com a avaliação editada. A resposta da academia editada também guarda a data da edição. O nome é o da conta, e trocar o nome da conta troca o nome nas avaliações. Se a conta for excluída, ou enquanto o nome estiver suspenso, a avaliação aparece como "Usuário do GuiaTennis".<br><br><strong>Reserva online:</strong> quando você toca em "Reservar online" numa ficha, contamos o clique como um contato com a academia e abrimos o sistema de reservas que ela escolheu, em outra aba ou numa janela dentro do site. Esse sistema é de outra empresa: a partir daí ele recebe os dados da sua conexão (como o endereço IP e o navegador), pode usar cookies próprios e recebe o que você informar para reservar e pagar. O GuiaTennis não vê nem guarda esses dados, e a agenda só é carregada quando você toca no botão.<br><br><strong>Favoritos, buscas e preferências:</strong> no navegador do seu próprio aparelho ficam apenas as academias vistas recentemente, a última busca, a hora em que o site mostrou um aviso ou uma dica (para não repetir no mesmo dia) e, só enquanto a aba estiver aberta, quantas buscas seguidas você fez sem abrir uma academia (depois de cinco, o site oferece ajuda para encontrar as quadras mais perto). Nada disso usa o seu IP. Com a sua conta, ficam guardados nela — e aparecem em qualquer aparelho em que você entrar — os favoritos, as academias que você chamou, as preferências de busca (estado, cidade e o que você costuma procurar), as viagens que você guardar (cidade, onde vai ficar e datas) e as buscas que você salvar. Sem conta, nada disso é guardado. Se você ligar as promoções das academias, os favoritos, a cidade da conta ou das preferências, as buscas salvas e a última busca também servem para isso: até duas vezes por semana, mandamos um e-mail com a promoção patrocinada de uma academia do seu bairro ou perto de você (a academia não recebe o seu nome nem o seu e-mail, só quantas pessoas foram avisadas). A lista de comparação fica só na tela e no link da comparação. O que você está preenchendo num formulário (sem senha nem código) fica guardado só na aba aberta, para não se perder se a página recarregar, e some ao fechar a aba ou sair da conta. Um dia depois de você chamar uma academia, o site pergunta se você jogou lá e quer avaliar; a resposta ("Agora não", "Não joguei aqui") e as academias que você já avaliou também ficam na sua conta. Você apaga cada item no próprio site (favoritos, academias chamadas, viagens, preferências e buscas salvas), e excluir a conta apaga tudo. O que estava guardado no aparelho antes de 8 de outubro de 2026 passa para a sua conta quando você entra. Sem conta, as academias que você chama ficam só na aba aberta do navegador, para irem para a sua conta se você criar uma (o site convida depois da segunda academia chamada); ao fechar a aba, elas somem.<br><br><strong>Percurso da visita:</strong> para entender como o site é usado e melhorar o caminho de quem procura academia (e de quem cadastra uma), guardamos os passos de cada visita: as telas abertas, a região das buscas (bairro e cidade, nunca o endereço digitado), as fichas vistas, os contatos com as academias, as etapas do cadastro do GuiaTennis Parceiros e o tempo entre um passo e outro, com a origem do acesso (Instagram, Google, Direto…), o meio (bio, stories, link compartilhado, busca do Google…) e o tipo de aparelho. Cada visita recebe um número sorteado que vale só para ela — some ao fechar a aba ou depois de 30 minutos parada —, então o percurso não identifica você, o seu aparelho nem a sua conta, e não guardamos IP. Só a administração do GuiaTennis vê esses dados, em conjunto e visita por visita. Não vão para o nosso banco de dados. Você apaga o histórico e a lista de academias chamadas pelo menu, em "Minhas quadras", e as preferências em "Preferências de busca".<br><br><strong>Falhas do site:</strong> quando algo do site não funciona (a internet caiu, o banco ou um serviço de fora não respondeu, ou o próprio site deu erro), guardamos o que falhou: a ação (por exemplo, "enviar a avaliação"), a mensagem técnica sem dados pessoais (tiramos e-mails, telefones e números longos), a tela, o tipo de aparelho, o navegador e o sistema (só o nome e a versão principal, como "Safari 17"), se foi um visitante, um jogador com conta ou uma conta do GuiaTennis Parceiros, o número sorteado da visita (o mesmo do percurso) e um código de 6 letras e números. O código aparece para você no aviso da falha: se você o mandar ao GuiaTennis, dá para achar exatamente o que aconteceu. Não guardamos a sua conta, o seu e-mail, o que você digitou, IP nem identificador do aparelho. Sem internet, o registro espera na própria aba e vai quando a conexão voltar. Só a administração do GuiaTennis vê, e tudo é apagado depois de 90 dias.<br><br><strong>Cadastro de academia:</strong> nome da academia, endereço, WhatsApp, preço e demais dados enviados no formulário ficam armazenados para permitir a publicação: na hora, quando a conta do GuiaTennis Parceiros tem o e-mail confirmado; senão, depois da aprovação.<br><br><strong>Fotos:</strong> armazenadas para exibição no site.<br><br><strong>Cliques e acessos:</strong> contamos, de forma agregada, cliques em WhatsApp/site/Instagram/compartilhar de cada academia, quando ela vai numa lista para o próprio WhatsApp ou tem o contato salvo pelo site e visualizações de cada ficha — com a origem do acesso, o aparelho e a região da busca feita antes, quando houver — buscas feitas (com bairro, cidade, CEP e ponto aproximado) e acessos totais ao site — sem identificar quem gerou o acesso. Na página inicial e no GuiaTennis Parceiros aparecem publicamente, arredondados, os totais do site desde o começo: quantas visitas o site teve, quantas fichas de academia foram abertas e quantos contatos as academias receberam. Os números de cada academia aparecem também para a própria academia, no GuiaTennis Parceiros: só contagens da ficha dela (visitas, contatos, origem, aparelho e, conforme o plano, os bairros de quem procurou antes de abrir a ficha), sem identificar ninguém. A lista de CEPs buscados continua visível só para a administração.</p>
 <p style="font-size:14px"><strong>Responsável pela academia (GuiaTennis Parceiros):</strong> na conta de cada pessoa que responde pela academia guardamos o nome e o sobrenome, o cargo, o e-mail, o WhatsApp, o CNPJ (se informado), a data do aceite dos Termos, a data do último acesso e os pedidos para administrar academias (podem ser vários ao mesmo tempo), com a data em que a pessoa declarou estar autorizada pela academia. Nada disso aparece no site: serve para o GuiaTennis falar com a academia sobre a ficha e mandar o resumo do mês por e-mail (no plano Premium, o relatório completo). As pessoas da mesma academia veem o nome, o cargo e o e-mail umas das outras e o que cada uma pode fazer. Quando a academia ou o GuiaTennis convida alguém pelo e-mail, o GuiaTennis guarda esse e-mail (e o nome, se informado) até a pessoa criar a conta ou o convite ser cancelado, e manda a ela um único e-mail com o convite. Quando alguém da academia contesta o acesso de outra pessoa, guardamos as respostas (de quem contestou: quem é, o que faz e há quanto tempo está na academia; sobre a outra pessoa: se a conhece, quem é, o que faz, a suspeita, o motivo e o que escreveu), quem contestou e a data, e as respostas da pessoa contestada sobre si, para o GuiaTennis verificar; a pessoa contestada não vê quem contestou. Nas compras da academia, quem cuida dos pagamentos vê quem comprou, e os responsáveis principais recebem por e-mail o nome de quem comprou, o que foi comprado, o valor e a forma de pagamento. Para a nota fiscal das compras, guardamos os dados que a academia informa (CNPJ ou CPF, razão social ou nome e o e-mail que recebe a nota), que quem cuida dos pagamentos vê e muda no começo de cada compra; cada compra guarda uma cópia deles, que o GuiaTennis usa para emitir a nota fiscal de serviço, que sai automaticamente pelo Sistema Nacional da NFS-e, da Receita Federal e da Prefeitura de São Paulo (recebe o CNPJ ou CPF, a razão social ou o nome e o e-mail), e guarda pelo prazo que a lei fiscal pede. Com um CNPJ, o site busca a razão social no cadastro público da Receita Federal. No pagamento, o CPF ou CNPJ, o nome e o e-mail do comprador vão ao Mercado Pago, que processa o Pix e o cartão; os dados do cartão vão direto para o Mercado Pago, sem passar pelo GuiaTennis. Na renovação automática, o cartão fica guardado no Mercado Pago; o GuiaTennis guarda só a bandeira e os 4 últimos números, para mostrar em Plano. No pedido de reembolso, guardamos o motivo, quem pediu, a data e a resposta do GuiaTennis. Para contar as aparições da faixa patrocinada, o navegador guarda um código aleatório, sem nome, e-mail ou localização; ele só serve para não mostrar a mesma faixa mais de três vezes por dia e para os números das academias. Quem manda feedback ao GuiaTennis (jogador ou academia) tem guardados a nota, o que marcou, o comentário, se autorizou o uso do comentário na divulgação, se quer contato, a resposta do GuiaTennis e as datas; por enquanto, a nota e o comentário não aparecem no site: só a administração do GuiaTennis vê. O comentário só é usado na divulgação do GuiaTennis (no site, nas redes sociais e em anúncios) se a pessoa autorizar, numa caixa opcional ao enviar o feedback (base legal: o consentimento), com o primeiro nome e a inicial do sobrenome do jogador ou o nome da academia, nunca com o e-mail ou outro dado; a autorização pode ser retirada a qualquer momento em "Editar avaliação", e aí o GuiaTennis para de usar o comentário. No futuro, a nota média do GuiaTennis, sem nomes, pode aparecer no site. A pessoa vê o próprio feedback e a resposta do GuiaTennis na página Feedback (o jogador em guiatennis.com.br/feedback; a academia no GuiaTennis Parceiros › Feedback), e a resposta e o "você pediu, nós fizemos" também chegam no e-mail da conta. Em caso de disputa sobre quem administra uma academia, guardamos o WhatsApp que quem contesta informa como o da academia, e o GuiaTennis manda um código de 6 números a ele e outro ao WhatsApp da ficha, para quem administra — pela conta oficial do GuiaTennis no WhatsApp (a WhatsApp Business Platform, da Meta, que recebe o número e o código para entregar a mensagem) ou, quando ela não está disponível, pelo WhatsApp do GuiaTennis; cada código fica guardado só de forma cifrada e vale 72 horas. Quando cada lado digita o código certo, guardamos a data (do lado de quem administra, também o número da ficha naquele momento), que o GuiaTennis usa para comparar e decidir a disputa. Cada lado pode pedir até 3 códigos em 3 dias, um por hora. Também guardamos, quando uma conta passa a administrar uma ficha sem código, o WhatsApp que a ficha tinha naquele momento. Do mesmo jeito, o WhatsApp que a conta escreve na ficha fica guardado fora do site até ser confirmado por um código de 6 números mandado a ele (guardado só de forma cifrada, vale 72 horas e 5 tentativas), junto da data, de quem pediu e, na troca, do número de antes; com o código confirmado, ele passa a aparecer na ficha com o aviso "WhatsApp em confirmação pelo GuiaTennis" até o GuiaTennis conferir, e o número de antes fica guardado para voltar se o GuiaTennis não confirmar. Antes do código, o site não mostra aos visitantes que há um número esperando. Quando jogadores informam que o WhatsApp não é da academia, o número fica guardado fora do site enquanto o GuiaTennis confere. O e-mail e o WhatsApp de quem administra a academia (e o WhatsApp dela) também servem para impedir que a academia avalie a si mesma: quem avaliar a academia com um desses contatos tem a avaliação recusada. A pessoa exclui a própria conta em Perfil › Excluir minha conta, no Parceiros, ou em "Minha conta", no site dos jogadores (é o mesmo login): os dados da conta, dos dois lados, são apagados, as avaliações continuam publicadas como "Usuário do GuiaTennis", e a ficha da academia, que é pública, continua no Guia. Ao e-mail confirmado mandamos avisos da conta: avaliação nova nas suas academias, pedido de acesso, pessoa nova com acesso à academia (com o nome, o cargo e o e-mail dela), responsável principal novo, mudança de plano (com o que muda), a resposta do pedido para tirar a academia do Guia, pedido aceito, quando a ficha passa 3 meses sem mudar, o lembrete de conferir a ficha (de novo a cada 3 meses enquanto ela continuar igual) e, no começo de cada mês, o resumo dos números da academia no mês anterior; dá para desligar cada um no Perfil do GuiaTennis Parceiros (guardamos quais você desligou) ou todos pelo link do próprio e-mail. No cadastro, o site diz se um e-mail já tem conta, para a pessoa entrar em vez de criar outra. A senha fica guardada cifrada pelo Supabase — nem o GuiaTennis consegue vê-la. A academia não vê o WhatsApp de quem a avaliou nem os dados de quem pediu cadastro.</p>
 <p style="font-size:14px"><strong>Academias:</strong> nome, endereço, telefone ou WhatsApp comercial, site e redes sociais — enviados pela própria academia ou vindos de fontes públicas (OpenStreetMap e o site ou perfil público da academia). Se um telefone publicado for de uma pessoa, e não da empresa, ela pode pedir a remoção a qualquer momento. Para conferir uma ficha, o GuiaTennis pode consultar fontes públicas sobre a academia (o Google Maps, o OpenStreetMap, o site e as redes dela e o cadastro público de empresas da Receita Federal), sem guardar o que consultou.</p>
 <p style="font-size:14px"><strong>Problemas informados e denúncias:</strong> quando você informa um problema numa ficha ou denuncia uma avaliação, guardamos a sua conta, a academia (ou a avaliação), o motivo, o que você escreveu (se escreveu) e a data, até o GuiaTennis resolver e depois, como registro. A academia vê o motivo e o texto do problema, nunca quem informou; quem escreveu a avaliação não fica sabendo quem denunciou. Só a administração do GuiaTennis vê quem avisou, para conferir e evitar abuso. Excluir a conta apaga a ligação com ela: o aviso fica, sem a conta. O pedido de análise de uma avaliação, feito pela academia, guarda do mesmo jeito a conta, o motivo e o texto. Quando um jogador denuncia a conta de quem escreveu uma avaliação, guardamos o motivo, o que ele escreveu, o nome que aparecia, quem denunciou e a data, para o GuiaTennis conferir; quem foi denunciado não vê quem denunciou.</p>
@@ -32983,8 +33527,20 @@ function attachEvents() {
 
   const cepInput = document.getElementById("cep-input");
   if (cepInput) {
-    cepInput.oninput = (e) => { state.cep = e.target.value; };
-    cepInput.onkeydown = (e) => { if (e.key === "Enter") document.getElementById("search-btn")?.click(); };
+    cepInput.oninput = (e) => { state.cep = e.target.value; state.digitouNaBusca = true; trocarBotaoDoCampo(); atualizarSugestoes(e.target.value); };
+    // Regra 368: de onde a pessoa busca, já ao tocar no campo.
+    cepInput.onfocus = () => { buscarOndeAproximado(); };
+    // Fecha se o foco saiu do campo de agora (depois de um render, o campo é outro).
+    cepInput.onblur = () => setTimeout(() => { const atual = document.getElementById("cep-input"); if (!atual || document.activeElement !== atual) fecharSugestoes(); }, 200);
+    cepInput.onkeydown = (e) => {
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && SUGESTOES.lista.length) { e.preventDefault(); moverSugestao(e.key === "ArrowDown" ? 1 : -1); return; }
+      if (e.key === "Escape") { fecharSugestoes(); return; }
+      if (e.key !== "Enter") return;
+      const marcada = SUGESTOES.marcada >= 0 ? SUGESTOES.lista[SUGESTOES.marcada] : null;
+      if (marcada) { e.preventDefault(); escolherSugestao(marcada); return; }
+      fecharSugestoes();
+      document.getElementById("search-btn")?.click();
+    };
   }
   const searchBtn = document.getElementById("search-btn");
   if (searchBtn) searchBtn.onclick = () => {
@@ -32998,8 +33554,21 @@ function attachEvents() {
     doSearch().then(() => window.scrollTo(0, 0));
   };
 
+  // Regra 367: "Procurar em Moema - MG" busca o outro lugar com o mesmo nome.
+  const outroLugar = document.getElementById("buscar-outro-lugar");
+  if (outroLugar) outroLugar.onclick = () => {
+    state.cep = outroLugar.dataset.termo || "";
+    if (!state.cep) return;
+    fecharMesmoLugar();
+    // "Moema - MG" veio da TomTom: na última busca, o bairro e a cidade do OpenStreetMap.
+    state.termoDaTomTom = state.origin && state.origin.daTomTom ? state.cep : "";
+    state.page = "search";
+    syncUrl(true);
+    doSearch().then(() => window.scrollTo(0, 0));
+  };
+
   const locateBtn = document.getElementById("locate-btn");
-  if (locateBtn) locateBtn.onclick = () => { state.page = "search"; syncUrl(true); useMyLocation(); };
+  if (locateBtn) locateBtn.onclick = cliqueNoBotaoDoCampo;
 
   document.querySelectorAll(".sort-chip").forEach(el => { el.onclick = () => { state.sortBy = el.dataset.sort; state.showSort = false; render(); }; });
   const filtersToggle = document.getElementById("filters-toggle");
@@ -33454,6 +34023,12 @@ function attachEvents() {
   if (pushAjudaLocal) pushAjudaLocal.onclick = () => { fecharAjudaBusca(); useMyLocation(); };
   const pushAjudaChat = document.getElementById("push-ajuda-chat");
   if (pushAjudaChat) pushAjudaChat.onclick = () => { fecharAjudaBusca(); abrirChat(); };
+  const pushMesmoLocal = document.getElementById("push-mesmo-local");
+  if (pushMesmoLocal) pushMesmoLocal.onclick = () => { fecharMesmoLugar(); useMyLocation(); };
+  const pushMesmoChat = document.getElementById("push-mesmo-chat");
+  if (pushMesmoChat) pushMesmoChat.onclick = () => { fecharMesmoLugar(); abrirChat(); };
+  const pushMesmoX = document.getElementById("push-mesmo-x");
+  if (pushMesmoX) pushMesmoX.onclick = () => { fecharMesmoLugar(); render(); };
   const pushAjudaX = document.getElementById("push-ajuda-x");
   if (pushAjudaX) pushAjudaX.onclick = () => { fecharAjudaBusca(); render(); };
   const pushViagemSim = document.getElementById("push-viagem-sim");
@@ -33743,7 +34318,7 @@ function attachEvents() {
   if (statsMapa && window.L && (state.statsPontos || []).length) {
     try {
       const m = L.map(statsMapa, { zoomControl: true, attributionControl: true });
-      camadaDoMapa({ maxZoom: 18, attribution: "© colaboradores do OpenStreetMap" }).addTo(m);
+      camadaDoMapa({ maxZoom: 18, attribution: CREDITO_OSM }).addTo(m);
       const pts = state.statsPontos.map(p => [p.lat, p.lng]);
       state.statsPontos.forEach(p => L.circleMarker([p.lat, p.lng], { radius: 7, color: "#1F4D3F", weight: 2, fillColor: "#C9A54A", fillOpacity: 0.75 })
         .bindPopup(`${esc(p.onde)}${p.cep ? " · " + esc(p.cep) : ""}<br>${esc(new Date(p.quando).toLocaleString("pt-BR"))}`).addTo(m));
@@ -34224,8 +34799,9 @@ function attachEvents() {
 
   const cepField = document.getElementById("f-cep");
   if (cepField) {
-    cepField.oninput = (e) => { window.__form.cep = e.target.value; };
-    cepField.onblur = () => autoFillFromCep(window.__form.cep);
+    cepField.oninput = (e) => { window.__form.cep = e.target.value; if (state.cepStatus === "preenchido") state.cepStatus = "idle"; };
+    // Regra 366: com letras, é o endereço inteiro; só números, o CEP.
+    cepField.onblur = () => /[a-z]{3}/i.test(window.__form.cep || "") ? preencherPeloEnderecoCompleto(window.__form.cep) : autoFillFromCep(window.__form.cep);
   }
 
   const photoFile = document.getElementById("f-photo-file");
@@ -34363,14 +34939,132 @@ async function autoFillFromCep(rawCep) {
   try {
     const data = await fetchViaCep(digits);
     const f = window.__form;
-    f.address = data.logradouro || f.address;
-    f.bairro = data.bairro || f.bairro;
-    f.cidade = data.localidade || f.cidade;
+    // Regra 362: o CEP completa o que está vazio ou o que veio do CEP de
+    // antes; a rua, o bairro e a cidade que a pessoa escreveu ficam (o mesmo
+    // CEP pode ser de outra rua ou de outro trecho).
+    const doCep = f.__doCep || {};
+    const pode = k => !String(f[k] || "").trim() || f[k] === doCep[k];
+    const novo = {};
+    if (data.logradouro && pode("address")) novo.address = data.logradouro;
+    if (data.bairro && pode("bairro")) novo.bairro = data.bairro;
+    if (data.localidade && pode("cidade")) novo.cidade = data.localidade;
+    Object.assign(f, novo);
+    f.__doCep = { ...doCep, ...novo };
     state.cepStatus = "idle";
   } catch (e) {
     state.cepStatus = "error";
   }
   render();
+}
+
+// Regra 366 ("se colocar o endereço completo na hora do CEP, já preencher
+// inteiro"): o campo do CEP aceita o endereço inteiro, colado do Google Maps
+// ou escrito ("Av. do Jangadeiro, 770 - Jardim Satélite, São Paulo - SP,
+// 04815-160"), e reparte em rua, número, complemento, bairro, cidade e CEP,
+// como o campo único de endereço do checkout da Shopify e do Airbnb. A leitura
+// é feita no aparelho; o ViaCEP (a base dos Correios) completa o bairro e a
+// cidade pelo CEP e, sem CEP escrito, acha o CEP pela rua e pelo número. A
+// TomTom fica de fora: o que ela devolve não pode ser guardado (regra 364).
+const COMPLEMENTO_DO_ENDERECO = /^(sala|sl|bloco|bl|apto|apt|apartamento|conj|conjunto|loja|lj|andar|fundos|casa|galp[aã]o|box|lote|lt|quadra|qd|km)\b/i;
+const NUMERO_DA_PORTA_SOLTO = /^(?:n[º°o.]?\s*)?(\d{1,5}[a-z]?|s\/?n)$/i;
+function comecaComTipoDeRua(parte) {
+  const p = nomeDeLugar(parte).split(/[\s.]+/)[0];
+  return !!TIPOS_DE_RUA[p] || TIPOS_POR_EXTENSO.includes(p);
+}
+function lerEnderecoCompleto(texto) {
+  const r = { nome: "", rua: "", numero: "", complemento: "", bairro: "", cidade: "", uf: "", cep: "", umLugar: false };
+  let s = String(texto || "").replace(/\s+/g, " ").trim().replace(/^endere[cç]o\s*:?\s*/i, "");
+  const cep = s.match(/\b(\d{5})-?(\d{3})\b/);
+  if (cep) { r.cep = cep[1] + cep[2]; s = s.replace(cep[0], " "); }
+  s = s.replace(/\b(brasil|brazil)\b\.?/gi, " ").replace(/\bcep\b\s*:?/gi, " ");
+  const partes = s.split(/\s*[,;]\s*|\s+[-–—]\s+/).map(p => p.replace(/^[\s\-–—]+|[\s\-–—]+$/g, "")).filter(Boolean);
+  // A UF no fim: "SP", "São Paulo/SP" ou "São Paulo SP".
+  const ult = partes[partes.length - 1] || "";
+  if (UFS_DO_BRASIL.includes(nomeDeLugar(ult))) { r.uf = ult.toUpperCase(); partes.pop(); }
+  else {
+    const u = ult.match(/^(.*[a-z]{3}.*?)\s*[\/\s]\s*([A-Za-z]{2})$/i);
+    if (u && partes.length > 1 && UFS_DO_BRASIL.includes(nomeDeLugar(u[2]))) { r.uf = u[2].toUpperCase(); partes[partes.length - 1] = u[1].trim(); }
+  }
+  // A rua: a primeira parte que começa pelo tipo (Rua, Av., Alameda…); o que
+  // vem antes é o nome do lugar (o Google Maps põe o nome na frente).
+  let i = partes.findIndex(comecaComTipoDeRua);
+  if (i > 0) r.nome = partes.slice(0, i).join(" - ");
+  if (i < 0) i = 0;
+  let rua = partes[i] || "";
+  const resto = partes.slice(i + 1);
+  if (resto.length && NUMERO_DA_PORTA_SOLTO.test(resto[0])) r.numero = resto.shift().replace(/^n[º°o.]?\s*/i, "");
+  else {
+    // O número junto da rua ("Rua Augusta 1500"), mas não o do nome ("Rua 25 de Março").
+    const n = rua.match(/^(.*\S)\s+(?:n[º°o.]?\s*)?(\d{1,5}[a-z]?|s\/?n)(?:\s+(.*))?$/i);
+    if (n && n[1].split(" ").length >= 2 && !/^(de|do|da|dos|das|e)\b/i.test(n[3] || "")) {
+      rua = n[1]; r.numero = n[2];
+      if (n[3]) resto.unshift(n[3]);
+    }
+  }
+  r.rua = ruaPorExtenso(rua);
+  const compl = [];
+  while (resto.length && COMPLEMENTO_DO_ENDERECO.test(resto[0])) compl.push(resto.shift());
+  r.complemento = compl.join(", ");
+  if (resto.length >= 2) { r.bairro = resto[0]; r.cidade = resto[resto.length - 1]; }
+  else if (resto.length === 1) { r.cidade = resto[0]; r.umLugar = true; }
+  return r;
+}
+// Sem CEP escrito: o CEP da rua no ViaCEP, pelo número ("de 601 a 1199",
+// "até 600", "lado ímpar") e pelo bairro. Só quando sobra um.
+function numeroNaFaixa(numero, faixa) {
+  const n = parseInt(numero, 10), t = nomeDeLugar(faixa || "");
+  if (!n || !t) return true;
+  if (/lado par/.test(t) && n % 2) return false;
+  if (/lado impar/.test(t) && !(n % 2)) return false;
+  let m = t.match(/de (\d+) (?:a|ate) (\d+)/);
+  if (m) return n >= +m[1] && n <= +m[2];
+  m = t.match(/ate (\d+)/);
+  if (m) return n <= +m[1];
+  m = t.match(/de (\d+) ao fim/);
+  if (m) return n >= +m[1];
+  return true;
+}
+async function cepPelaRua(e) {
+  const uf = e.uf || "SP", termo = ruaPorExtenso(e.rua).replace(/^\S+\s+/, "");
+  if (!e.cidade || termo.length < 3) return null;
+  try {
+    const res = await pedirComPrazo(`https://viacep.com.br/ws/${uf}/${encodeURIComponent(e.cidade)}/${encodeURIComponent(termo)}/json/`, undefined, 5000);
+    if (!res.ok) return null;
+    let lista = (await res.json()) || [];
+    if (!Array.isArray(lista)) return null;
+    lista = lista.filter(x => x && x.cep && mesmaRua(x.logradouro || "", e.rua, true) && nomeDeLugar(x.localidade) === nomeDeLugar(e.cidade));
+    if (e.numero) lista = lista.filter(x => numeroNaFaixa(e.numero, x.complemento));
+    if (lista.length > 1 && e.bairro) { const b = lista.filter(x => nomeDeLugar(x.bairro) === nomeDeLugar(e.bairro)); if (b.length) lista = b; }
+    return lista.length === 1 ? lista[0] : null;
+  } catch (err) { return null; }
+}
+async function preencherPeloEnderecoCompleto(texto) {
+  const f = window.__form;
+  const e = lerEnderecoCompleto(texto);
+  if (!f || !/[a-z]{3}/i.test(e.rua)) return false;
+  state.cepStatus = "loading";
+  render();
+  let doCep = null;
+  if (e.cep) { try { doCep = await fetchViaCep(e.cep); } catch (err) { /* segue com o que foi escrito */ } }
+  // Um lugar só depois do número: o CEP diz se é o bairro ou a cidade.
+  if (e.umLugar && doCep && nomeDeLugar(e.cidade) === nomeDeLugar(doCep.bairro) && nomeDeLugar(e.cidade) !== nomeDeLugar(doCep.localidade)) { e.bairro = e.cidade; e.cidade = ""; }
+  if (doCep && (!doCep.logradouro || mesmaRua(doCep.logradouro, e.rua))) {
+    if (!e.bairro && doCep.bairro) e.bairro = doCep.bairro;
+    if (!e.cidade && doCep.localidade) e.cidade = doCep.localidade;
+  }
+  if (!e.cep) {
+    const daRua = await cepPelaRua(e);
+    if (daRua) { e.cep = daRua.cep.replace(/\D/g, ""); if (!e.bairro && daRua.bairro) e.bairro = daRua.bairro; }
+  }
+  const novo = { address: e.rua, numero: e.numero, complemento: e.complemento, bairro: e.bairro, cidade: e.cidade };
+  Object.keys(novo).forEach(k => { if (novo[k]) f[k] = novo[k]; });
+  f.cep = e.cep ? e.cep.replace(/^(\d{5})(\d{3})$/, "$1-$2") : "";
+  if (e.nome && !String(f.name || "").trim()) f.name = e.nome;
+  f.__doCep = {};
+  if (!f.__pontoManual) Object.assign(f, { __lat: null, __lng: null, __pontoExato: false, __pontoPerto: false, __pontoAtual: false, __pontoDoMapa: false, __pontoTomTom: false, __pontoGuardavel: null });
+  state.cepStatus = "preenchido";
+  render();
+  return true;
 }
 
 function compressImage(file, maxDimension, quality) {
@@ -34426,7 +35120,7 @@ function bindFormField(id, key) {
     // Mudou o endereço: o ponto que o mapa achou antes não vale mais (o
     // que a academia arrastou fica, até ela pedir de novo).
     if (["address", "numero", "bairro", "cidade"].includes(key) && !f.__pontoManual && typeof f.__lat === "number") {
-      Object.assign(f, { __lat: null, __lng: null, __pontoExato: false, __pontoAtual: false, __pontoDoMapa: false });
+      Object.assign(f, { __lat: null, __lng: null, __pontoExato: false, __pontoPerto: false, __pontoAtual: false, __pontoDoMapa: false, __pontoTomTom: false, __pontoGuardavel: null });
     }
     // Regra 347: o aviso de academia que já está no Guia acompanha o nome e o endereço.
     if (["name", "address", "numero", "bairro", "cidade"].includes(key)) {
@@ -34446,6 +35140,7 @@ function bindPriceField(id, key) {
 }
 
 function useMyLocation() {
+  state.digitouNaBusca = false;
   if (!navigator.geolocation) {
     state.errorMsg = "Seu navegador não suporta localização automática.";
     state.searchStatus = "error";
@@ -34523,6 +35218,7 @@ function shareCourt(courtId) {
 // `opcoes.registrar: false`: a busca refeita pelo "voltar" não conta de novo.
 async function doSearch(opcoes = {}) {
   diag(`buscando: "${state.cep}"`);
+  state.digitouNaBusca = false;
   state.errorMsg = "";
   const termo = state.cep.trim();
   state.termoBuscado = termo;
@@ -34571,26 +35267,32 @@ async function doSearch(opcoes = {}) {
   try {
     let geo;
     if (digitsOnly.length === 8 && termo.replace(/[\d\s-]/g, "").length === 0) {
-      geo = await geocodeCep(termo);
+      geo = await geocodeCep(termo, true);
     } else {
       // Aceita endereço OU ponto de referência ("Escola Adventista", "Shopping Morumbi").
+      // "Moema - MG" vai ao OpenStreetMap como "Moema, MG" (regra 367).
+      const comUf = ufDoTermo(termo);
+      const textoBusca = comUf && !cidadeDoTermo(termo) ? `${comUf.resto}, ${comUf.uf}` : termo;
       const tentativas = [
-        `${termo}, Brasil`,
-        termo,
-        state.origin && state.origin.cidade ? `${termo}, ${state.origin.cidade}, Brasil` : null,
+        `${textoBusca}, Brasil`,
+        textoBusca,
+        !comUf && state.origin && state.origin.cidade ? `${termo}, ${state.origin.cidade}, Brasil` : null,
       ].filter(Boolean);
+      const primeiraParte = (comUf ? comUf.resto : termo).split(",")[0].trim();
+      const doGuia = !/\d/.test(termo) && !comecaComTipoDeRua(primeiraParte) && !cidadeDoTermo(termo) ? { nome: primeiraParte, uf: comUf ? comUf.uf : "" } : null;
 
-      let result = null;
       // "Bairro, cidade": primeiro, só o que fica na cidade digitada.
       const naCidade = cidadeDoTermo(termo);
-      if (naCidade) {
+      // Regra 364: primeiro a TomTom; sem ela, o OpenStreetMap, como antes.
+      let result = await lugarNaTomTom(termo, naCidade);
+      if (naCidade && !result) {
         for (const q of [`${termo}, Brasil`, termo]) {
           try { result = await geocodeAddress(q, undefined, naCidade); break; } catch (e) { /* tenta a próxima */ }
         }
         if (!result) { try { result = await geocodeNaCidade(naCidade.lugar, naCidade.cidade); } catch (e) { /* segue como antes */ } }
       }
       for (const q of result ? [] : tentativas) {
-        try { result = await geocodeAddress(q); break; } catch (e) { /* tenta a próxima */ }
+        try { result = await geocodeAddress(q, undefined, null, doGuia); break; } catch (e) { /* tenta a próxima */ }
       }
       if (!result) throw new Error("Não achei esse endereço ou local. Tente incluir o bairro e a cidade.");
 
@@ -34601,6 +35303,9 @@ async function doSearch(opcoes = {}) {
         bairro = rev.bairro || "";
         cidade = rev.cidade || "";
         cepAchado = rev.cep || "";
+        // O ponto achado pela TomTom não é guardado (regra 364): na última
+        // busca e na contagem vai o do OpenStreetMap, ali do lado.
+        if (result.daTomTom) result = { ...result, osmLat: rev.osmLat, osmLng: rev.osmLng };
       } catch (e) {
         const parts = termo.split(",").map(s => s.trim()).filter(Boolean);
         bairro = parts.length > 1 ? parts[parts.length - 2] : parts[0];
@@ -34611,9 +35316,14 @@ async function doSearch(opcoes = {}) {
     state.origin = geo;
     state.sortBy = opcoes.ordem || "distance";
     state.searchStatus = "done";
+    state.pushMesmoLugar = null;
+    conferirMesmoLugar(geo);
     contarNavegacao();
-    guardarUltimaBusca(geo, termo);
-    registrar(geo, digitsOnly.length === 8 && termo.replace(/[\d\s-]/g, "").length === 0 ? digitsOnly : null);
+    const paraGuardar = geo.daTomTom ? { ...geo, lat: isFinite(geo.osmLat) ? geo.osmLat : null, lng: isFinite(geo.osmLng) ? geo.osmLng : null } : geo;
+    // Regra 368: o texto da sugestão da TomTom fica só na tela; no aparelho
+    // vai o bairro e a cidade do OpenStreetMap.
+    guardarUltimaBusca(paraGuardar, state.termoDaTomTom && state.termoDaTomTom === termo ? [paraGuardar.bairro, paraGuardar.cidade].filter(Boolean).join(", ") : termo);
+    registrar(paraGuardar, digitsOnly.length === 8 && termo.replace(/[\d\s-]/g, "").length === 0 ? digitsOnly : null);
   } catch (e) {
     diag(`a busca não achou o lugar: ${e.message}`);
     // Quem buscou e não achou também é procura: conta, sem região.
@@ -34863,10 +35573,16 @@ async function doRegisterSubmit() {
   try {
     // Sem achar no mapa, o cadastro entra assim mesmo: a coordenada é
     // buscada de novo na aprovação e quando o admin abre o site.
+    // O centro do bairro (__pontoPerto) só vale se a pessoa tocou na entrada.
+    // Sem ponto, a busca tem até 8 segundos (regra 363): o "Salvando…" não trava.
     let geo = { lat: null, lng: null };
-    if (typeof f.__lat === "number" && typeof f.__lng === "number") geo = { lat: f.__lat, lng: f.__lng };
-    else try {
-      const achado = await geocodeFormAddress(f);
+    const temPonto = typeof f.__lat === "number" && typeof f.__lng === "number";
+    // O ponto da TomTom só com o toque da pessoa (regra 364); sem o toque, vai o
+    // do OpenStreetMap quando ficou a até 500 m do dela, senão nenhum.
+    if (temPonto && ((!f.__pontoPerto && !f.__pontoTomTom) || f.__pontoManual)) geo = { lat: f.__lat, lng: f.__lng };
+    else if (temPonto && f.__pontoTomTom && f.__pontoGuardavel) geo = { ...f.__pontoGuardavel };
+    else if (!temPonto) try {
+      const achado = await Promise.race([geocodeFormAddress(f), new Promise((_, nao) => setTimeout(() => nao(new Error("prazo")), 8000))]);
       if (!achado.grosso) geo = achado;
     } catch (e) { /* segue sem coordenada */ }
     const endereco = montarEndereco(f);
@@ -34967,6 +35683,8 @@ function guardarRascunho() {
     const g = {};
     RASCUNHO_GLOBAIS.forEach(n => { if (window[n] !== undefined && window[n] !== null) g[n] = semSenhaNoRascunho(window[n]); });
     if (g.__form) g.__form = { ...g.__form, photos: undefined };
+    // O ponto achado pela TomTom não fica guardado no aparelho (regra 364).
+    if (g.__form && g.__form.__pontoTomTom && !g.__form.__pontoManual) g.__form = { ...g.__form, __lat: undefined, __lng: undefined, __pontoTomTom: false, __pontoExato: false, __pontoGuardavel: undefined };
     const e = {};
     RASCUNHO_ESTADO.forEach(n => { if (state[n] !== undefined && state[n] !== null && state[n] !== "" && state[n] !== 0 && state[n] !== false) e[n] = state[n]; });
     sessionStorage.setItem(RASCUNHO_KEY, JSON.stringify({ g, e, pcEmail: state.pcEmail || "", regPlanoTela: !!state.regPlanoTela, regAssinatura: state.regFormAssinatura, em: Date.now() }));

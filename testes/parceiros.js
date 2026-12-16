@@ -305,7 +305,9 @@ const pedidos = (page) => page.evaluate(() => window.__rpcs.filter(r => r.nome =
   await page.waitForTimeout(300);
   ok(await page.evaluate(() => !!document.querySelector('[data-reg-plano="premium"]') && !window.__db.academias.some(a => a.name === 'Academia Nova da Joana')), 'ao finalizar, a escolha do plano vem antes de enviar');
   await page.click('[data-reg-plano="premium"]');
-  await page.waitForTimeout(900);
+  // Regra 363: sem o ponto conferido, o envio procura a rua no mapa (um pedido por segundo).
+  await page.waitForFunction(() => window.__db.academias.some(a => a.name === 'Academia Nova da Joana'), null, { timeout: 9000 }).catch(() => {});
+  await page.waitForTimeout(300);
   const enviada = await page.evaluate(() => ({
     visitante: !!document.getElementById('visitor-overlay'),
     academia: window.__db.academias.find(a => a.name === 'Academia Nova da Joana'),

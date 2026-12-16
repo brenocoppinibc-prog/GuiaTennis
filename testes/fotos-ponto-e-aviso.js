@@ -130,7 +130,8 @@ const foto = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ
   await irParte(page, 'dados');
   ok((await texto(page, '#reg-ponto')).includes('Ver no mapa') && !(await page.$('#reg-ponto-mapa')), 'sem ponto ainda: "Ver no mapa"');
   await page.click('#reg-ponto-buscar');
-  await page.waitForTimeout(500);
+  // Regra 363: um pedido ao mapa por segundo, então a busca leva um pouco mais.
+  await page.waitForSelector('#reg-ponto-mapa', { timeout: 6000 }).catch(() => {});
   ok(!!(await page.$('#reg-ponto-mapa')) && (await texto(page, '#reg-ponto-s')).length > 10, 'achou pelo endereço e mostra o mapa para conferir — ' + await texto(page, '#reg-ponto-s'));
   await page.evaluate(() => moverPontoDaFicha(-23.5701, -46.6902));
   await page.fill('#f-numero', '12');

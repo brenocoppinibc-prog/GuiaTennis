@@ -7197,10 +7197,13 @@ async function reverseGeocode(lat, lng) {
 // OpenStreetMap ou do toque da pessoa.
 async function buscaNaTomTom(texto, tipos) {
   if (!CHAVE_DO_MAPA || !String(texto || "").trim()) return [];
-  const q = new URLSearchParams({ query: texto, countryCodesIso2: "BR", maxResults: "5", apiVersion: "2", key: CHAVE_DO_MAPA });
+  const q = new URLSearchParams({ query: texto, countryCodesIso2: "BR", maxResults: "5" });
   if (tipos) q.set("types", tipos);
   try {
-    const res = await pedirComPrazo("https://api.tomtom.com/maps/orbis/places/geocode?" + q, { headers: { "Accept-Language": "pt-BR" } }, 5000);
+    // A versão 2 só aceita a chave e a versão no cabeçalho, com o "Attributes"
+    // (a chave no endereço dá 401; conferido com a chave da prévia em 16/12).
+    const res = await pedirComPrazo("https://api.tomtom.com/maps/orbis/places/geocode?" + q, { headers: {
+      "Accept-Language": "pt-BR", "TomTom-Api-Key": CHAVE_DO_MAPA, "TomTom-Api-Version": "2", "Attributes": "results" } }, 5000);
     if (!res.ok) return [];
     const data = await res.json();
     return (Array.isArray(data && data.results) ? data.results : [])
@@ -8342,6 +8345,7 @@ function render() {
     carregarPerto(state.selected);
   } else {
     if (__miniMap) { __miniMap.remove(); __miniMap = null; }
+    __portaPronta.clear();
     atualizarSeo(null);
   }
   janelaDaReserva();
@@ -8355,12 +8359,15 @@ function render() {
 // quase nunca tem o número das casas, e cai no meio da rua. Na ficha, o
 // alfinete vai para a porta achada pela TomTom pelo número, na hora: os termos
 // dela (regra 364) não deixam guardar esse ponto, então ele fica só na memória
-// da aba. Vale só a porta do mesmo número, na mesma cidade e a até 2 km do
-// ponto guardado; senão, fica o guardado. Uma busca por academia por visita.
+// da aba enquanto a ficha fica aberta (a TomTom responde "no-cache": sair da
+// ficha apaga, e abrir de novo busca de novo). Vale só a porta do mesmo
+// número, na mesma cidade e a até 2 km do ponto guardado; senão, fica o
+// guardado.
 const __portaPronta = new Map();
 function portaDaFicha(c) {
   if (!c || !c.id) return null;
   if (__portaPronta.has(c.id)) return __portaPronta.get(c.id);
+  __portaPronta.clear();
   if (!CHAVE_DO_MAPA || !c.address || !numeroDaPorta(c.numero) || !c.cidade) return null;
   __portaPronta.set(c.id, null);
   enderecoNaTomTom({ address: c.address, numero: c.numero, bairro: c.bairro, cidade: c.cidade, cep: cepDoTexto(c.endereco) || "" })
@@ -27148,11 +27155,12 @@ async function buscarPontoDaFicha() {
     // Regra 364: a TomTom ao mesmo tempo. Quando os dois acham o mesmo lugar
     // (até 150 m), vale o ponto do OpenStreetMap, que pode ser gravado; senão,
     // o mapa abre no ponto da TomTom e a pessoa toca na entrada (o ponto da
-    // TomTom não pode ser gravado).
+    // TomTom não pode ser gravado). Regra 365: a porta do número na TomTom
+    // vence o trecho da rua do OpenStreetMap, mesmo perto.
     const [g, t] = await Promise.all([geocodeFormAddress(f).catch(() => null), enderecoNaTomTom(f).catch(() => null)]);
     const longe = g && t ? haversineKm(g.lat, g.lng, t.lat, t.lng) : Infinity;
     const base = { __pontoManual: false, __pontoAtual: false, __pontoDoMapa: false, __pontoTomTom: false, __pontoGuardavel: null };
-    if (t && (!g || g.grosso || longe > 0.15)) {
+    if (t && (!g || g.grosso || longe > 0.15 || (t.exato && !g.exato))) {
       Object.assign(f, base, { __lat: t.lat, __lng: t.lng, __pontoExato: t.exato, __pontoPerto: false, __pontoTomTom: true,
         __pontoGuardavel: g && !g.grosso && longe <= 0.5 ? { lat: g.lat, lng: g.lng } : null });
     } else if (g) {
@@ -35216,6 +35224,8 @@ function guardarRascunho() {
     const g = {};
     RASCUNHO_GLOBAIS.forEach(n => { if (window[n] !== undefined && window[n] !== null) g[n] = semSenhaNoRascunho(window[n]); });
     if (g.__form) g.__form = { ...g.__form, photos: undefined };
+    // O ponto achado pela TomTom não fica guardado no aparelho (regra 364).
+    if (g.__form && g.__form.__pontoTomTom && !g.__form.__pontoManual) g.__form = { ...g.__form, __lat: undefined, __lng: undefined, __pontoTomTom: false, __pontoExato: false, __pontoGuardavel: undefined };
     const e = {};
     RASCUNHO_ESTADO.forEach(n => { if (state[n] !== undefined && state[n] !== null && state[n] !== "" && state[n] !== 0 && state[n] !== false) e[n] = state[n]; });
     sessionStorage.setItem(RASCUNHO_KEY, JSON.stringify({ g, e, pcEmail: state.pcEmail || "", regPlanoTela: !!state.regPlanoTela, regAssinatura: state.regFormAssinatura, em: Date.now() }));

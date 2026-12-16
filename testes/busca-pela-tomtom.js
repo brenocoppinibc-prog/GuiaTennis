@@ -11,12 +11,17 @@ const texto = (page, sel) => page.evaluate((sel) => (document.querySelector(sel)
 const res = (tipo, lat, lng, a, title) => ({ type: tipo, title: title || '', position: { type: 'Point', coordinates: [lng, lat] }, address: a });
 
 // A TomTom de mentira: responde a busca de endereço; os quadros do mapa, vazio.
+// Como a de verdade (conferido em 16/12): sem a chave no cabeçalho, 401; sem o
+// "Attributes", 400.
 function tomtom(pedidos, responder) {
   return route => {
     const u = route.request().url();
     if (u.includes('/maps/orbis/places/geocode')) {
-      const q = new URL(u).searchParams;
+      const q = new URL(u).searchParams, h = route.request().headers();
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, body: '' });
       pedidos.push(q);
+      if (h['tomtom-api-key'] !== CHAVE) return route.fulfill({ status: 401, contentType: 'application/json', body: '{"detailedError":{"code":"Unauthorized"}}' });
+      if (h['tomtom-api-version'] !== '2' || !h['attributes']) return route.fulfill({ status: 400, contentType: 'application/json', body: '{"detailedError":{"code":"BAD_REQUEST"}}' });
       const r = responder(q.get('query') || '');
       if (typeof r === 'number') return route.fulfill({ status: r, body: '{}' });
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ results: r || [] }) });
@@ -43,7 +48,7 @@ const buscar = async (page, termo) => {
   let r = await buscar(page, 'Rua Augusta, 1500, São Paulo');
   const q = pedidos[0];
   ok(r.status === 'done' && r.origem.lat === -23.5571 && r.origem.lng === -46.6623, 'a busca acha o endereço pela TomTom, na porta do número — ' + JSON.stringify(r.origem && [r.origem.lat, r.origem.lng]));
-  ok(q && q.get('key') === CHAVE && q.get('apiVersion') === '2' && q.get('countryCodesIso2') === 'BR', 'o Geocoding do Orbis, com a chave do mapa e só o Brasil');
+  ok(q && !q.get('key') && q.get('countryCodesIso2') === 'BR', 'o Geocoding do Orbis (versão 2), com a chave do mapa no cabeçalho, fora do endereço, e só o Brasil');
   ok(!nominatim.some(u => u.includes('/search')), 'achou na TomTom: nenhuma busca no OpenStreetMap (só o bairro pelo ponto)');
   ok(r.origem.bairro === 'Pinheiros' && r.origem.cidade === 'São Paulo', 'o bairro e a cidade vêm do OpenStreetMap — ' + r.origem.bairro + ', ' + r.origem.cidade);
   ok(r.ultima && r.ultima.lat === -23.56 && r.ultima.lng === -46.68, 'a última busca guarda o ponto do OpenStreetMap, nunca o da TomTom — ' + JSON.stringify(r.ultima && [r.ultima.lat, r.ultima.lng]));
@@ -98,6 +103,11 @@ const buscar = async (page, termo) => {
   let salvo = await enviar();
   ok(Array.isArray(salvo) && salvo[0] === null && salvo[1] === null, 'sem o toque, o ponto da TomTom não vai para o banco — ' + JSON.stringify(salvo));
   await browser.close();
+  p = await cadastro(longe);
+  await page.evaluate(() => guardarRascunho());
+  const rascunho = await page.evaluate(() => sessionStorage.getItem('guiatennis_rascunho_v1') || Object.keys(sessionStorage).map(k => sessionStorage.getItem(k)).join(' '));
+  ok(p.tomtom && !rascunho.includes('-23.57') && !rascunho.includes('-46.69'), 'o rascunho da aba não guarda o ponto da TomTom');
+  await browser.close();
 
   p = await cadastro(longe);
   await page.evaluate(() => moverPontoDaFicha(-23.57005, -46.69004));
@@ -105,9 +115,15 @@ const buscar = async (page, termo) => {
   ok(salvo[0] === -23.57005 && salvo[1] === -46.69004, 'com o toque na entrada, vai o ponto da pessoa — ' + JSON.stringify(salvo));
   await browser.close();
 
-  // Os dois acham o mesmo lugar (até 150 m): vale o ponto do OpenStreetMap, que pode ser gravado.
+  // Regra 365: a porta do número na TomTom vence o trecho da rua do OpenStreetMap, mesmo perto (70 m).
   p = await cadastro(() => [res('address', -23.5605, -46.6805, { street: 'Rua Nova', houseNumber: '10', municipality: 'São Paulo' })]);
-  ok(!p.tomtom && p.lat === -23.56 && p.lng === -46.68, 'TomTom e OpenStreetMap no mesmo lugar: fica o ponto do OpenStreetMap — ' + JSON.stringify(p));
+  ok(p.tomtom && p.lat === -23.5605 && p.guardavel && p.guardavel.lat === -23.56, 'a porta da TomTom vence o trecho da rua do OpenStreetMap, mesmo perto — ' + JSON.stringify(p));
+  salvo = await enviar();
+  ok(salvo[0] === -23.56 && salvo[1] === -46.68, 'sem o toque, vai o trecho do OpenStreetMap (a até 500 m), nunca o ponto da TomTom — ' + JSON.stringify(salvo));
+  await browser.close();
+  // Os dois só acham a rua, no mesmo lugar (até 150 m): vale o ponto do OpenStreetMap, que pode ser gravado.
+  p = await cadastro(() => [res('street', -23.5605, -46.6805, { street: 'Rua Nova', municipality: 'São Paulo' })]);
+  ok(!p.tomtom && p.lat === -23.56 && p.lng === -46.68, 'só a rua nos dois, no mesmo lugar: fica o ponto do OpenStreetMap — ' + JSON.stringify(p));
   salvo = await enviar();
   ok(salvo[0] === -23.56 && salvo[1] === -46.68, 'e ele vai para o banco sem precisar do toque — ' + JSON.stringify(salvo));
   await browser.close();
@@ -137,6 +153,10 @@ const buscar = async (page, termo) => {
   await page.evaluate(() => { render(); render(); });
   await page.waitForTimeout(300);
   ok(pedidos.length === 1, 'redesenhar a ficha não busca de novo — ' + pedidos.length);
+  await page.evaluate(() => { state.page = 'home'; state.selected = null; render(); });
+  await page.evaluate(() => openCourt('a1'));
+  await page.waitForTimeout(1200);
+  ok(pedidos.length === 2, 'sair da ficha apaga o ponto da TomTom; abrir de novo busca de novo — ' + pedidos.length);
   await browser.close();
   f = await ficha(q => [res('street', -23.5590, -46.6790, { street: 'Rua A', municipality: 'São Paulo' })]);
   ok(f.pino && f.pino[0] === -23.56 && f.zoom === 15, 'sem a porta do número na TomTom, fica o ponto guardado — ' + JSON.stringify(f));

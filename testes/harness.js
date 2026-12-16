@@ -10,7 +10,7 @@ const html = fs.readFileSync(path.join(SITE || path.join(DIR, '..'), 'index.html
 
 async function abrir(opts = {}) {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: opts.w || 420, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: opts.w || 420, height: 900 }, ...(opts.contexto || {}) });
   page.on('pageerror', e => console.log('ERRO NA PÁGINA', e.message));
   await page.addInitScript((o) => {
     if (o.admin) window.__admin = true;
@@ -85,6 +85,8 @@ async function abrir(opts = {}) {
     // O pré-lançamento (26/11/2026) só aparece com opts.preLancamento: nos testes com opts.host, o código
     // já está liberado, como no navegador de quem recebeu o convite.
     if (!o.preLancamento) { try { localStorage.setItem('guiatennis_acesso_antecipado_v1', '1'); } catch (e) {} }
+    // O mapa da TomTom (regra 360): opts.chaveDoMapa faz o papel da TOMTOM_KEY.
+    if (o.chaveDoMapa) window.__chaveDoMapa = o.chaveDoMapa;
   }, opts);
   // opts.host abre o site num endereço de verdade (o de teste do Netlify, por
   // exemplo) e opts.trocar mexe no index.html antes de servir.
@@ -108,6 +110,14 @@ async function abrir(opts = {}) {
     if (u.startsWith(base + 'lancamento/')) return route.fulfill({ contentType: 'image/jpeg', body: fs.readFileSync(path.join(DIR, '..', 'lancamento', u.split('/').pop())) });
     if (u.startsWith(base)) return route.fulfill({ contentType: 'text/html', body: pagina });
     if (u.includes('supabase-js')) return route.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(DIR, 'mock.js'), 'utf8') });
+    // opts.leafletDeVerdade: o Leaflet de verdade (node_modules/leaflet), para ver
+    // os quadros e o crédito do mapa (regra 360); opts.tomtom(route) responde
+    // os quadros da TomTom.
+    if (opts.leafletDeVerdade && u.includes('leaflet') && /\.(js|css)$/.test(u)) {
+      const css = u.endsWith('.css');
+      return route.fulfill({ contentType: css ? 'text/css' : 'application/javascript', body: fs.readFileSync(require.resolve('leaflet/dist/' + (css ? 'leaflet.css' : 'leaflet.js')), 'utf8') });
+    }
+    if (opts.tomtom && u.includes('api.tomtom.com')) return opts.tomtom(route);
     if (u.includes('leaflet') && u.endsWith('.js')) return route.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(DIR, 'leaflet-stub.js'), 'utf8') });
     // opts.overpass: resposta fixa do OpenStreetMap (lista do mapa no painel)
     if (opts.overpass && u.includes('overpass')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify(opts.overpass) });

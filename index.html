@@ -1144,6 +1144,8 @@
   .mapwrap { position: relative; z-index: 0; height: calc(100vh - 98px); height: calc(100dvh - 98px); min-height: 380px; border-top: 1px solid var(--border); background: var(--bg-alt); }
   .map { width: 100%; height: 100%; }
   .leaflet-container { font-family: var(--fonte-texto); background: var(--bg-alt); }
+  /* O crédito do mapa acima do botão "Ver lista", sem nada por cima (regra 360). */
+  .mapwrap .leaflet-bottom { bottom: 44px; }
   .pin { display: inline-block; transform: translate(-50%, -100%); background: var(--green); color: #fff; border: 2px solid #fff; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
   .pin.on { background: var(--gold); color: var(--green-dark); }
   .pin-me { display: block; transform: translate(-50%, -50%); width: 16px; height: 16px; border-radius: 999px; background: #fff; border: 4px solid var(--green); box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
@@ -7070,15 +7072,52 @@ async function reverseGeocode(lat, lng) {
 // os mesmos dados, e não fica cinza.
 const MAPA_OSM = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
 const MAPA_RESERVA = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png";
+const CREDITO_OSM = "© colaboradores do OpenStreetMap";
+const CREDITO_RESERVA = "© colaboradores do OpenStreetMap · © CARTO";
+
+// Regra 360: o mapa da TomTom ("esse mapa não é muito bom, conseguimos acesso a
+// um mais atualizado em SP"), o Orbis, que junta os dados da TomTom aos do
+// OpenStreetMap: rua nova e condomínio de SP aparecem antes. No lugar do Google
+// (escolha do Breno, 15/12): grátis até o limite do dia, sem cartão, e,
+// passando disso, a TomTom só recusa (HTTP 429), nunca cobra. O estilo
+// "street-light" tem poucos ícones de comércio e os bairros em destaque, e os
+// alfinetes das academias ficam em primeiro plano, como no mapa do Airbnb (o
+// estilo antigo, "basic", enche o mapa de hospital, cartório e loja). Vem em
+// quadros, no mesmo Leaflet: os alfinetes, o cartão e a busca não mudam. A
+// chave é a TOMTOM_KEY da Netlify, que o scripts/montar.mjs põe aqui. Sem chave,
+// o mapa fica no OpenStreetMap; com os quadros falhando, vai para a CARTO
+// (regra 280).
+const CHAVE_DO_MAPA = window.__chaveDoMapa || "";
+// O crédito que a TomTom pede para o Orbis ("©TomTom, ©OpenStreetMap").
+const CREDITO_TOMTOM = "© TomTom · © colaboradores do OpenStreetMap";
+const altaDefinicao = () => (window.devicePixelRatio || 1) > 1;
+// Na tela de alta definição, o quadro de 512 pontos no lugar do de 256 (o
+// mesmo pedaço do mapa, com a letra nítida). Os nomes saem na língua do
+// navegador (o Orbis lê o Accept-Language): em português no Brasil.
+const quadrosDaTomTom = () => "https://api.tomtom.com/maps/orbis/display/raster/tile/{z}/{x}/{y}?" +
+  new URLSearchParams({ apiVersion: "2", key: CHAVE_DO_MAPA, style: "street-light", tileSize: altaDefinicao() ? "512" : "256" });
+
+// O crédito do mapa no canto, trocado também no mapa já aberto.
+function creditoDoMapa(camada, texto) {
+  const antes = camada.options && camada.options.attribution;
+  if (camada.options) camada.options.attribution = texto;
+  const controle = camada._map && camada._map.attributionControl;
+  if (controle && antes !== texto) { if (antes) controle.removeAttribution(antes); controle.addAttribution(texto); }
+}
+
 function camadaDoMapa(opcoes) {
-  const camada = L.tileLayer(MAPA_OSM, opcoes);
-  let erros = 0, trocou = false;
+  const tomtom = !!CHAVE_DO_MAPA;
+  const camada = L.tileLayer(tomtom ? quadrosDaTomTom() : MAPA_OSM, { ...opcoes, attribution: tomtom ? CREDITO_TOMTOM : (opcoes.attribution || CREDITO_OSM) });
+  let erros = 0;
+  camada.__fonte = tomtom ? "tomtom" : "osm";
   camada.on("tileerror", () => {
     erros += 1;
-    if (trocou || erros < 3) return;
-    trocou = true;
+    if (camada.__fonte === "carto" || erros < 3) return;
+    // Os quadros falharam (a TomTom passou dos 50 mil do dia, a chave não abre
+    // ou o OpenStreetMap recusou): o mapa vai para a CARTO e não fica cinza.
+    camada.__fonte = "carto";
     camada.setUrl(MAPA_RESERVA);
-    if (camada.options) camada.options.attribution = "© colaboradores do OpenStreetMap · © CARTO";
+    creditoDoMapa(camada, CREDITO_RESERVA);
   });
   return camada;
 }

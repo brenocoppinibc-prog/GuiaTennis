@@ -398,7 +398,7 @@ sozinho vira "-", "Sob consulta"), numa linha
   academia, avaliacoes, respostas, … })` monta o cenário; `sem*` finge o
   banco antigo. Mudou o banco? Ensinar o mesmo ao `mock.js`.
 - **Bateria completa:** `bash testes/rodar-todos.sh` (~15 minutos; em segundo plano). Último
-  resultado (01/12/2026, regra 346): **2.808 verificações**, 10 falhas antigas, iguais na `main` (lista na seção 9). Antes (23/11/2026, regra 327): **2.794 verificações**, nos arquivos do navegador
+  resultado (16/12/2026, PR #19, regras 361 e 362): **3.059 verificações, nenhuma falha** (as 10 antigas foram corrigidas na regra 359; contêiner novo: `npm install` na raiz para o `leaflet` e o `node-forge`, e depois `git checkout package-lock.json`). Antes (01/12/2026, regra 346): 2.808, 10 falhas antigas. Antes (23/11/2026, regra 327): **2.794 verificações**, nos arquivos do navegador
   mais `onde.mjs`, `pagamento.mjs`, `cnpj.mjs`, `catalogo-meta.mjs` e `regiao.mjs`. O `falhas.txt`
   sempre aparece na lista (força erros de propósito).
 - **Gramática:** `testes/gramatica/` (LanguageTool pt-BR pelo Maven; o passo a passo no `LEIA.md`).
@@ -479,6 +479,20 @@ sozinho vira "-", "Sob consulta"), numa linha
   contato é sempre `TIPOS_DE_CONTATO` (compartilhar conta à parte) (regra 355).
 
 ## 9. Estado atual e pendências (02/12/2026, troca de chat)
+
+**16/12, por que o Google Ads não conta os contatos pelo WhatsApp** (pendência do Breno). O código manda a conversão
+certa (`eventoDoPixel("Contact")` → `conversion` com `GOOGLE_ADS.rotuloContato`; `pixel-da-meta.js` confere), e o `gclid`
+fica no link durante a visita (`urlDoEstado` guarda o que não é da tela). No Google Ads, "Chamou uma academia" está ativa e
+principal, com **0 conversões** de 02 a 16/12; "Contato" segue secundária. No banco de verdade, de 03 a 16/12: só **1
+contato pelo WhatsApp veio de anúncio** (`google-pmax`, 14/12, 10h06); os da origem "Google" (04/12 de manhã, 12/12 e
+14/12) vieram da busca orgânica, sem clique em anúncio (e os de 04/12 parecem o teste do Breno com "Aceitar"); os 223
+acessos do youtube.com (03 a 07/12, o PMax antes do `utm_source`) não abriram nenhuma ficha; **nenhum acesso com
+`google-pesquisa`** desde 07/12. Causas: (1) quase não há contato vindo de anúncio; (2) a tag só liga depois do "Aceitar"
+do aviso de cookies (promessa da Privacidade), então quem não toca nele não conta. Com menos de ~30 conversões por mês, o
+lance automático do Google não aprende de qualquer jeito: decidir pelo Admin › Percurso (origem `google-*`). O Supermetrics
+gratuito agora faz **1 consulta por dia** (renova às 21h de Brasília). Lembrete agendado para 22/12, 9h
+(trig_01EF88WCQjBYYunapQjU8c7S): impressões da Pesquisa com o lance de R$ 3,50 e a proposta da verba de janeiro (só com o
+"sim" do Breno).
 
 **07/12, WhatsApp das academias** (pedido: "é bom pelo menos ter o whatsapp de todas as academias"). SQL
 `20261207230000_whatsapp_das_academias`: só o número que a academia publica como WhatsApp. Com WhatsApp: 9 das 37. Sem

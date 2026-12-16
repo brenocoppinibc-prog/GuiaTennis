@@ -398,7 +398,7 @@ sozinho vira "-", "Sob consulta"), numa linha
   academia, avaliacoes, respostas, … })` monta o cenário; `sem*` finge o
   banco antigo. Mudou o banco? Ensinar o mesmo ao `mock.js`.
 - **Bateria completa:** `bash testes/rodar-todos.sh` (~15 minutos; em segundo plano). Último
-  resultado (16/12/2026, PR #19, regras 361 a 368): **3.146 verificações, nenhuma falha** (as 10 antigas foram corrigidas na regra 359; contêiner novo: `npm install` na raiz para o `leaflet` e o `node-forge`, e depois `git checkout package-lock.json`). Antes (01/12/2026, regra 346): 2.808, 10 falhas antigas. Antes (23/11/2026, regra 327): **2.794 verificações**, nos arquivos do navegador
+  resultado (16/12/2026, PR #19, regras 361 a 369): **3.155 verificações, nenhuma falha** (as 10 antigas foram corrigidas na regra 359; contêiner novo: `npm install` na raiz para o `leaflet` e o `node-forge`, e depois `git checkout package-lock.json`). Antes (01/12/2026, regra 346): 2.808, 10 falhas antigas. Antes (23/11/2026, regra 327): **2.794 verificações**, nos arquivos do navegador
   mais `onde.mjs`, `pagamento.mjs`, `cnpj.mjs`, `catalogo-meta.mjs` e `regiao.mjs`. O `falhas.txt`
   sempre aparece na lista (força erros de propósito).
 - **Gramática:** `testes/gramatica/` (LanguageTool pt-BR pelo Maven; o passo a passo no `LEIA.md`).

@@ -117,5 +117,33 @@ const buscar = async (page, termo) => {
   ok(!p.tomtom && p.lat === -23.56, 'a Rua Nova de Campinas não vale para São Paulo — ' + JSON.stringify(p));
   await browser.close();
 
+  // ---- regra 365: na ficha, o alfinete na porta achada pela TomTom (sem gravar) ----
+  const ficha = async (responder, extra = {}) => {
+    pedidos = [];
+    ({ browser, page } = await abrir({ chaveDoMapa: CHAVE, leafletDeVerdade: true, tomtom: tomtom(pedidos, responder), ...extra }));
+    await page.evaluate(() => openCourt('a1'));
+    await page.waitForTimeout(1500);
+    return page.evaluate(() => {
+      let pino = null;
+      if (typeof __miniMap !== 'undefined' && __miniMap) __miniMap.eachLayer(l => { if (l instanceof L.Marker) pino = l.getLatLng(); });
+      const a = window.__db.academias.find(x => x.id === 'a1');
+      return { pino: pino && [pino.lat, pino.lng], zoom: __miniMap && __miniMap.getZoom(), banco: [a.lat, a.lng] };
+    });
+  };
+  const porta = q => /Rua A/.test(q) ? [res('street', -23.5590, -46.6790, { street: 'Rua A', municipality: 'São Paulo' }), res('address', -23.5612, -46.6815, { street: 'Rua A', houseNumber: '1', municipality: 'São Paulo' })] : [];
+  let f = await ficha(porta);
+  ok(f.pino && f.pino[0] === -23.5612 && f.pino[1] === -46.6815 && f.zoom === 17, 'na ficha, o alfinete vai para a porta do número achada pela TomTom — ' + JSON.stringify(f));
+  ok(f.banco[0] === -23.56 && f.banco[1] === -46.68 && pedidos.length === 1, 'e o ponto do banco continua o mesmo (não grava o da TomTom), com uma busca só');
+  await page.evaluate(() => { render(); render(); });
+  await page.waitForTimeout(300);
+  ok(pedidos.length === 1, 'redesenhar a ficha não busca de novo — ' + pedidos.length);
+  await browser.close();
+  f = await ficha(q => [res('street', -23.5590, -46.6790, { street: 'Rua A', municipality: 'São Paulo' })]);
+  ok(f.pino && f.pino[0] === -23.56 && f.zoom === 15, 'sem a porta do número na TomTom, fica o ponto guardado — ' + JSON.stringify(f));
+  await browser.close();
+  f = await ficha(q => [res('address', -22.9000, -47.0600, { street: 'Rua A', houseNumber: '1', municipality: 'São Paulo' })]);
+  ok(f.pino && f.pino[0] === -23.56, 'porta a mais de 2 km do ponto guardado não vale — ' + JSON.stringify(f));
+  await browser.close();
+
   console.log('\nbusca-pela-tomtom.js: fim');
 })();

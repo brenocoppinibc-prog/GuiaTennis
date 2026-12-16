@@ -8350,6 +8350,30 @@ function render() {
   guardarRascunho();
 }
 
+// Regra 365 ("o mapa nas academias nunca acha o número certo da
+// localização"): o ponto guardado vem do OpenStreetMap, que em São Paulo
+// quase nunca tem o número das casas, e cai no meio da rua. Na ficha, o
+// alfinete vai para a porta achada pela TomTom pelo número, na hora: os termos
+// dela (regra 364) não deixam guardar esse ponto, então ele fica só na memória
+// da aba. Vale só a porta do mesmo número, na mesma cidade e a até 2 km do
+// ponto guardado; senão, fica o guardado. Uma busca por academia por visita.
+const __portaPronta = new Map();
+function portaDaFicha(c) {
+  if (!c || !c.id) return null;
+  if (__portaPronta.has(c.id)) return __portaPronta.get(c.id);
+  if (!CHAVE_DO_MAPA || !c.address || !numeroDaPorta(c.numero) || !c.cidade) return null;
+  __portaPronta.set(c.id, null);
+  enderecoNaTomTom({ address: c.address, numero: c.numero, bairro: c.bairro, cidade: c.cidade, cep: cepDoTexto(c.endereco) || "" })
+    .then(t => {
+      const temCoord = typeof c.lat === "number" && typeof c.lng === "number";
+      if (!t || !t.exato || (temCoord && haversineKm(c.lat, c.lng, t.lat, t.lng) > 2)) return;
+      __portaPronta.set(c.id, { lat: t.lat, lng: t.lng });
+      if (state.page === "court" && state.selected && state.selected.id === c.id) mountMiniMap(state.selected);
+    })
+    .catch(() => {});
+  return null;
+}
+
 // Mapinha da seção "Explore a região", como o mapa das páginas de hotel.
 function mountMiniMap(c) {
   const el = document.getElementById("court-mini-map");
@@ -8358,11 +8382,15 @@ function mountMiniMap(c) {
     return;
   }
   const temCoord = typeof c.lat === "number" && typeof c.lng === "number";
-  if (!temCoord) { if (__miniMap) { __miniMap.remove(); __miniMap = null; } return; }
+  // Regra 365: a porta pelo número, achada pela TomTom na hora (não é gravada).
+  const porta = portaDaFicha(c);
+  const ponto = porta || (temCoord ? { lat: c.lat, lng: c.lng } : null);
+  if (!ponto) { if (__miniMap) { __miniMap.remove(); __miniMap = null; } return; }
   if (!window.L) {
     esperarLeaflet(el, "ht-map-empty", `Não foi possível carregar o mapa agora. Toque em "Como chegar" para abrir no aplicativo de mapas.`);
     return;
   }
+  if (!temCoord) el.innerHTML = "";
   if (__miniMap && __miniMap.getContainer() !== el) { __miniMap.remove(); __miniMap = null; }
   if (!__miniMap) {
     __miniMap = L.map(el, { zoomControl: true, scrollWheelZoom: false });
@@ -8373,11 +8401,11 @@ function mountMiniMap(c) {
   } else {
     __miniMap.eachLayer(l => { if (l instanceof L.Marker) __miniMap.removeLayer(l); });
   }
-  L.marker([c.lat, c.lng], {
+  L.marker([ponto.lat, ponto.lng], {
     interactive: false,
     icon: L.divIcon({ className: "pin-wrap", iconSize: null, html: `<span class="pin-court"></span>` }),
   }).addTo(__miniMap);
-  __miniMap.setView([c.lat, c.lng], 15);
+  __miniMap.setView([ponto.lat, ponto.lng], porta ? 17 : 15);
   setTimeout(() => { if (__miniMap) __miniMap.invalidateSize(); }, 60);
 }
 
@@ -11641,9 +11669,14 @@ function celularDoVisitante() {
   if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return "ios";
   return "";
 }
+// Regra 365: com a rua e o número escritos, o destino é o endereço: o Google
+// Maps, o Mapas do iPhone e o Waze acham a porta pelo número com os dados
+// deles (o ponto guardado costuma cair no meio da rua). Sem o número, o ponto.
 function linkComoChegar(c) {
-  const temCoord = typeof c.lat === "number" && typeof c.lng === "number";
-  const endereco = c.endereco || [c.address, c.numero, c.bairro, c.cidade].filter(Boolean).join(", ") || c.name || "";
+  const comNumero = !!(c.address && numeroDaPorta(c.numero));
+  const temCoord = !comNumero && typeof c.lat === "number" && typeof c.lng === "number";
+  const endereco = comNumero ? [`${c.address}, ${c.numero}`, c.bairro, c.cidade].filter(Boolean).join(", ")
+    : c.endereco || [c.address, c.numero, c.bairro, c.cidade].filter(Boolean).join(", ") || c.name || "";
   const destino = temCoord ? `${c.lat},${c.lng}` : endereco;
   const aparelho = celularDoVisitante();
   if (aparelho === "android") return temCoord

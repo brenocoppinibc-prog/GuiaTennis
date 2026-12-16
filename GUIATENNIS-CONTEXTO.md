@@ -480,6 +480,11 @@ sozinho vira "-", "Sob consulta"), numa linha
 
 ## 9. Estado atual e pendências (02/12/2026, troca de chat)
 
+**16/12, PR #19 na `main`** (regras 361 a 370; squash `df24cb9` às 17h03 de Brasília, com o "pode subir" do Breno):
+a Netlify publicou às 17h04 (`/app.8809b6f2f721.js`, com as sugestões, o push do mesmo lugar e a lupa conferidos no
+arquivo do ar). Sem SQL, o "Banco de dados" não rodou (normal). Trabalho novo: branch `claude/relaxed-lovelace-9ixc0t`
+(a partir da `main`) e PR novo quando houver pedido de site.
+
 **16/12, por que o Google Ads não conta os contatos pelo WhatsApp** (pendência do Breno). O código manda a conversão
 certa (`eventoDoPixel("Contact")` → `conversion` com `GOOGLE_ADS.rotuloContato`; `pixel-da-meta.js` confere), e o `gclid`
 fica no link durante a visita (`urlDoEstado` guarda o que não é da tela). No Google Ads, "Chamou uma academia" está ativa e

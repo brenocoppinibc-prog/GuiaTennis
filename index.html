@@ -27572,7 +27572,7 @@ function regPassoHtml(id, f, obrigatorio) {
         <input class="form-field" id="f-name" placeholder="Nome da academia/quadra *" value="${esc(f.name)}" style="margin-top:0" />
         ${!isEditing ? `<div id="reg-repetida">${avisoDeRepetidaHtml(f)}</div>` : ""}
         <p class="field-label">Endereço</p>
-        ${!isEditing ? `<input class="form-field" id="f-cep" inputmode="numeric" placeholder="CEP" value="${esc(f.cep || '')}" style="margin-top:0" />` : ""}
+        ${!isEditing ? `<input class="form-field" id="f-cep" placeholder="CEP ou o endereço completo" autocomplete="off" value="${esc(f.cep || '')}" style="margin-top:0" />` : ""}
         <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px">
           <input class="form-field" id="f-address" placeholder="Endereço (rua)${obrigatorio || (isAdmin ? " *" : "")}" value="${esc(f.address)}" style="margin-top:10px" />
           <input class="form-field" id="f-numero" placeholder="Número${obrigatorio}" value="${esc(f.numero || '')}" style="margin-top:10px" />
@@ -27584,6 +27584,7 @@ function regPassoHtml(id, f, obrigatorio) {
         </div>
         ${state.cepStatus === "loading" ? `<p class="footnote">${bolaGirando(14)} Buscando o endereço pelo CEP…</p>` : ""}
         ${state.cepStatus === "error" ? `<p class="footnote" style="color:var(--red)">CEP não encontrado — preencha manualmente.</p>` : ""}
+        ${state.cepStatus === "preenchido" ? `<p class="footnote" id="reg-endereco-preenchido">${icon('check', 13, 'var(--green)')} Endereço preenchido. Confira a rua, o número, o bairro e a cidade.</p>` : ""}
         ${regPontoHtml(f)}`;
 
   if (id === "modalidades") return `
@@ -34462,8 +34463,9 @@ function attachEvents() {
 
   const cepField = document.getElementById("f-cep");
   if (cepField) {
-    cepField.oninput = (e) => { window.__form.cep = e.target.value; };
-    cepField.onblur = () => autoFillFromCep(window.__form.cep);
+    cepField.oninput = (e) => { window.__form.cep = e.target.value; if (state.cepStatus === "preenchido") state.cepStatus = "idle"; };
+    // Regra 366: com letras, é o endereço inteiro; só números, o CEP.
+    cepField.onblur = () => /[a-z]{3}/i.test(window.__form.cep || "") ? preencherPeloEnderecoCompleto(window.__form.cep) : autoFillFromCep(window.__form.cep);
   }
 
   const photoFile = document.getElementById("f-photo-file");
@@ -34617,6 +34619,116 @@ async function autoFillFromCep(rawCep) {
     state.cepStatus = "error";
   }
   render();
+}
+
+// Regra 366 ("se colocar o endereço completo na hora do CEP, já preencher
+// inteiro"): o campo do CEP aceita o endereço inteiro, colado do Google Maps
+// ou escrito ("Av. do Jangadeiro, 770 - Jardim Satélite, São Paulo - SP,
+// 04815-160"), e reparte em rua, número, complemento, bairro, cidade e CEP,
+// como o campo único de endereço do checkout da Shopify e do Airbnb. A leitura
+// é feita no aparelho; o ViaCEP (a base dos Correios) completa o bairro e a
+// cidade pelo CEP e, sem CEP escrito, acha o CEP pela rua e pelo número. A
+// TomTom fica de fora: o que ela devolve não pode ser guardado (regra 364).
+const COMPLEMENTO_DO_ENDERECO = /^(sala|sl|bloco|bl|apto|apt|apartamento|conj|conjunto|loja|lj|andar|fundos|casa|galp[aã]o|box|lote|lt|quadra|qd|km)\b/i;
+const NUMERO_DA_PORTA_SOLTO = /^(?:n[º°o.]?\s*)?(\d{1,5}[a-z]?|s\/?n)$/i;
+function comecaComTipoDeRua(parte) {
+  const p = nomeDeLugar(parte).split(/[\s.]+/)[0];
+  return !!TIPOS_DE_RUA[p] || TIPOS_POR_EXTENSO.includes(p);
+}
+function lerEnderecoCompleto(texto) {
+  const r = { nome: "", rua: "", numero: "", complemento: "", bairro: "", cidade: "", uf: "", cep: "", umLugar: false };
+  let s = String(texto || "").replace(/\s+/g, " ").trim().replace(/^endere[cç]o\s*:?\s*/i, "");
+  const cep = s.match(/\b(\d{5})-?(\d{3})\b/);
+  if (cep) { r.cep = cep[1] + cep[2]; s = s.replace(cep[0], " "); }
+  s = s.replace(/\b(brasil|brazil)\b\.?/gi, " ").replace(/\bcep\b\s*:?/gi, " ");
+  const partes = s.split(/\s*[,;]\s*|\s+[-–—]\s+/).map(p => p.replace(/^[\s\-–—]+|[\s\-–—]+$/g, "")).filter(Boolean);
+  // A UF no fim: "SP", "São Paulo/SP" ou "São Paulo SP".
+  const ult = partes[partes.length - 1] || "";
+  if (UFS_DO_BRASIL.includes(nomeDeLugar(ult))) { r.uf = ult.toUpperCase(); partes.pop(); }
+  else {
+    const u = ult.match(/^(.*[a-z]{3}.*?)\s*[\/\s]\s*([A-Za-z]{2})$/i);
+    if (u && partes.length > 1 && UFS_DO_BRASIL.includes(nomeDeLugar(u[2]))) { r.uf = u[2].toUpperCase(); partes[partes.length - 1] = u[1].trim(); }
+  }
+  // A rua: a primeira parte que começa pelo tipo (Rua, Av., Alameda…); o que
+  // vem antes é o nome do lugar (o Google Maps põe o nome na frente).
+  let i = partes.findIndex(comecaComTipoDeRua);
+  if (i > 0) r.nome = partes.slice(0, i).join(" - ");
+  if (i < 0) i = 0;
+  let rua = partes[i] || "";
+  const resto = partes.slice(i + 1);
+  if (resto.length && NUMERO_DA_PORTA_SOLTO.test(resto[0])) r.numero = resto.shift().replace(/^n[º°o.]?\s*/i, "");
+  else {
+    // O número junto da rua ("Rua Augusta 1500"), mas não o do nome ("Rua 25 de Março").
+    const n = rua.match(/^(.*\S)\s+(?:n[º°o.]?\s*)?(\d{1,5}[a-z]?|s\/?n)(?:\s+(.*))?$/i);
+    if (n && n[1].split(" ").length >= 2 && !/^(de|do|da|dos|das|e)\b/i.test(n[3] || "")) {
+      rua = n[1]; r.numero = n[2];
+      if (n[3]) resto.unshift(n[3]);
+    }
+  }
+  r.rua = ruaPorExtenso(rua);
+  const compl = [];
+  while (resto.length && COMPLEMENTO_DO_ENDERECO.test(resto[0])) compl.push(resto.shift());
+  r.complemento = compl.join(", ");
+  if (resto.length >= 2) { r.bairro = resto[0]; r.cidade = resto[resto.length - 1]; }
+  else if (resto.length === 1) { r.cidade = resto[0]; r.umLugar = true; }
+  return r;
+}
+// Sem CEP escrito: o CEP da rua no ViaCEP, pelo número ("de 601 a 1199",
+// "até 600", "lado ímpar") e pelo bairro. Só quando sobra um.
+function numeroNaFaixa(numero, faixa) {
+  const n = parseInt(numero, 10), t = nomeDeLugar(faixa || "");
+  if (!n || !t) return true;
+  if (/lado par/.test(t) && n % 2) return false;
+  if (/lado impar/.test(t) && !(n % 2)) return false;
+  let m = t.match(/de (\d+) (?:a|ate) (\d+)/);
+  if (m) return n >= +m[1] && n <= +m[2];
+  m = t.match(/ate (\d+)/);
+  if (m) return n <= +m[1];
+  m = t.match(/de (\d+) ao fim/);
+  if (m) return n >= +m[1];
+  return true;
+}
+async function cepPelaRua(e) {
+  const uf = e.uf || "SP", termo = ruaPorExtenso(e.rua).replace(/^\S+\s+/, "");
+  if (!e.cidade || termo.length < 3) return null;
+  try {
+    const res = await pedirComPrazo(`https://viacep.com.br/ws/${uf}/${encodeURIComponent(e.cidade)}/${encodeURIComponent(termo)}/json/`, undefined, 5000);
+    if (!res.ok) return null;
+    let lista = (await res.json()) || [];
+    if (!Array.isArray(lista)) return null;
+    lista = lista.filter(x => x && x.cep && mesmaRua(x.logradouro || "", e.rua, true) && nomeDeLugar(x.localidade) === nomeDeLugar(e.cidade));
+    if (e.numero) lista = lista.filter(x => numeroNaFaixa(e.numero, x.complemento));
+    if (lista.length > 1 && e.bairro) { const b = lista.filter(x => nomeDeLugar(x.bairro) === nomeDeLugar(e.bairro)); if (b.length) lista = b; }
+    return lista.length === 1 ? lista[0] : null;
+  } catch (err) { return null; }
+}
+async function preencherPeloEnderecoCompleto(texto) {
+  const f = window.__form;
+  const e = lerEnderecoCompleto(texto);
+  if (!f || !/[a-z]{3}/i.test(e.rua)) return false;
+  state.cepStatus = "loading";
+  render();
+  let doCep = null;
+  if (e.cep) { try { doCep = await fetchViaCep(e.cep); } catch (err) { /* segue com o que foi escrito */ } }
+  // Um lugar só depois do número: o CEP diz se é o bairro ou a cidade.
+  if (e.umLugar && doCep && nomeDeLugar(e.cidade) === nomeDeLugar(doCep.bairro) && nomeDeLugar(e.cidade) !== nomeDeLugar(doCep.localidade)) { e.bairro = e.cidade; e.cidade = ""; }
+  if (doCep && (!doCep.logradouro || mesmaRua(doCep.logradouro, e.rua))) {
+    if (!e.bairro && doCep.bairro) e.bairro = doCep.bairro;
+    if (!e.cidade && doCep.localidade) e.cidade = doCep.localidade;
+  }
+  if (!e.cep) {
+    const daRua = await cepPelaRua(e);
+    if (daRua) { e.cep = daRua.cep.replace(/\D/g, ""); if (!e.bairro && daRua.bairro) e.bairro = daRua.bairro; }
+  }
+  const novo = { address: e.rua, numero: e.numero, complemento: e.complemento, bairro: e.bairro, cidade: e.cidade };
+  Object.keys(novo).forEach(k => { if (novo[k]) f[k] = novo[k]; });
+  f.cep = e.cep ? e.cep.replace(/^(\d{5})(\d{3})$/, "$1-$2") : "";
+  if (e.nome && !String(f.name || "").trim()) f.name = e.nome;
+  f.__doCep = {};
+  if (!f.__pontoManual) Object.assign(f, { __lat: null, __lng: null, __pontoExato: false, __pontoPerto: false, __pontoAtual: false, __pontoDoMapa: false, __pontoTomTom: false, __pontoGuardavel: null });
+  state.cepStatus = "preenchido";
+  render();
+  return true;
 }
 
 function compressImage(file, maxDimension, quality) {

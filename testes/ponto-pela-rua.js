@@ -3,6 +3,8 @@
 // diferentes números, o que mudaria o endereço. E ele não consegue achar por
 // esse endereço." O ponto vem da rua e do número escritos; o CEP só escolhe o
 // trecho da rua e não apaga o que a pessoa escreveu.
+// Regra 363 (16/12/2026): "não está funcionando ainda a busca pelo endereço e
+// ele não encontra a rua certa com o cep e número o site fica travado".
 const { abrir, ok } = require('./harness');
 
 (async () => {
@@ -13,10 +15,10 @@ const { abrir, ok } = require('./harness');
     const antes = window.fetch, pedidos = [];
     // A avenida longa em três trechos, cada um com o seu CEP, sem o número 770.
     const trechos = [
-      { lat: '-23.7054', lon: '-46.7023', address: { road: 'Avenida do Jangadeiro', postcode: '04788-190', suburb: 'Cidade Dutra' } },
-      { lat: '-23.7056', lon: '-46.7014', address: { road: 'Avenida do Jangadeiro', postcode: '04806-000', suburb: 'Cidade Dutra' } },
-      { lat: '-23.7075', lon: '-46.6971', address: { road: 'Avenida do Jangadeiro', postcode: '04811-040', suburb: 'Cidade Dutra' } },
-      { lat: '-23.7500', lon: '-46.4200', address: { road: 'Rua Jangadeiro', postcode: '09414-460', house_number: '770' } },
+      { lat: '-23.7054', lon: '-46.7023', address: { road: 'Avenida do Jangadeiro', postcode: '04788-190', suburb: 'Cidade Dutra', city: 'São Paulo' } },
+      { lat: '-23.7056', lon: '-46.7014', address: { road: 'Avenida do Jangadeiro', postcode: '04806-000', suburb: 'Cidade Dutra', city: 'São Paulo' } },
+      { lat: '-23.7075', lon: '-46.6971', address: { road: 'Avenida do Jangadeiro', postcode: '04811-040', suburb: 'Cidade Dutra', city: 'São Paulo' } },
+      { lat: '-23.7500', lon: '-46.4200', address: { road: 'Rua Jangadeiro', postcode: '09414-460', house_number: '770', town: 'Ribeirão Pires' } },
     ];
     let comPorta = false;
     window.fetch = async (u) => {
@@ -85,6 +87,59 @@ const { abrir, ok } = require('./harness');
   ok(campos.vazio.address === 'Avenida Paulista' && campos.vazio.bairro === 'Bela Vista', 'campos vazios: o CEP completa a rua, o bairro e a cidade');
   ok(campos.trocouOCep.address === 'Rua Doutor Outro Nome' && campos.trocouOCep.bairro === 'Jardim Satélite', 'outro CEP troca o que veio do CEP de antes');
   ok(campos.escrita.address === 'Av do Jangadeiro', 'a rua que a pessoa escreveu fica, mesmo com o CEP de outra rua — ' + campos.escrita.address);
+
+  // ---- regra 363: a rua escrita de outro jeito, sem travar e sem beco sem saída ----
+  const r363 = await page.evaluate(async () => {
+    const antes = window.fetch;
+    const nomes = [
+      mesmaRua('Av Jangadeiro', 'Avenida do Jangadeiro'), mesmaRua('R. Dr. Arnaldo', 'Rua Doutor Arnaldo'),
+      mesmaRua('Pça N. Sra. Aparecida', 'Praça Nossa Senhora Aparecida'), mesmaRua('Rua Augusta', 'Avenida Paulista'),
+      mesmaRua('Rua Jangadeiro', 'Avenida do Jangadeiro', true), mesmaRua('Rua Faria Lima', 'Avenida Brigadeiro Faria Lima'),
+    ];
+    // O nome oficial pelo CEP: "Av Jangadeiro" vira "Avenida do Jangadeiro" na busca.
+    const pedidos = [];
+    window.fetch = async (u, o) => {
+      u = String(u); pedidos.push({ u, prazo: !!(o && o.signal), t: Date.now() });
+      if (u.includes('viacep')) return { ok: true, json: async () => ({ logradouro: 'Avenida do Jangadeiro', bairro: 'Jardim Satélite', localidade: 'São Paulo' }) };
+      if (u.includes('nominatim')) return { ok: true, json: async () => [{ lat: '-23.7074', lon: '-46.6954', address: { road: 'Avenida do Jangadeiro', house_number: '770', city: 'São Paulo' } }] };
+      return { ok: false, json: async () => ({}) };
+    };
+    const oficial = await geocodeFormAddress({ address: 'Av Jangadeiro', numero: '770', bairro: '', cidade: 'São Paulo', cep: '04815-160' });
+    const buscaOficial = (pedidos.find(p => p.u.includes('street=')) || {}).u || '';
+    // Nada no mapa: no máximo quatro pedidos ao Nominatim, um por segundo, todos com prazo.
+    pedidos.length = 0;
+    window.fetch = async (u, o) => {
+      u = String(u); pedidos.push({ u, prazo: !!(o && o.signal), t: Date.now() });
+      if (u.includes('viacep')) return { ok: true, json: async () => ({ logradouro: 'Rua Sem Mapa', localidade: 'São Paulo' }) };
+      if (u.includes('nominatim')) return { ok: true, json: async () => (/Pinheiros/.test(decodeURIComponent(u)) ? [{ lat: '-23.56', lon: '-46.69', address: { suburb: 'Pinheiros', city: 'São Paulo' } }] : []) };
+      return { ok: false, json: async () => ({}) };
+    };
+    await new Promise(r => setTimeout(r, 1200));
+    const t0 = Date.now();
+    const perto = await geocodeFormAddress({ address: 'Rua Sem Mapa', numero: '10', bairro: 'Pinheiros', cidade: 'São Paulo', cep: '' });
+    const doNominatim = pedidos.filter(p => p.u.includes('nominatim'));
+    const intervalos = doNominatim.slice(1).map((p, i) => p.t - doNominatim[i].t);
+    // O alfinete perto (bairro) abre o mapa para a pessoa tocar na entrada, sem erro.
+    window.__form = { address: 'Rua Sem Mapa', numero: '10', bairro: 'Pinheiros', cidade: 'São Paulo', cep: '' };
+    await buscarPontoDaFicha();
+    const f = window.__form;
+    const html = regPontoHtml(f);
+    // Um pedido que não responde é cortado no prazo.
+    window.fetch = (u, o) => new Promise((ok, nao) => { if (o && o.signal) o.signal.addEventListener('abort', () => nao(new Error('cortado'))); });
+    const t1 = Date.now(); let cortado = false;
+    try { await pedirComPrazo('https://nominatim.openstreetmap.org/search?q=x', {}, 300); } catch (e) { cortado = true; }
+    const tempoCorte = Date.now() - t1;
+    window.fetch = antes;
+    return { nomes, oficial, buscaOficial, perto, n: doNominatim.length, intervalos, todosComPrazo: pedidos.every(p => p.prazo), tempo: Date.now() - t0,
+      pontoPerto: f.__pontoPerto, erro: state.regPontoErro, msg: /não achou essa rua\. Toque na entrada/.test(html), cortado, tempoCorte };
+  });
+  ok(JSON.stringify(r363.nomes) === JSON.stringify([true, true, true, false, false, true]), 'a mesma rua escrita de outro jeito ("Av Jangadeiro", "R. Dr.", "N. Sra."); rua de outro nome ou de outro tipo no mapa não — ' + r363.nomes.join(' | '));
+  ok(/street=770\+Avenida\+do\+Jangadeiro/.test(r363.buscaOficial) && r363.oficial.exato, 'com o CEP, a busca usa o nome oficial da rua ("Av Jangadeiro" → "Avenida do Jangadeiro") — ' + r363.buscaOficial.slice(60, 140));
+  ok(r363.n <= 4 && r363.intervalos.every(x => x >= 1000), 'sem a rua no mapa: no máximo 4 pedidos ao Nominatim, um por segundo — ' + r363.n + ' pedidos, intervalos ' + r363.intervalos.join('/') + ' ms');
+  ok(r363.todosComPrazo, 'todo pedido de fora tem prazo (não fica em "Procurando…" para sempre)');
+  ok(r363.perto.grosso && r363.perto.nivel === 'bairro', 'sem a rua, o bairro abre o mapa — ' + JSON.stringify(r363.perto));
+  ok(r363.pontoPerto === true && !r363.erro && r363.msg, 'o mapa abre no bairro com "Toque na entrada da academia", sem erro — ' + JSON.stringify({ perto: r363.pontoPerto, erro: r363.erro }));
+  ok(r363.cortado && r363.tempoCorte < 1500, 'o pedido que não responde é cortado no prazo — ' + r363.tempoCorte + ' ms');
 
   await browser.close();
   console.log('\nponto-pela-rua.js: fim');

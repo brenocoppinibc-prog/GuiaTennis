@@ -137,7 +137,12 @@ async function abrir(opts = {}) {
     }
     if (u.includes('viacep')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ cep: "05422-000", logradouro: "Rua A", bairro: "Pinheiros", localidade: "São Paulo", uf: "SP" }) });
     if (u.includes('nominatim') && u.includes('reverse')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ lat: "-23.56", lon: "-46.68", address: { suburb: "Pinheiros", city: "São Paulo" } }) });
-    if (u.includes('nominatim')) return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ lat: "-23.56", lon: "-46.68", display_name: "Pinheiros, São Paulo", address: { suburb: "Pinheiros", city: "São Paulo" } }]) });
+    // A busca de uma rua devolve a rua (como o mapa de verdade); o resto, o bairro.
+    if (u.includes('nominatim')) {
+      const q = new URL(u).searchParams;
+      const rua = (q.get('street') || '').replace(/^\d+\s+/, '') || ((q.get('q') || '').split(',')[0].trim().match(/^(Rua|Avenida|Alameda|Praça|Estrada|Rodovia|Travessa|Largo)\s.+/) || [])[0] || '';
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify([{ lat: "-23.56", lon: "-46.68", display_name: "Pinheiros, São Paulo", address: { ...(rua ? { road: rua } : {}), suburb: "Pinheiros", city: "São Paulo" } }]) });
+    }
     return route.abort();
   });
   await page.goto(base + (opts.q || ''));

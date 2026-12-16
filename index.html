@@ -6801,10 +6801,30 @@ try { const idc = new URLSearchParams(location.search).get("chat"); if (/^[A-Za-
 
 // ---------- geocoding (real network calls) ----------
 
+// ---------- a busca do endereço sem travar (regra 363) ----------
+// "não está funcionando ainda a busca pelo endereço e ele não encontra a rua
+// certa com o cep e número o site fica travado": todo pedido a um serviço de
+// fora tem prazo (o celular não fica em "Procurando…" para sempre) e o
+// Nominatim recebe no máximo um pedido por segundo, como pede a regra de uso
+// dele (mais que isso, ele demora ou recusa).
+const PRAZO_DO_PEDIDO_MS = 6000;
+async function pedirComPrazo(url, opcoes, ms) {
+  const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+  const relogio = ctrl ? setTimeout(() => ctrl.abort(), ms || PRAZO_DO_PEDIDO_MS) : null;
+  try { return await fetch(url, ctrl ? { ...(opcoes || {}), signal: ctrl.signal } : opcoes); }
+  finally { if (relogio) clearTimeout(relogio); }
+}
+let __vezDoNominatim = 0;
+function vezDoNominatim() {
+  const agora = Date.now(), vez = Math.max(agora, __vezDoNominatim + 1100);
+  __vezDoNominatim = vez;
+  return vez > agora ? new Promise(r => setTimeout(r, vez - agora)) : Promise.resolve();
+}
+
 async function fetchViaCep(rawCep) {
   const cep = rawCep.replace(/\D/g, "");
   if (cep.length !== 8) throw new Error("CEP precisa ter 8 dígitos.");
-  const viaCepRes = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
+  const viaCepRes = await pedirComPrazo(`https://viacep.com.br/ws/${cep}/json/`, undefined, 5000);
   if (!viaCepRes.ok) throw new Error("Não foi possível consultar esse CEP.");
   const viaCepData = await viaCepRes.json();
   if (viaCepData.erro) throw new Error("CEP não encontrado.");
@@ -6822,7 +6842,7 @@ async function geocodeCep(rawCep) {
   // Fonte principal: devolve a coordenada já ligada diretamente ao CEP (base IBGE),
   // mais confiável que tentar geocodificar o endereço por texto.
   try {
-    const res = await fetch(`https://cep.awesomeapi.com.br/json/${cep}`);
+    const res = await pedirComPrazo(`https://cep.awesomeapi.com.br/json/${cep}`, undefined, 5000);
     if (res.ok) {
       const data = await res.json();
       if (data && data.lat && data.lng) {
@@ -6885,8 +6905,32 @@ function ruaPorExtenso(rua) {
   const tipo = m && TIPOS_DE_RUA[nomeDeLugar(m[1])];
   return tipo ? tipo + " " + m[2] : r;
 }
-const nomeDaRua = (rua) => nomeDeLugar(ruaPorExtenso(rua)).replace(/^(rua|avenida|alameda|praca|estrada|rodovia|travessa|largo|viela)\s+/, "");
-const mesmaRua = (a, b) => !!nomeDaRua(a) && nomeDaRua(a) === nomeDaRua(b);
+// Regra 363: a mesma rua escrita de outro jeito ("Av Jangadeiro" e "Avenida do
+// Jangadeiro", "R. Dr. Arnaldo" e "Rua Doutor Arnaldo"): as palavras do nome,
+// com os títulos por extenso e sem "de", "do", "da"; vale quando as palavras de
+// um nome estão todas no outro.
+const ABREVIACOES_DA_RUA = { dr: "doutor", dra: "doutora", prof: "professor", profa: "professora", eng: "engenheiro", gen: "general",
+  cel: "coronel", cap: "capitao", ten: "tenente", mal: "marechal", pres: "presidente", dep: "deputado", sen: "senador", ver: "vereador",
+  gov: "governador", des: "desembargador", min: "ministro", alm: "almirante", brig: "brigadeiro", cons: "conselheiro", sto: "santo",
+  sta: "santa", s: "sao", sr: "senhor", sra: "senhora", n: "nossa", pe: "padre", fr: "frei", mons: "monsenhor", jd: "jardim", pq: "parque" };
+const TIPOS_POR_EXTENSO = ["rua", "avenida", "alameda", "praca", "estrada", "rodovia", "travessa", "largo", "viela"];
+const SOLTAS_DA_RUA = ["de", "do", "da", "dos", "das", "e"];
+function palavrasDaRua(rua) {
+  const p = nomeDeLugar(ruaPorExtenso(rua)).replace(/[.,;:'"()ºª°-]/g, " ").split(" ").filter(Boolean);
+  if (p.length > 1 && TIPOS_POR_EXTENSO.includes(p[0])) p.shift();
+  return p.map(x => ABREVIACOES_DA_RUA[x] || x).filter(x => !SOLTAS_DA_RUA.includes(x));
+}
+const tipoDaRua = (rua) => { const p = nomeDeLugar(ruaPorExtenso(rua)).split(" "); return p.length > 1 && TIPOS_POR_EXTENSO.includes(p[0]) ? p[0] : ""; };
+// comTipo: no mapa, "Rua Jangadeiro" e "Avenida do Jangadeiro" são ruas
+// diferentes; com o CEP, o tipo escrito errado não importa (o CEP confirma).
+function mesmaRua(a, b, comTipo) {
+  const pa = palavrasDaRua(a), pb = palavrasDaRua(b);
+  if (!pa.length || !pb.length) return false;
+  if (comTipo && tipoDaRua(a) && tipoDaRua(b) && tipoDaRua(a) !== tipoDaRua(b)) return false;
+  if (pa.join(" ") === pb.join(" ")) return true; // "Rua A", "Rua 10": nome curto, mas igual
+  const [menor, maior] = pa.length <= pb.length ? [pa, pb] : [pb, pa];
+  return menor.join("").length >= 3 && menor.every(x => maior.includes(x));
+}
 // Quanto o CEP do trecho do mapa se parece com o digitado: os dígitos iguais
 // do começo (o CEP vai da região para a rua) e, empatando, a diferença.
 function pertoDoCep(postcode, cep) {
@@ -6906,7 +6950,7 @@ function melhorTrecho(trechos, bairro, cep) {
 // acha a porta quando o mapa tem o número e, quando não tem, os trechos da rua.
 async function buscaDaRua(rua, numero, cidade) {
   const q = new URLSearchParams({ format: "json", addressdetails: "1", countrycodes: "br", limit: "10", street: (numero ? numero + " " : "") + rua, city: cidade });
-  const res = await fetch("https://nominatim.openstreetmap.org/search?" + q, { headers: { "Accept": "application/json" } });
+  const res = await pedirComPrazo("https://nominatim.openstreetmap.org/search?" + q, { headers: { "Accept": "application/json" } });
   if (!res.ok) return [];
   const data = await res.json();
   return Array.isArray(data) ? data : [];
@@ -6914,7 +6958,7 @@ async function buscaDaRua(rua, numero, cidade) {
 // A mesma busca pelo texto inteiro, para quando a busca por campos não acha.
 async function buscaPeloTexto(q) {
   const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&addressdetails=1&countrycodes=br&q=${encodeURIComponent(q)}`;
-  const res = await fetch(url, { headers: { "Accept": "application/json" } });
+  const res = await pedirComPrazo(url, { headers: { "Accept": "application/json" } });
   if (!res.ok) return [];
   const data = await res.json();
   return Array.isArray(data) ? data : [];
@@ -6927,7 +6971,7 @@ function numeroDoTexto(q) {
 }
 async function geocodeAddress(query, numero, naCidade) {
   const url = `https://nominatim.openstreetmap.org/search?format=json&limit=${naCidade ? 10 : 5}&addressdetails=1&countrycodes=br&q=${encodeURIComponent(query)}`;
-  const res = await fetch(url, { headers: { "Accept": "application/json" } });
+  const res = await pedirComPrazo(url, { headers: { "Accept": "application/json" } });
   if (!res.ok) throw new Error("Não foi possível localizar esse endereço no mapa.");
   let data = await res.json();
   if (!data.length) throw new Error("Endereço não encontrado. Tente incluir bairro e cidade.");
@@ -6969,12 +7013,13 @@ function estaNoLugar(d, nome) {
 }
 async function geocodeNaCidade(lugar, cidade) {
   const base = "https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=br";
-  const rc = await fetch(`${base}&limit=5&city=${encodeURIComponent(cidade)}`, { headers: { "Accept": "application/json" } });
+  const rc = await pedirComPrazo(`${base}&limit=5&city=${encodeURIComponent(cidade)}`, { headers: { "Accept": "application/json" } });
   if (!rc.ok) throw new Error("Não foi possível localizar essa cidade no mapa.");
   const c = (await rc.json()).find(d => d.boundingbox && [d.address && (d.address.city || d.address.town || d.address.municipality), d.name].some(x => nomeDeLugar(x) === nomeDeLugar(cidade)));
   if (!c) throw new Error("Não achei essa cidade.");
   const [sul, norte, oeste, leste] = c.boundingbox.map(Number);
-  const rl = await fetch(`${base}&limit=10&bounded=1&viewbox=${oeste},${norte},${leste},${sul}&q=${encodeURIComponent(lugar)}`, { headers: { "Accept": "application/json" } });
+  await vezDoNominatim();
+  const rl = await pedirComPrazo(`${base}&limit=10&bounded=1&viewbox=${oeste},${norte},${leste},${sul}&q=${encodeURIComponent(lugar)}`, { headers: { "Accept": "application/json" } });
   if (!rl.ok) throw new Error("Não foi possível localizar esse lugar no mapa.");
   const lista = (await rl.json()).filter(d => estaNoLugar(d, cidade));
   const d = lista.find(x => estaNoLugar(x, lugar)) || lista[0];
@@ -7058,83 +7103,77 @@ function semCoordenada() {
     .filter(c => typeof c.lat !== "number" || typeof c.lng !== "number");
 }
 
+// Regra 363: no máximo quatro pedidos ao Nominatim, um por segundo, e a busca
+// inteira acaba em até ~15 segundos (antes eram até onze pedidos seguidos,
+// sem prazo). A rua escrita vale (regra 362); o CEP dá o nome oficial dela
+// quando é a mesma rua escrita de outro jeito, o trecho e, sem a rua no mapa,
+// o ponto.
+const TEMPO_DA_BUSCA_DO_PONTO_MS = 15000;
+// O resultado diz que é de outra cidade (o mapa às vezes devolve a rua de mesmo
+// nome no município vizinho mesmo com a cidade na busca).
+function deOutraCidade(d, cidade) {
+  const a = (d && d.address) || {};
+  return !!(a.city || a.town || a.municipality || a.village) && !estaNoLugar(d, cidade);
+}
 async function geocodeFormAddress(f) {
-  // Regra 362 ("quando eu coloco o CEP, ele fica calculando o endereço pelo
-  // CEP, mas para o mesmo CEP pode ter diferentes ruas com diferentes
-  // números"): vale a rua e o número que a pessoa escreveu. O CEP só escolhe
-  // o trecho da rua e, sem a rua no mapa, dá o ponto.
-  const rua = ruaPorExtenso(f.address), numero = numeroDaPorta(f.numero);
-  const cidade = String(f.cidade || "").trim(), cep = String(f.cep || "").replace(/\D/g, "");
+  const inicio = Date.now(), temTempo = () => Date.now() - inicio < TEMPO_DA_BUSCA_DO_PONTO_MS;
+  let rua = ruaPorExtenso(f.address);
+  const numero = numeroDaPorta(f.numero);
+  const cidade = String(f.cidade || "").trim(), bairro = String(f.bairro || "").trim(), cep = String(f.cep || "").replace(/\D/g, "");
+  // "Av Jangadeiro" é a "Avenida do Jangadeiro" do CEP: com o nome oficial, o
+  // mapa acha. Se o CEP for de outra rua, fica a rua escrita.
+  if (rua && cep.length === 8) {
+    try {
+      const doCep = await fetchViaCep(cep);
+      if (doCep.logradouro && mesmaRua(doCep.logradouro, rua)) rua = doCep.logradouro;
+    } catch (e) { /* segue com a rua escrita */ }
+  }
+  const ponto = (d, exato) => ({ lat: parseFloat(d.lat), lng: parseFloat(d.lon), exato: !!exato, approximate: false, grosso: false });
   if (rua && cidade) {
     let lista = [];
+    await vezDoNominatim();
     try { lista = await buscaDaRua(rua, numero, cidade); } catch (e) { /* segue pelo texto */ }
-    const daRua = lista.filter(d => d.address && (!d.address.road || mesmaRua(d.address.road, rua)));
+    const daRua = lista.filter(d => d.address && !deOutraCidade(d, cidade) && (!d.address.road || mesmaRua(d.address.road, rua, true)));
     const porta = daRua.find(d => temONumero(d, numero));
-    if (porta) return { lat: parseFloat(porta.lat), lng: parseFloat(porta.lon), exato: true, approximate: false, grosso: false };
+    if (porta) return ponto(porta, true);
     let trechos = daRua.filter(d => d.address.road);
     // A porta pelo texto inteiro (o mapa às vezes só acha assim), na mesma rua
     // e na mesma cidade: o 770 da "Rua Jangadeiro" de outra cidade não vale.
-    if (numero || !trechos.length) {
+    if ((numero || !trechos.length) && temTempo()) {
       let outra = [];
-      try { outra = await buscaPeloTexto(`${rua}, ${numero}, ${cidade}, Brasil`); } catch (e) { /* segue */ }
-      const naRua = outra.filter(d => d.address && d.address.road && mesmaRua(d.address.road, rua) && estaNoLugar(d, cidade));
+      await vezDoNominatim();
+      try { outra = await buscaPeloTexto(`${rua}, ${numero ? numero + ", " : ""}${bairro && !numero ? bairro + ", " : ""}${cidade}, Brasil`); } catch (e) { /* segue */ }
+      const naRua = outra.filter(d => d.address && d.address.road && mesmaRua(d.address.road, rua, true) && estaNoLugar(d, cidade));
       const p = naRua.find(d => temONumero(d, numero));
-      if (p) return { lat: parseFloat(p.lat), lng: parseFloat(p.lon), exato: true, approximate: false, grosso: false };
+      if (p) return ponto(p, true);
       if (!trechos.length) trechos = naRua;
     }
-    if (trechos.length) {
-      const d = melhorTrecho(trechos, f.bairro, cep);
-      return { lat: parseFloat(d.lat), lng: parseFloat(d.lon), exato: false, approximate: false, grosso: false };
-    }
+    if (trechos.length) return ponto(melhorTrecho(trechos, bairro, cep), false);
   }
-
-  // Da mais exata para a mais genérica. O bairro atrapalha quando o mapa
-  // conhece o lugar por outro nome ("Vila Progredior" x "Morumbi"), por
-  // isso a rua com a cidade vem antes da rua com o bairro.
-  const temRua = !!rua;
-  const peloTexto = async (tentativas, inicio) => {
-    for (let i = 0; i < tentativas.length; i++) {
-      if (!tentativas[i].q.replace(/[,\s]|Brasil/g, "")) continue;
-      try {
-        const geo = await geocodeAddress(tentativas[i].q);
-        // "grosso": só achou o bairro ou a cidade. Serve para a busca de quem
-        // procura, nunca para gravar como o lugar da academia.
-        return { ...geo, approximate: inicio + i >= 3, grosso: tentativas[i].nivel !== "rua" };
-      } catch (e) { /* tenta a próxima, mais genérica */ }
-    }
-    return null;
-  };
-  const daRua = await peloTexto([
-    temRua && { q: `${rua}, ${numero}, ${f.cidade}, Brasil`, nivel: "rua" },
-    temRua && { q: `${rua}, ${numero}, ${f.bairro}, ${f.cidade}, Brasil`, nivel: "rua" },
-    temRua && { q: `${stripAccents(rua)}, ${numero}, ${stripAccents(f.cidade)}, Brasil`, nivel: "rua" },
-    temRua && { q: `${rua}, ${f.cidade}, Brasil`, nivel: "rua" },
-    temRua && { q: `${rua}, ${f.bairro}, ${f.cidade}, Brasil`, nivel: "rua" },
-  ].filter(Boolean), 0);
-  if (daRua) return daRua;
-  // O centro do CEP só quando a rua não está no mapa: o CEP pode ser de outra
-  // rua ou de outro trecho.
+  // Sem a rua no mapa: o centro do CEP (o CEP pode ser de outra rua ou de outro
+  // trecho, por isso só agora).
   if (cep.length === 8) {
     try {
-      const res = await fetch(`https://cep.awesomeapi.com.br/json/${cep}`);
+      const res = await pedirComPrazo(`https://cep.awesomeapi.com.br/json/${cep}`, undefined, 5000);
       if (res.ok) {
         const data = await res.json();
-        if (data && data.lat && data.lng) return { lat: parseFloat(data.lat), lng: parseFloat(data.lng), approximate: false };
+        if (data && data.lat && data.lng) return { lat: parseFloat(data.lat), lng: parseFloat(data.lng), exato: false, approximate: true, grosso: false };
       }
-    } catch (e) { /* segue pras tentativas por texto */ }
+    } catch (e) { /* segue para o bairro */ }
   }
-  const doBairro = await peloTexto([
-    { q: `${f.bairro}, ${f.cidade}, Brasil`, nivel: "bairro" },
-    { q: `${stripAccents(f.bairro)}, ${stripAccents(f.cidade)}, Brasil`, nivel: "bairro" },
-    { q: `${f.cidade}, Brasil`, nivel: "cidade" },
-  ], 5);
-  if (doBairro) return doBairro;
+  // "grosso": só o bairro ou a cidade. Serve para abrir o mapa perto e a
+  // pessoa tocar na entrada; nunca é gravado como o lugar da academia.
+  for (const [q, nivel] of [[bairro && `${bairro}, ${cidade}, Brasil`, "bairro"], [cidade && `${cidade}, Brasil`, "cidade"]]) {
+    if (!q || !temTempo()) continue;
+    await vezDoNominatim();
+    try { return { ...(await geocodeAddress(q)), approximate: true, grosso: true, nivel }; } catch (e) { /* tenta a próxima */ }
+  }
   throw new Error("Não foi possível localizar esse endereço. Confira o CEP, bairro e cidade.");
 }
 
 async function reverseGeocode(lat, lng) {
   const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`;
-  const res = await fetch(url, { headers: { "Accept": "application/json" } });
+  const res = await pedirComPrazo(url, { headers: { "Accept": "application/json" } });
   if (!res.ok) throw new Error("Não foi possível identificar seu endereço.");
   const data = await res.json();
   const a = data.address || {};
@@ -26984,6 +27023,7 @@ function regPontoHtml(f) {
     : f.__pontoAtual ? "É o ponto que aparece hoje na ficha. Se não for a entrada, arraste o alfinete ou toque no lugar certo."
     : f.__pontoDoMapa ? "Ponto do mapa aberto. Se não for a entrada, arraste o alfinete ou toque no lugar certo."
     : f.__pontoExato ? "Achado pelo número. Se não for a entrada, arraste o alfinete ou toque no lugar certo."
+    : f.__pontoPerto ? "O mapa não achou essa rua. Toque na entrada da academia."
     : "O mapa não achou o número exato: arraste o alfinete ou toque na entrada da academia.";
   return `
         <div class="reg-ponto" id="reg-ponto">
@@ -27005,9 +27045,10 @@ async function buscarPontoDaFicha() {
   }
   state.regPontoBuscando = true; state.regPontoErro = ""; render();
   try {
+    // Regra 363: só o bairro ou a cidade também abre o mapa (mais de longe),
+    // para a pessoa tocar na entrada, em vez de parar num erro.
     const g = await geocodeFormAddress(f);
-    if (g.grosso) throw new Error("só o bairro");
-    Object.assign(f, { __lat: g.lat, __lng: g.lng, __pontoExato: !!g.exato, __pontoManual: false, __pontoAtual: false, __pontoDoMapa: false });
+    Object.assign(f, { __lat: g.lat, __lng: g.lng, __pontoExato: !!g.exato, __pontoPerto: !!g.grosso, __pontoManual: false, __pontoAtual: false, __pontoDoMapa: false });
   } catch (e) {
     state.regPontoErro = "Não achei esse endereço no mapa. Confira a rua, o número e a cidade.";
   }
@@ -27035,7 +27076,7 @@ function montarMapaDoPonto() {
     icon: L.divIcon({ className: "pin-wrap", iconSize: null, html: `<span class="pin-court"></span>` }) }).addTo(__mapaPonto);
   alfinete.on("dragend", () => { const p = alfinete.getLatLng(); moverPontoDaFicha(p.lat, p.lng); });
   __mapaPonto.on("click", (e) => { alfinete.setLatLng(e.latlng); moverPontoDaFicha(e.latlng.lat, e.latlng.lng); });
-  __mapaPonto.setView([f.__lat, f.__lng], 18);
+  __mapaPonto.setView([f.__lat, f.__lng], f.__pontoPerto && !f.__pontoManual ? 15 : 18);
   setTimeout(() => { if (__mapaPonto) __mapaPonto.invalidateSize(); }, 60);
 }
 
@@ -34514,7 +34555,7 @@ function bindFormField(id, key) {
     // Mudou o endereço: o ponto que o mapa achou antes não vale mais (o
     // que a academia arrastou fica, até ela pedir de novo).
     if (["address", "numero", "bairro", "cidade"].includes(key) && !f.__pontoManual && typeof f.__lat === "number") {
-      Object.assign(f, { __lat: null, __lng: null, __pontoExato: false, __pontoAtual: false, __pontoDoMapa: false });
+      Object.assign(f, { __lat: null, __lng: null, __pontoExato: false, __pontoPerto: false, __pontoAtual: false, __pontoDoMapa: false });
     }
     // Regra 347: o aviso de academia que já está no Guia acompanha o nome e o endereço.
     if (["name", "address", "numero", "bairro", "cidade"].includes(key)) {
@@ -34951,10 +34992,13 @@ async function doRegisterSubmit() {
   try {
     // Sem achar no mapa, o cadastro entra assim mesmo: a coordenada é
     // buscada de novo na aprovação e quando o admin abre o site.
+    // O centro do bairro (__pontoPerto) só vale se a pessoa tocou na entrada.
+    // Sem ponto, a busca tem até 8 segundos (regra 363): o "Salvando…" não trava.
     let geo = { lat: null, lng: null };
-    if (typeof f.__lat === "number" && typeof f.__lng === "number") geo = { lat: f.__lat, lng: f.__lng };
-    else try {
-      const achado = await geocodeFormAddress(f);
+    const temPonto = typeof f.__lat === "number" && typeof f.__lng === "number";
+    if (temPonto && (!f.__pontoPerto || f.__pontoManual)) geo = { lat: f.__lat, lng: f.__lng };
+    else if (!temPonto) try {
+      const achado = await Promise.race([geocodeFormAddress(f), new Promise((_, nao) => setTimeout(() => nao(new Error("prazo")), 8000))]);
       if (!achado.grosso) geo = achado;
     } catch (e) { /* segue sem coordenada */ }
     const endereco = montarEndereco(f);

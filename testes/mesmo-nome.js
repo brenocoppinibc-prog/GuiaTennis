@@ -103,10 +103,13 @@ const perto = (a, b) => Math.abs(a - b) < 0.001;
   ok(perto(r.origem.lat, -23.6031) && !r.origem.outro && !(await page.$('#buscar-outro-lugar')), '"Moema, São Paulo": a cidade digitada resolve, sem "Procurar em"');
   await browser.close();
 
-  // ---- De onde a pessoa está: a cidade da conexão, se tem academia perto ----
-  for (const [onde, esperado, nome] of [
-    [{ cidade: 'Osasco', uf: 'SP', lat: -23.5329, lng: -46.7916 }, '-46.7916,-23.5329', 'Osasco, perto das academias: a busca puxa para lá'],
-    [{ cidade: 'Lagoa da Prata', uf: 'MG', lat: -20.0228, lng: -45.5436 }, '-46.6333,-23.5505', 'Lagoa da Prata, longe de qualquer academia: a busca puxa para São Paulo'],
+  // ---- Regra 368: de onde a pessoa busca (a cidade aproximada da conexão) ----
+  // "Se alguém tá buscando quadra em Moema, quer dizer que é de São Paulo, se
+  // tá em São Paulo. Se tá no Rio, é Moema do Rio."
+  for (const [onde, posicao, lat, outro, nome] of [
+    [{ cidade: 'Osasco', uf: 'SP', lat: -23.5329, lng: -46.7916 }, '-46.7916,-23.5329', -23.6031, 'Moema - MG', 'em Osasco: Moema de São Paulo, com Moema - MG a um toque'],
+    [{ cidade: 'Lagoa da Prata', uf: 'MG', lat: -20.0228, lng: -45.5436 }, '-45.5436,-20.0228', -19.8430, 'Moema, São Paulo - SP', 'em Lagoa da Prata: Moema de Minas, com a de São Paulo a um toque'],
+    [{ cidade: 'Rio de Janeiro', uf: 'RJ', lat: -22.9068, lng: -43.1729 }, '-43.1729,-22.9068', -23.6031, 'Moema - MG', 'no Rio, sem Moema por perto: a de São Paulo, onde tem academia'],
   ]) {
     pedidos = [];
     ({ browser, page } = await abrir({ chaveDoMapa: CHAVE, tomtom: tomtom(pedidos, NOMES) }));
@@ -114,9 +117,18 @@ const perto = (a, b) => Math.abs(a - b) < 0.001;
     await page.waitForFunction(() => state.allCourts && state.allCourts.length > 0, null, { timeout: 10000 });
     r = await buscar(page, 'Moema');
     const q = pedidos.find(x => x.get('types') === 'area');
-    ok(q && q.get('position') === esperado && perto(r.origem.lat, -23.6031), nome + ' — ' + (q && q.get('position')));
+    ok(q && q.get('position') === posicao && perto(r.origem.lat, lat) && r.origem.outro === outro, nome + ' — ' + JSON.stringify([q && q.get('position'), r.origem && r.origem.lat, r.origem && r.origem.outro]));
     await browser.close();
   }
+  // Sem a cidade da conexão, a cidade das preferências.
+  pedidos = [];
+  ({ browser, page } = await abrir({ chaveDoMapa: CHAVE, jogador: true, tomtom: tomtom(pedidos, NOMES) }));
+  await page.waitForFunction(() => state.allCourts && state.allCourts.length > 0 && typeof jogador !== 'undefined' && jogador, null, { timeout: 10000 });
+  await page.evaluate(() => { jogador.guardados = { ...(jogador.guardados || {}), preferencias: { cidade: 'Lagoa da Prata', uf: 'MG', lat: -20.0228, lng: -45.5436 } }; });
+  const pref = await page.evaluate(() => JSON.stringify(lerPreferencias()));
+  r = await buscar(page, 'Moema');
+  ok(perto(r.origem.lat, -19.8430), 'sem a cidade da conexão, vale a cidade das preferências (Lagoa da Prata): Moema de Minas — ' + pref);
+  await browser.close();
 
   // ---- Sem a TomTom (sem chave): o OpenStreetMap, com a mesma escolha ----
   const nominatim = [];

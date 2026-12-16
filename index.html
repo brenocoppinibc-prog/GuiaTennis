@@ -7216,7 +7216,7 @@ async function buscaNaTomTom(texto, tipos, opcoes = {}) {
     // (a chave no endereço dá 401; conferido com a chave da prévia em 16/12).
     const res = await pedirComPrazo("https://api.tomtom.com/maps/orbis/places/geocode?" + q, { headers: {
       "Accept-Language": "pt-BR", "TomTom-Api-Key": CHAVE_DO_MAPA, "TomTom-Api-Version": "2", "Attributes": "results" } }, 5000);
-    if (!res.ok) return [];
+    if (!res.ok) return Object.assign([], { falhou: true });
     const data = await res.json();
     return (Array.isArray(data && data.results) ? data.results : [])
       .filter(r => r && r.position && Array.isArray(r.position.coordinates) && isFinite(r.position.coordinates[0]) && isFinite(r.position.coordinates[1]))
@@ -7226,7 +7226,7 @@ async function buscaNaTomTom(texto, tipos, opcoes = {}) {
           cidade: a.municipality || "", nome: String(r.title || "").split(",")[0].trim(),
           uf: String(a.countrySubdivisionCodeIso || "").replace(/^BR-/, "").toUpperCase(), municipio: r.type === "area" && r.areaType === "municipality" };
       });
-  } catch (e) { return []; }
+  } catch (e) { return Object.assign([], { falhou: true }); }
 }
 // As palavras da rua digitada estão todas na rua achada: "Augusta" acha a Rua
 // Augusta; "Shopping Morumbi" não vira a Rua Morumbi (lugar, a TomTom não acha
@@ -7292,6 +7292,10 @@ async function lugarNaTomTom(termo, naCidade) {
     if (r.tipo === "area") return !!r.nome && nomeDeLugar(r.nome) === nomeDeLugar(naCidade ? naCidade.lugar : primeira);
     return !!r.rua && ruaDigitadaEm(r.rua, primeira);
   };
+  // Sem a resposta dos bairros e das cidades (a TomTom recusou, como passando
+  // de 5 pedidos por segundo), a rua não decide: "Campinas" seria a Alameda
+  // Campinas. Segue o OpenStreetMap, que faz a mesma escolha.
+  if (nomeSolto && areas.falhou) return null;
   const lugares = areas.filter(vale);
   const lista = lugares.length ? lugares : outros.filter(vale);
   const daPorta = numero ? lista.find(x => numeroDaPorta(x.numero) === numero) : null;

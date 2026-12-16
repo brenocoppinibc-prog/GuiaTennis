@@ -75,6 +75,23 @@ const perto = (a, b) => Math.abs(a - b) < 0.001;
   r = await buscar(page, 'Campinas');
   ok(perto(r.origem.lat, -22.9074) && !r.origem.outro, '"Campinas" é a cidade, não a Alameda Campinas — ' + (r.origem && r.origem.lat));
 
+  // A TomTom recusa só o pedido dos bairros e das cidades (passou de 5 por
+  // segundo): a rua não decide, segue o OpenStreetMap.
+  await browser.close();
+  pedidos = [];
+  ({ browser, page } = await abrir({ chaveDoMapa: CHAVE, tomtom: route => {
+    const u = route.request().url();
+    if (u.includes('geocode') && new URL(u).searchParams.get('types') === 'area') return route.fulfill({ status: 429, body: '{}' });
+    return tomtom(pedidos, NOMES)(route);
+  } }));
+  await page.waitForFunction(() => state.allCourts && state.allCourts.length > 0, null, { timeout: 10000 });
+  r = await buscar(page, 'Campinas');
+  ok(r.status === 'done' && r.origem.lat === -23.56 && !r.origem.daTomTom, 'a TomTom recusou os bairros e as cidades (429): "Campinas" não vira a Alameda Campinas, segue o OpenStreetMap — ' + (r.origem && r.origem.lat));
+  await browser.close();
+  pedidos = [];
+  ({ browser, page } = await abrir({ chaveDoMapa: CHAVE, tomtom: tomtom(pedidos, NOMES) }));
+  await page.waitForFunction(() => state.allCourts && state.allCourts.length > 0, null, { timeout: 10000 });
+
   // "Pinheiros - ES" com o estado: a cidade do Espírito Santo, mesmo longe das academias.
   r = await buscar(page, 'Pinheiros - ES');
   ok(perto(r.origem.lat, -18.4141), '"Pinheiros - ES" fica no Espírito Santo — ' + (r.origem && r.origem.lat));

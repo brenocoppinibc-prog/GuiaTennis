@@ -3656,6 +3656,7 @@
   .stat-lbl { text-transform: none; letter-spacing: 0; font-size: 13px; margin-top: 4px; }
   /* Regra 279: uma bolinha girando só (a do botão de buscar); o alvo fica parado. */
   .sc-locate:disabled { opacity: 0.5; cursor: default; }
+  .sc-locate.sc-locate-buscar { background: var(--green); border-color: var(--green); }
   /* Regra 280: os atalhos para o mapa quando a lista de lugares não carrega. */
   .ht-poi-fora { margin: 10px 0 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
   .ht-poi-fora a { color: var(--green); font-weight: 600; }
@@ -11937,6 +11938,34 @@ function totalQuadras(c) {
 // busca volta ao desenho do Trivago, como era antes da regra 263: uma linha para
 // onde (com o alvo da localização à direita), outra para o que a pessoa procura
 // (lista que abre, com a seta) e o botão.
+// Regra 370 ("ao digitar algo na pesquisa o botão de localização mudar para a
+// lupa que confirma a busca"): com algo digitado e ainda não buscado, o alvo
+// vira a lupa verde que busca, como o botão de buscar ao lado do campo no
+// Google Maps e no Booking; buscou (ou usou a localização) ou apagou o texto,
+// volta o alvo. Troca na hora, sem redesenhar a página.
+function campoParaBuscar() {
+  return !!state.digitouNaBusca && !!String(state.cep || "").trim();
+}
+function botaoDoCampo(buscando) {
+  const buscar = campoParaBuscar();
+  const rotulo = buscar ? "Buscar" : "Usar minha localização";
+  return `<button type="button" class="sc-locate${buscar ? " sc-locate-buscar" : ""}" id="locate-btn" data-modo="${buscar ? "buscar" : "local"}" title="${rotulo}" aria-label="${rotulo}" ${buscando ? "disabled" : ""}>${buscar ? icon('search', 18, '#FFFFFF') : icon('locate', 18, 'var(--green)')}</button>`;
+}
+function trocarBotaoDoCampo() {
+  const b = document.getElementById("locate-btn");
+  if (!b || b.dataset.modo === (campoParaBuscar() ? "buscar" : "local")) return;
+  b.outerHTML = botaoDoCampo(b.disabled);
+  const novo = document.getElementById("locate-btn");
+  if (novo) novo.onclick = cliqueNoBotaoDoCampo;
+}
+function cliqueNoBotaoDoCampo() {
+  const b = document.getElementById("locate-btn");
+  if (b && b.dataset.modo === "buscar") { fecharSugestoes(); document.getElementById("search-btn")?.click(); return; }
+  state.page = "search";
+  syncUrl(true);
+  useMyLocation();
+}
+
 function renderSearchCard() {
   const modalidade = state.modalidadeFilters.length === 1 ? state.modalidadeFilters[0] : "";
   const buscando = state.searchStatus === "loading";
@@ -11948,7 +11977,7 @@ function renderSearchCard() {
           <div class="sc-label">Onde você quer jogar</div>
           <input class="sc-input" id="cep-input" placeholder="CEP, bairro ou endereço" enterkeyhint="search" value="${esc(state.cep)}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="sc-sugestoes" aria-expanded="false" />
         </div>
-        <button type="button" class="sc-locate" id="locate-btn" title="Usar minha localização" aria-label="Usar minha localização" ${buscando ? "disabled" : ""}>${icon('locate', 18, 'var(--green)')}</button>
+        ${botaoDoCampo(buscando)}
       </div>
       ${/* Regra 368: as sugestões enquanto digita. */ ""}
       <div class="sc-sugestoes" id="sc-sugestoes" role="listbox" aria-label="Lugares sugeridos" hidden></div>
@@ -33498,7 +33527,7 @@ function attachEvents() {
 
   const cepInput = document.getElementById("cep-input");
   if (cepInput) {
-    cepInput.oninput = (e) => { state.cep = e.target.value; atualizarSugestoes(e.target.value); };
+    cepInput.oninput = (e) => { state.cep = e.target.value; state.digitouNaBusca = true; trocarBotaoDoCampo(); atualizarSugestoes(e.target.value); };
     // Regra 368: de onde a pessoa busca, já ao tocar no campo.
     cepInput.onfocus = () => { buscarOndeAproximado(); };
     // Fecha se o foco saiu do campo de agora (depois de um render, o campo é outro).
@@ -33539,7 +33568,7 @@ function attachEvents() {
   };
 
   const locateBtn = document.getElementById("locate-btn");
-  if (locateBtn) locateBtn.onclick = () => { state.page = "search"; syncUrl(true); useMyLocation(); };
+  if (locateBtn) locateBtn.onclick = cliqueNoBotaoDoCampo;
 
   document.querySelectorAll(".sort-chip").forEach(el => { el.onclick = () => { state.sortBy = el.dataset.sort; state.showSort = false; render(); }; });
   const filtersToggle = document.getElementById("filters-toggle");
@@ -35111,6 +35140,7 @@ function bindPriceField(id, key) {
 }
 
 function useMyLocation() {
+  state.digitouNaBusca = false;
   if (!navigator.geolocation) {
     state.errorMsg = "Seu navegador não suporta localização automática.";
     state.searchStatus = "error";
@@ -35188,6 +35218,7 @@ function shareCourt(courtId) {
 // `opcoes.registrar: false`: a busca refeita pelo "voltar" não conta de novo.
 async function doSearch(opcoes = {}) {
   diag(`buscando: "${state.cep}"`);
+  state.digitouNaBusca = false;
   state.errorMsg = "";
   const termo = state.cep.trim();
   state.termoBuscado = termo;

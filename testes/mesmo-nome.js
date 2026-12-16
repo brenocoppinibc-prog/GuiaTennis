@@ -59,8 +59,13 @@ const perto = (a, b) => Math.abs(a - b) < 0.001;
   ok(r.origem.outro === 'Moema - MG', 'a cidade com o mesmo nome fica guardada para o "Procurar em" — ' + r.origem.outro);
   ok(!r.ultima.includes('outro') && !r.ultima.includes('-19.84') && !r.ultima.includes('-23.603'), 'nada da TomTom vai para a última busca do aparelho');
   let t = await linha(page);
-  ok(/A partir de Pinheiros, São Paulo\. Procurar em Moema - MG/.test(t), 'a linha mostra de onde mede e oferece a outra Moema — ' + t);
-  ok(!/Tubarão|Vila Moema/.test(t), 'só o nome igual conta: a Vila Moema, de Tubarão, fica de fora');
+  // Regra 369: o "Procurar em" não aparece de cara; é ajuda para quem repete a busca.
+  ok(/A partir de Pinheiros, São Paulo/.test(t) && !/Procurar em/.test(t) && !(await page.$('#push-mesmo-lugar')), 'na primeira busca, só "A partir de…": nada de "Procurar em" de cara — ' + t);
+  // A mesma busca de novo: o push de ajuda, com a outra Moema.
+  r = await buscar(page, 'Moema');
+  const push = await page.evaluate(() => (document.getElementById('push-mesmo-lugar')?.innerText || '').replace(/\s+/g, ' ').trim());
+  ok(/Está com dificuldade para achar o lugar\? A busca está em Pinheiros, São Paulo\. Existe também Moema - MG\. Procurar em Moema - MG Usar minha localização/.test(push), 'buscou "Moema" de novo: o push pergunta se está com dificuldade e oferece Moema - MG — ' + push);
+  ok(!/Tubarão|Vila Moema/.test(push), 'só o nome igual conta: a Vila Moema, de Tubarão, fica de fora');
 
   // O toque em "Procurar em Moema - MG" busca a cidade mineira.
   pedidos.length = 0;
@@ -69,7 +74,12 @@ const perto = (a, b) => Math.abs(a - b) < 0.001;
   r = await page.evaluate(() => ({ origem: state.origin, cep: state.cep, caixa: document.getElementById('cep-input')?.value }));
   ok(r.cep === 'Moema - MG' && r.caixa === 'Moema - MG' && perto(r.origem.lat, -19.8430), 'o toque busca "Moema - MG" e a busca fica na cidade de Minas — ' + JSON.stringify([r.cep, r.origem && r.origem.lat]));
   ok(pedidos.some(q => q.get('query') === 'Moema - MG'), 'a nova busca leva o estado para a TomTom');
-  ok(!r.origem.outro && !(await page.$('#buscar-outro-lugar')), 'com o estado digitado, nenhum outro lugar é oferecido');
+  ok(!r.origem.outro && !(await page.$('#buscar-outro-lugar')) && !(await page.$('#push-mesmo-lugar')), 'com o estado digitado, nenhum outro lugar é oferecido, e o push fechou');
+  r = await buscar(page, 'Moema - MG');
+  ok(!(await page.$('#push-mesmo-lugar')), 'usado uma vez, o push não volta nesta aba');
+  // "Moema MG", com o estado em maiúsculas depois de um espaço, também vale.
+  r = await buscar(page, 'Moema MG');
+  ok(perto(r.origem.lat, -19.8430), '"Moema MG" (sem traço) também fica em Minas — ' + (r.origem && r.origem.lat));
 
   // "Campinas": a cidade, não a Alameda Campinas, em São Paulo.
   r = await buscar(page, 'Campinas');
@@ -146,10 +156,37 @@ const perto = (a, b) => Math.abs(a - b) < 0.001;
   r = await buscar(page, 'Moema');
   ok(perto(r.origem.lat, -23.6031) && r.origem.outro === 'Moema - MG', 'sem a TomTom, "Moema" também fica em São Paulo e oferece Moema - MG — ' + JSON.stringify([r.origem && r.origem.lat, r.origem && r.origem.outro]));
   ok(r.ultima.includes('-23.6') && !r.ultima.includes('outro'), 'a última busca guarda o ponto do OpenStreetMap (arredondado), sem o "Procurar em"');
+  r = await buscar(page, 'Moema');
   await page.click('#buscar-outro-lugar');
   await page.waitForFunction(() => state.searchStatus === 'done' && state.cep === 'Moema - MG' && state.origin && state.origin.lat > -20.5, null, { timeout: 15000 }).catch(() => {});
   r = await page.evaluate(() => state.origin);
   ok(perto(r.lat, -19.8430) && nominatim.includes('Moema, MG, Brasil'), 'o toque busca "Moema, MG" no OpenStreetMap e fica em Minas — ' + nominatim.slice(-1));
+  await browser.close();
+
+  // ---- Regra 369: quando o push de ajuda não aparece ----
+  pedidos = [];
+  ({ browser, page } = await abrir({ chaveDoMapa: CHAVE, tomtom: tomtom(pedidos, NOMES) }));
+  await page.waitForFunction(() => state.allCourts && state.allCourts.length > 0, null, { timeout: 10000 });
+  const temPush = () => page.$('#push-mesmo-lugar').then(x => !!x);
+  await buscar(page, 'Moema');
+  await page.evaluate(() => { state.modalidadeFilters = ['aula']; });
+  await buscar(page, 'Moema');
+  ok(!(await temPush()), 'mudou o filtro e buscou de novo: é refinar, não dificuldade — sem push');
+  await buscar(page, 'Campinas');
+  ok(!(await temPush()), 'buscou outro lugar: sem push');
+  await buscar(page, 'Campinas');
+  await page.evaluate(() => { state.page = 'perfil'; render(); state.page = 'search'; render(); });
+  ok(!(await temPush()), 'saiu da busca (ficha ou outra página): o push some');
+  await buscar(page, 'Campinas');
+  ok(!(await temPush()), 'depois de sair, a próxima busca igual começa a conta de novo');
+  // Sem outro lugar com o mesmo nome: a localização do celular e o chat.
+  await buscar(page, 'Campinas');
+  let txt = await page.evaluate(() => (document.getElementById('push-mesmo-lugar')?.innerText || '').replace(/\s+/g, ' ').trim());
+  ok(/A busca está em Pinheiros, São Paulo\. Use a localização do celular ou escreva o bairro com a cidade\. Usar minha localização Falar com o chat de ajuda/.test(txt), 'sem outro lugar com o nome, o push oferece a localização do celular e o chat — ' + txt);
+  await page.click('#push-mesmo-x');
+  await buscar(page, 'Campinas');
+  await buscar(page, 'Campinas');
+  ok(!(await temPush()), 'fechado no ✕, não volta nesta aba');
   await browser.close();
   console.log('\nmesmo-nome.js: fim');
 })();

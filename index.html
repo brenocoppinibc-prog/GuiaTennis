@@ -7271,9 +7271,11 @@ function ondeAPessoaEsta() {
 function pontoParaOMesmoNome() {
   return ondeAPessoaEsta() || CENTRO_DE_SAO_PAULO;
 }
-// "Moema - MG", "Moema/MG", "Moema, MG": o estado digitado.
+// "Moema - MG", "Moema/MG", "Moema, MG": o estado digitado. Só com espaço,
+// vale em maiúsculas ("Moema MG"): "Praca da Se" não é Sergipe.
 function ufDoTermo(termo) {
-  const m = String(termo || "").match(/^(.*\S)\s*[,\-\/]\s*([A-Za-z]{2})\s*$/);
+  const t = String(termo || "");
+  const m = t.match(/^(.*\S)\s*[,\-\/]\s*([A-Za-z]{2})\s*$/) || t.match(/^(.*\S)\s+([A-Z]{2})\s*$/);
   return m && UFS_DO_BRASIL.includes(m[2].toLowerCase()) ? { uf: m[2].toUpperCase(), resto: m[1].trim() } : null;
 }
 // Entre os lugares com o nome digitado: o que fica a até 50 km de onde a
@@ -8486,6 +8488,7 @@ function render() {
     ${renderNomeSuspenso()}
     ${pushAvaliarHtml()}
     ${pushViagemHtml()}
+    ${pushMesmoLugarHtml()}
     ${pushAjudaBuscaHtml()}
     ${renderPararAvisos()}
     ${renderMarquei()}
@@ -19262,7 +19265,7 @@ function pushContaHtml() {
 // com o clique no x"); um por visita, e a mensagem muda a cada dia.
 function ligarPushesDaConta() {
   const podeMostrar = () => {
-    if (isAdmin || contaAcademia || jogador || state.page === "parceiros" || state.pushAvaliar || state.pushViagem || state.pushAjudaBusca) return false;
+    if (isAdmin || contaAcademia || jogador || state.page === "parceiros" || state.pushAvaliar || state.pushViagem || state.pushAjudaBusca || state.pushMesmoLugar) return false;
     const fechado = lerLocal(PUSH_CONTA_KEY, 0);
     if (fechado && Date.now() - fechado < 3 * 864e5) return false;
     if (document.querySelector(".overlay.open, .drawer-overlay.open, .convite-conta, #convite-chamadas")) return false;
@@ -19805,12 +19808,61 @@ function contarBuscaSemFicha() {
 // Abriu uma ficha ou foi a outra página: a conta recomeça.
 function zerarBuscasSemFicha() {
   if (state.pushAjudaBusca) state.pushAjudaBusca = false;
+  // Regra 369: achou o que queria; a próxima busca no mesmo lugar não é repetição.
+  state.pushMesmoLugar = null;
+  state.lugarDaBuscaAnterior = null;
   const x = lerAjudaBusca();
   if (x.buscas) { x.buscas = 0; gravarAjudaBusca(x); }
 }
 function fecharAjudaBusca() {
   state.pushAjudaBusca = false;
   gravarAjudaBusca({ ...lerAjudaBusca(), buscas: 0, fechado: true });
+}
+// Regra 369 ("deixa ele um pouquinho secundário, não logo de cara, para ser
+// como uma ajuda… se a pessoa pesquisar 2 vezes no mesmo lugar, aparecer um
+// push"): o "Procurar em Moema - MG" (regra 367) sai da linha da busca e vira
+// ajuda. A mesma busca duas vezes seguidas (o mesmo texto, caindo no mesmo
+// ponto, a menos de 1 km), com os mesmos filtros e sem abrir uma ficha no
+// meio, mostra "Está com dificuldade para achar o lugar?", com o
+// outro lugar de mesmo nome (quando existe) e a localização do celular, como
+// a ajuda do Booking e do Airbnb a quem repete a busca. Usado ou fechado, não
+// volta nesta aba.
+const MESMO_LUGAR_KEY = "guiatennis_mesmo_lugar_v1";
+function filtrosDaBusca() {
+  return JSON.stringify([state.modalidadeFilters, state.pisoFilters, state.coberturaFilters, state.amenityFilters].map(x => (x || []).slice().sort()));
+}
+function conferirMesmoLugar(geo) {
+  if (isAdmin || contaAcademia || !geo || !isFinite(geo.lat)) return;
+  let fechado = false;
+  try { fechado = sessionStorage.getItem(MESMO_LUGAR_KEY) === "1"; } catch { /* aba sem armazenamento */ }
+  const agora = { termo: nomeDeLugar(state.termoBuscado), lat: geo.lat, lng: geo.lng, filtros: filtrosDaBusca() };
+  const antes = state.lugarDaBuscaAnterior;
+  state.lugarDaBuscaAnterior = agora;
+  const km = antes ? haversineKm(antes.lat, antes.lng, agora.lat, agora.lng) : undefined;
+  const mesmo = !!antes && !!agora.termo && antes.termo === agora.termo && antes.filtros === agora.filtros && (km === undefined || km < 1);
+  if (mesmo && !fechado) state.pushMesmoLugar = { aqui: [geo.bairro, geo.cidade].filter(Boolean).join(", "), outro: geo.outro || "" };
+}
+function fecharMesmoLugar() {
+  state.pushMesmoLugar = null;
+  state.lugarDaBuscaAnterior = null;
+  try { sessionStorage.setItem(MESMO_LUGAR_KEY, "1"); } catch { /* aba sem armazenamento */ }
+}
+function pushMesmoLugarHtml() {
+  const m = state.pushMesmoLugar;
+  // Na quinta busca seguida, vale o aviso da regra 181 (com o chat), um de cada vez.
+  if (!m || state.pushAjudaBusca || state.page !== "search" || state.searchStatus !== "done" || isAdmin || contaAcademia || (state.chat && state.chat.aberto)) return "";
+  return `
+    <div class="push-conta push-avaliar push-ajuda-busca no-alto" id="push-mesmo-lugar" role="dialog" aria-label="Está com dificuldade para achar o lugar?">
+      <span class="push-conta-ic" aria-hidden="true">${icon('pin', 20, '#C99A1C')}</span>
+      <span>
+        <p class="push-conta-t">Está com dificuldade para achar o lugar?</p>
+        <p class="push-conta-s">${m.aqui ? `A busca está em ${esc(m.aqui)}.` : ""}${m.outro ? ` Existe também ${esc(m.outro)}.` : " Use a localização do celular ou escreva o bairro com a cidade."}</p>
+        <span class="push-avaliar-acoes">${m.outro
+          ? `<button type="button" class="push-viagem-sim" id="buscar-outro-lugar" data-termo="${esc(m.outro)}">Procurar em ${esc(m.outro)}</button><button type="button" id="push-mesmo-local">Usar minha localização</button>`
+          : `<button type="button" class="push-viagem-sim" id="push-mesmo-local">Usar minha localização</button><button type="button" id="push-mesmo-chat">Falar com o chat de ajuda</button>`}</span>
+      </span>
+      <button type="button" class="push-conta-x" id="push-mesmo-x" aria-label="Fechar">✕</button>
+    </div>`;
 }
 function pushAjudaBuscaHtml() {
   if (!state.pushAjudaBusca || state.page !== "search" || isAdmin || contaAcademia || state.pushViagem || (state.chat && state.chat.aberto)) return "";
@@ -23367,7 +23419,7 @@ function renderSearchPage(results, activeFilters, topBadge) {
              busca"): a mesma caixa da página inicial (desfaz a compacta da 270). */ ""}
         ${renderSearchCard()}
         ${state.searchStatus === "error" ? `<div class="status-line status-error">${icon('warning',13)} ${esc(state.errorMsg)}</div>` : ""}
-        ${state.origin && state.searchStatus === "done" && (state.origin.outro || state.origin.approximate || semAcento(String(state.cep || "").trim().toLowerCase()) !== semAcento(`${state.origin.bairro}, ${state.origin.cidade}`.toLowerCase())) ? `<div class="status-line status-info">${icon('pin',13)} <span>A partir de ${esc(state.origin.bairro)}, ${esc(state.origin.cidade)}${state.origin.approximate ? " (localização aproximada)" : ""}${/* Regra 367: a cidade com o mesmo nome, a um toque. */ state.origin.outro ? `. <button type="button" class="inline-link" id="buscar-outro-lugar" data-termo="${esc(state.origin.outro)}">Procurar em ${esc(state.origin.outro)}</button>` : ""}</span></div>` : ""}
+        ${state.origin && state.searchStatus === "done" && (state.origin.approximate || semAcento(String(state.cep || "").trim().toLowerCase()) !== semAcento(`${state.origin.bairro}, ${state.origin.cidade}`.toLowerCase())) ? `<div class="status-line status-info">${icon('pin',13)} <span>A partir de ${esc(state.origin.bairro)}, ${esc(state.origin.cidade)}${state.origin.approximate ? " (localização aproximada)" : ""}</span></div>` : ""}
         ${state.bairroDaPagina && state.searchStatus === "done" ? `<div class="status-line status-info">${icon('pin',13)} Todas as academias de ${esc(termoDaRegiao(state.bairroDaPagina))}. <a href="${caminhoDaRegiao({ cidade: state.bairroDaPagina.cidade })}" class="inline-link" data-regiao-link data-cidade="${esc(state.bairroDaPagina.cidade)}">Ver as de ${esc(state.bairroDaPagina.cidade)}</a></div>` : ""}
         ${state.cidadeDaPagina && state.searchStatus === "done" ? `<div class="status-line status-info">${icon('pin',13)} Todas as academias de ${esc(state.cidadeDaPagina)}. Para ver as mais perto, digite o bairro, o endereço ou o CEP.</div>` : ""}
         ${perguntaViagem()}
@@ -33478,6 +33530,7 @@ function attachEvents() {
   if (outroLugar) outroLugar.onclick = () => {
     state.cep = outroLugar.dataset.termo || "";
     if (!state.cep) return;
+    fecharMesmoLugar();
     // "Moema - MG" veio da TomTom: na última busca, o bairro e a cidade do OpenStreetMap.
     state.termoDaTomTom = state.origin && state.origin.daTomTom ? state.cep : "";
     state.page = "search";
@@ -33941,6 +33994,12 @@ function attachEvents() {
   if (pushAjudaLocal) pushAjudaLocal.onclick = () => { fecharAjudaBusca(); useMyLocation(); };
   const pushAjudaChat = document.getElementById("push-ajuda-chat");
   if (pushAjudaChat) pushAjudaChat.onclick = () => { fecharAjudaBusca(); abrirChat(); };
+  const pushMesmoLocal = document.getElementById("push-mesmo-local");
+  if (pushMesmoLocal) pushMesmoLocal.onclick = () => { fecharMesmoLugar(); useMyLocation(); };
+  const pushMesmoChat = document.getElementById("push-mesmo-chat");
+  if (pushMesmoChat) pushMesmoChat.onclick = () => { fecharMesmoLugar(); abrirChat(); };
+  const pushMesmoX = document.getElementById("push-mesmo-x");
+  if (pushMesmoX) pushMesmoX.onclick = () => { fecharMesmoLugar(); render(); };
   const pushAjudaX = document.getElementById("push-ajuda-x");
   if (pushAjudaX) pushAjudaX.onclick = () => { fecharAjudaBusca(); render(); };
   const pushViagemSim = document.getElementById("push-viagem-sim");
@@ -35226,6 +35285,8 @@ async function doSearch(opcoes = {}) {
     state.origin = geo;
     state.sortBy = opcoes.ordem || "distance";
     state.searchStatus = "done";
+    state.pushMesmoLugar = null;
+    conferirMesmoLugar(geo);
     contarNavegacao();
     const paraGuardar = geo.daTomTom ? { ...geo, lat: isFinite(geo.osmLat) ? geo.osmLat : null, lng: isFinite(geo.osmLng) ? geo.osmLng : null } : geo;
     // Regra 368: o texto da sugestão da TomTom fica só na tela; no aparelho

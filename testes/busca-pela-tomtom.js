@@ -59,7 +59,8 @@ const buscar = async (page, termo) => {
   ({ browser, page } = await abrir({ chaveDoMapa: CHAVE, tomtom: tomtom(pedidos, () => [res('street', -23.6100, -46.7200, { street: 'Rua Morumbi', municipality: 'São Paulo' })]) }));
   page.on('request', q => { if (q.url().includes('nominatim')) nominatim.push(q.url()); });
   r = await buscar(page, 'Shopping Morumbi');
-  ok(pedidos.length === 1 && r.origem.lat === -23.56 && nominatim.some(u => u.includes('/search')), '"Shopping Morumbi" não vira a Rua Morumbi: segue o OpenStreetMap — ' + (r.origem && r.origem.lat));
+  // Regra 367: um nome solto procura também os bairros e as cidades (dois pedidos juntos).
+  ok(pedidos.length === 2 && pedidos.some(q => q.get('types') === 'area') && r.origem.lat === -23.56 && nominatim.some(u => u.includes('/search')), '"Shopping Morumbi" não vira a Rua Morumbi: segue o OpenStreetMap — ' + (r.origem && r.origem.lat));
   await browser.close();
 
   // Passou da cota grátis (a TomTom recusa): segue o OpenStreetMap, sem erro.

@@ -6974,7 +6974,7 @@ function numeroDoTexto(q) {
   const m = String(q || "").replace(/\b\d{5}-?\d{3}\b/g, "").match(/(?:^|[\s,])(\d{1,5})(?=[\s,]|$)/);
   return m ? m[1] : "";
 }
-async function geocodeAddress(query, numero, naCidade) {
+async function geocodeAddress(query, numero, naCidade, doGuia) {
   const url = `https://nominatim.openstreetmap.org/search?format=json&limit=${naCidade ? 10 : 5}&addressdetails=1&countrycodes=br&q=${encodeURIComponent(query)}`;
   const res = await pedirComPrazo(url, { headers: { "Accept": "application/json" } });
   if (!res.ok) throw new Error("Não foi possível localizar esse endereço no mapa.");
@@ -6988,10 +6988,20 @@ async function geocodeAddress(query, numero, naCidade) {
     if (doBairro) data = [doBairro, ...data.filter(d => d !== doBairro)];
   }
   const n = numeroDaPorta(numero !== undefined ? numero || "" : numeroDoTexto(query));
+  // Regra 367, sem a TomTom: um nome solto ("Moema") fica no lugar com esse
+  // nome perto das academias do Guia, e a cidade homônima vira o "Procurar em".
+  if (doGuia && !n) {
+    const lugares = data.filter(d => nomeDeLugar(d.name) === nomeDeLugar(doGuia.nome) && (!doGuia.uf || ufDoOsm(d) === doGuia.uf))
+      .map(d => ({ lat: parseFloat(d.lat), lng: parseFloat(d.lon), nome: d.name, uf: ufDoOsm(d), municipio: ["city", "town", "village", "municipality"].includes(d.addresstype) }))
+      .filter(x => isFinite(x.lat) && isFinite(x.lng));
+    const e = escolherPeloGuia(lugares);
+    if (e) return { lat: e.escolhido.lat, lng: e.escolhido.lng, exato: false, outro: doGuia.uf ? "" : e.outro };
+  }
   const daPorta = n ? data.find(d => temONumero(d, n)) : null;
   const d = daPorta || data[0];
   return { lat: parseFloat(d.lat), lng: parseFloat(d.lon), exato: !!daPorta };
 }
+const ufDoOsm = (d) => String(((d && d.address) || {})["ISO3166-2-lvl4"] || "").replace(/^BR-/, "").toUpperCase();
 
 // "Vila Suzana, São Paulo": o último pedaço é a cidade (pedido do Breno em
 // 27/10/2026: "não funcionou colocando bairro e cidade" — o mapa devolvia
@@ -7195,10 +7205,12 @@ async function reverseGeocode(lat, lng) {
 // o ponto da TomTom serve para a hora (a ordem por distância, abrir o mapa no
 // lugar certo) e o que vai para o banco ou para o aparelho vem do
 // OpenStreetMap ou do toque da pessoa.
-async function buscaNaTomTom(texto, tipos) {
+async function buscaNaTomTom(texto, tipos, opcoes = {}) {
   if (!CHAVE_DO_MAPA || !String(texto || "").trim()) return [];
-  const q = new URLSearchParams({ query: texto, countryCodesIso2: "BR", maxResults: "5" });
+  const q = new URLSearchParams({ query: texto, countryCodesIso2: "BR", maxResults: String(opcoes.maxResults || 5) });
   if (tipos) q.set("types", tipos);
+  // Regra 367: "position" puxa os resultados para perto do ponto (longitude,latitude).
+  if (opcoes.position) q.set("position", opcoes.position);
   try {
     // A versão 2 só aceita a chave e a versão no cabeçalho, com o "Attributes"
     // (a chave no endereço dá 401; conferido com a chave da prévia em 16/12).
@@ -7211,7 +7223,8 @@ async function buscaNaTomTom(texto, tipos) {
       .map(r => {
         const a = r.address || {};
         return { lat: +r.position.coordinates[1], lng: +r.position.coordinates[0], tipo: r.type || "", rua: a.street || "", numero: a.houseNumber || "",
-          cidade: a.municipality || "", nome: String(r.title || "").split(",")[0].trim() };
+          cidade: a.municipality || "", nome: String(r.title || "").split(",")[0].trim(),
+          uf: String(a.countrySubdivisionCodeIso || "").replace(/^BR-/, "").toUpperCase(), municipio: r.type === "area" && r.areaType === "municipality" };
       });
   } catch (e) { return []; }
 }
@@ -7222,17 +7235,70 @@ function ruaDigitadaEm(achada, digitada) {
   const pa = palavrasDaRua(achada), pd = palavrasDaRua(String(digitada || "").replace(/\b\d+[a-z]?\b/gi, " "));
   return !!pa.length && !!pd.length && pd.every(x => pa.includes(x)) && (pd.join("").length >= 3 || pd.join(" ") === pa.join(" "));
 }
-// A busca dos jogadores: endereço, rua, bairro ou cidade.
+// Regra 367: o mesmo nome em mais de um lugar (16/12/2026: "pesquisaram
+// escrito Moema, só que era Moema aqui na cidade de São Paulo, e foi uma
+// Moema lá em Lagoa da Prata"). Duas buscas de "Moema" nesse dia caíram na
+// cidade de Moema, em Minas Gerais. Como no Google Maps e no Booking, a busca
+// puxa para perto de onde a pessoa está e de onde há academia no Guia, e a
+// cidade com o mesmo nome fica a um toque ("Procurar em Moema - MG", como o
+// "Pesquisar em vez disso" do Google).
+const CENTRO_DE_SAO_PAULO = { lat: -23.5505, lng: -46.6333 };
+function kmAteAcademia(lat, lng) {
+  let menor = Infinity;
+  for (const c of state.allCourts || []) {
+    const d = haversineKm(lat, lng, c.lat, c.lng);
+    if (d !== undefined && d < menor) menor = d;
+  }
+  return menor;
+}
+// A referência da busca: a cidade aproximada da conexão, quando tem academia
+// por perto; senão, São Paulo, onde está a maior parte do Guia.
+function pontoParaOMesmoNome() {
+  const onde = lerOndeAproximado();
+  return onde && kmAteAcademia(onde.lat, onde.lng) <= 50 ? onde : CENTRO_DE_SAO_PAULO;
+}
+// "Moema - MG", "Moema/MG", "Moema, MG": o estado digitado.
+function ufDoTermo(termo) {
+  const m = String(termo || "").match(/^(.*\S)\s*[,\-\/]\s*([A-Za-z]{2})\s*$/);
+  return m && UFS_DO_BRASIL.includes(m[2].toLowerCase()) ? { uf: m[2].toUpperCase(), resto: m[1].trim() } : null;
+}
+// Entre os lugares com o nome digitado, o primeiro a até 30 km de uma
+// academia do Guia; sem nenhum, o primeiro da busca. O outro, para o
+// "Procurar em", é uma cidade com o mesmo nome a mais de 50 km dali.
+function escolherPeloGuia(lista) {
+  if (!lista.length) return null;
+  const escolhido = lista.find(x => kmAteAcademia(x.lat, x.lng) <= 30) || lista[0];
+  const outro = lista.find(x => x !== escolhido && x.municipio && x.uf && (haversineKm(x.lat, x.lng, escolhido.lat, escolhido.lng) || 0) > 50);
+  return { escolhido, outro: outro ? `${outro.nome} - ${outro.uf}` : "" };
+}
+// A busca dos jogadores: endereço, rua, bairro ou cidade. Um nome solto
+// ("Moema", "Campinas") procura primeiro os bairros e as cidades: junto com as
+// ruas, "Campinas" virava a Alameda Campinas, em São Paulo.
 async function lugarNaTomTom(termo, naCidade) {
-  const primeira = String(termo || "").split(",")[0].trim();
-  const lista = (await buscaNaTomTom(termo, "address,street,area")).filter(r => {
+  const comUf = !naCidade && ufDoTermo(termo);
+  const texto = comUf ? comUf.resto : String(termo || "");
+  const primeira = texto.split(",")[0].trim();
+  const numero = numeroDoTexto(termo);
+  const ref = pontoParaOMesmoNome();
+  const position = `${ref.lng},${ref.lat}`;
+  const nomeSolto = !/\d/.test(texto) && !comecaComTipoDeRua(primeira);
+  const [areas, outros] = await Promise.all([
+    nomeSolto ? buscaNaTomTom(termo, "area", { maxResults: 10, position }) : Promise.resolve([]),
+    buscaNaTomTom(termo, nomeSolto ? "address,street" : "address,street,area", { position }),
+  ]);
+  const vale = r => {
+    if (comUf && r.uf && r.uf !== comUf.uf) return false;
     if (naCidade && r.cidade && nomeDeLugar(r.cidade) !== nomeDeLugar(naCidade.cidade)) return false;
     if (r.tipo === "area") return !!r.nome && nomeDeLugar(r.nome) === nomeDeLugar(naCidade ? naCidade.lugar : primeira);
     return !!r.rua && ruaDigitadaEm(r.rua, primeira);
-  });
-  const numero = numeroDoTexto(termo);
-  const r = lista.find(x => numero && numeroDaPorta(x.numero) === numero) || lista[0];
-  return r ? { lat: r.lat, lng: r.lng, exato: !!numero && numeroDaPorta(r.numero) === numero, approximate: false, daTomTom: true } : null;
+  };
+  const lugares = areas.filter(vale);
+  const lista = lugares.length ? lugares : outros.filter(vale);
+  const daPorta = numero ? lista.find(x => numeroDaPorta(x.numero) === numero) : null;
+  const e = escolherPeloGuia(lista);
+  const r = daPorta || (e && e.escolhido);
+  return r ? { lat: r.lat, lng: r.lng, exato: !!daPorta, approximate: false, daTomTom: true,
+    outro: !naCidade && !comUf && !daPorta && e ? e.outro : "" } : null;
 }
 // O cadastro: a rua e o número na cidade digitada.
 async function enderecoNaTomTom(f) {
@@ -23143,7 +23209,7 @@ function renderSearchPage(results, activeFilters, topBadge) {
              busca"): a mesma caixa da página inicial (desfaz a compacta da 270). */ ""}
         ${renderSearchCard()}
         ${state.searchStatus === "error" ? `<div class="status-line status-error">${icon('warning',13)} ${esc(state.errorMsg)}</div>` : ""}
-        ${state.origin && state.searchStatus === "done" && (state.origin.approximate || semAcento(String(state.cep || "").trim().toLowerCase()) !== semAcento(`${state.origin.bairro}, ${state.origin.cidade}`.toLowerCase())) ? `<div class="status-line status-info">${icon('pin',13)} A partir de ${esc(state.origin.bairro)}, ${esc(state.origin.cidade)}${state.origin.approximate ? " (localização aproximada)" : ""}</div>` : ""}
+        ${state.origin && state.searchStatus === "done" && (state.origin.outro || state.origin.approximate || semAcento(String(state.cep || "").trim().toLowerCase()) !== semAcento(`${state.origin.bairro}, ${state.origin.cidade}`.toLowerCase())) ? `<div class="status-line status-info">${icon('pin',13)} <span>A partir de ${esc(state.origin.bairro)}, ${esc(state.origin.cidade)}${state.origin.approximate ? " (localização aproximada)" : ""}${/* Regra 367: a cidade com o mesmo nome, a um toque. */ state.origin.outro ? `. <button type="button" class="inline-link" id="buscar-outro-lugar" data-termo="${esc(state.origin.outro)}">Procurar em ${esc(state.origin.outro)}</button>` : ""}</span></div>` : ""}
         ${state.bairroDaPagina && state.searchStatus === "done" ? `<div class="status-line status-info">${icon('pin',13)} Todas as academias de ${esc(termoDaRegiao(state.bairroDaPagina))}. <a href="${caminhoDaRegiao({ cidade: state.bairroDaPagina.cidade })}" class="inline-link" data-regiao-link data-cidade="${esc(state.bairroDaPagina.cidade)}">Ver as de ${esc(state.bairroDaPagina.cidade)}</a></div>` : ""}
         ${state.cidadeDaPagina && state.searchStatus === "done" ? `<div class="status-line status-info">${icon('pin',13)} Todas as academias de ${esc(state.cidadeDaPagina)}. Para ver as mais perto, digite o bairro, o endereço ou o CEP.</div>` : ""}
         ${perguntaViagem()}
@@ -33237,6 +33303,16 @@ function attachEvents() {
     doSearch().then(() => window.scrollTo(0, 0));
   };
 
+  // Regra 367: "Procurar em Moema - MG" busca o outro lugar com o mesmo nome.
+  const outroLugar = document.getElementById("buscar-outro-lugar");
+  if (outroLugar) outroLugar.onclick = () => {
+    state.cep = outroLugar.dataset.termo || "";
+    if (!state.cep) return;
+    state.page = "search";
+    syncUrl(true);
+    doSearch().then(() => window.scrollTo(0, 0));
+  };
+
   const locateBtn = document.getElementById("locate-btn");
   if (locateBtn) locateBtn.onclick = () => { state.page = "search"; syncUrl(true); useMyLocation(); };
 
@@ -34932,11 +35008,16 @@ async function doSearch(opcoes = {}) {
       geo = await geocodeCep(termo, true);
     } else {
       // Aceita endereço OU ponto de referência ("Escola Adventista", "Shopping Morumbi").
+      // "Moema - MG" vai ao OpenStreetMap como "Moema, MG" (regra 367).
+      const comUf = ufDoTermo(termo);
+      const textoBusca = comUf && !cidadeDoTermo(termo) ? `${comUf.resto}, ${comUf.uf}` : termo;
       const tentativas = [
-        `${termo}, Brasil`,
-        termo,
-        state.origin && state.origin.cidade ? `${termo}, ${state.origin.cidade}, Brasil` : null,
+        `${textoBusca}, Brasil`,
+        textoBusca,
+        !comUf && state.origin && state.origin.cidade ? `${termo}, ${state.origin.cidade}, Brasil` : null,
       ].filter(Boolean);
+      const primeiraParte = (comUf ? comUf.resto : termo).split(",")[0].trim();
+      const doGuia = !/\d/.test(termo) && !comecaComTipoDeRua(primeiraParte) && !cidadeDoTermo(termo) ? { nome: primeiraParte, uf: comUf ? comUf.uf : "" } : null;
 
       // "Bairro, cidade": primeiro, só o que fica na cidade digitada.
       const naCidade = cidadeDoTermo(termo);
@@ -34949,7 +35030,7 @@ async function doSearch(opcoes = {}) {
         if (!result) { try { result = await geocodeNaCidade(naCidade.lugar, naCidade.cidade); } catch (e) { /* segue como antes */ } }
       }
       for (const q of result ? [] : tentativas) {
-        try { result = await geocodeAddress(q); break; } catch (e) { /* tenta a próxima */ }
+        try { result = await geocodeAddress(q, undefined, null, doGuia); break; } catch (e) { /* tenta a próxima */ }
       }
       if (!result) throw new Error("Não achei esse endereço ou local. Tente incluir o bairro e a cidade.");
 

@@ -480,6 +480,23 @@ sozinho vira "-", "Sob consulta"), numa linha
 
 ## 9. Estado atual e pendências (02/12/2026, troca de chat)
 
+**17/12, troca de chat (vale antes do resto desta seção).** O PR #20 ("Mais quadras em SP, aba Planos, ficha sem seção
+vazia e horários conferidos", branch `claude/relaxed-lovelace-9ixc0t`) está aberto e aguarda o "pode subir". Até ele
+entrar, o chat novo começa a própria branch a partir dessa (`git checkout -B <branch>
+origin/claude/relaxed-lovelace-9ixc0t`), para não brigar com este arquivo nem com o `index.html`, e acompanha o #20. Os
+dois lembretes (Reel "5 motivos" e Pesquisa do Google em 22/12) passam para o chat novo. Ofertas sem resposta do Breno
+(nada sem o "sim"): (1) a devolução integral encerrar o Premium na hora (o estorno da seção 9 abaixo); (2) a lista de links
+de WhatsApp, com o texto pronto, para as academias sem horário; (3) a mensagem de venda para as academias com as visitas e
+os cliques de cada uma, tirados do Admin. Os arquivos do banner, das camisetas e dos folhetos não estão no repositório.
+
+**17/12, QR codes conferidos** (pergunta: "Você tem certeza que os QR Codes dos últimos designs eles funcionam?"). O QR
+que o Admin gera (`qrSvg`, nível H, com o logo no meio) foi lido por um leitor independente (jsQR) a 150, 300 e 1.200 px:
+o do site, os das 86 academias do banco real e o do Pix de teste, sem nenhuma falha. Os endereços batem com o
+`sitemap.xml` do site (85; a Arena Chickleball Tennis está pausada até 01/01/2027) e o Netlify responde 200. Para
+conferir um arquivo feito fora do Admin, ler o QR da imagem com o jsQR (`npm install jsqr` numa pasta temporária) ou com
+a câmera do celular na prova impressa. O site real abre em branco no sandbox porque a biblioteca do Supabase vem do
+unpkg.com, que a rede do ambiente não libera; não é defeito do site.
+
 **17/12, prévia sem academias inventadas** (pedido: "tire as academias fakes da prévia"). SQL
 `20261217150000_sem_academias_inventadas_na_previa`: só age com as academias de exemplo (ids `00000000-0000-4000-8000-…`,
 que o `seed.sql` recusa gravar no banco real) e com o pagamento de teste ligado; apaga tudo o que não é das 48 academias e

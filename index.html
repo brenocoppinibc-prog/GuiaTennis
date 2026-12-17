@@ -24678,7 +24678,9 @@ function htPertoConteudo(c) {
     .map(cat => ({ cat, itens: dados.itens.filter(i => i.c === cat.key) }))
     .filter(g => g.itens.length);
 
+  // Regra 372: sem nenhum lugar achado, o jogador não vê o bloco.
   if (!grupos.length) {
+    if (!isAdmin) return "";
     return `
       <p class="field-label">O que tem por perto</p>
       <p class="ht-poi-nota">Não achei restaurante, padaria nem ponto turístico cadastrado no mapa aberto a até 1,5 km daqui.</p>
@@ -26377,6 +26379,25 @@ function htCartaoContato(c) {
     </div>`;
 }
 
+// Regra 372 (17/12/2026: "na ficha qnd não tiver a informação preenchida não
+// aparecer a seção vazia"): como o perfil de empresa do Google, o Booking e o
+// Airbnb, que só mostram o que o lugar preencheu, o jogador não vê "Opções para
+// jogar" sem valor nem promoção, "Cancelamento e reposição" sem a regra (nem as
+// abas delas) e "O que tem por perto" sem nenhum lugar achado. Quem pode editar
+// (a academia com acesso completo e o admin) segue vendo as duas seções, com o
+// aviso e o "Preencher agora".
+const fichaTemOpcoes = (c) => opcoesPreco(c).length > 0 || promocoesDe(c).length > 0;
+const fichaMostraOpcoes = (c) => fichaTemOpcoes(c) || podeEditar(c);
+const fichaMostraPolitica = (c) => temPolitica(c) || podeEditar(c);
+function avisoDaSecaoVazia(c, falta) {
+  return `
+      <div class="ht-poi-carregando ht-secao-vazia">
+        ${icon('info', 24, 'var(--muted-dark)')}
+        <p>Sem ${falta}, os jogadores não veem esta seção.</p>
+        <button type="button" class="ht-poi-tentar editar-academia" data-court="${c.id}">Preencher agora</button>
+      </div>`;
+}
+
 // Cancelamento e reposição, no lugar das "Políticas" das páginas de hotel.
 function htPolitica(c) {
   const pol = politicaDe(c);
@@ -26578,11 +26599,11 @@ function htSecoesDisponiveis(c) {
     return secs;
   }
   secs.push({ id: "ht-visao", label: "Visão geral" });
-  secs.push({ id: "ht-opcoes", label: "Preços" });
+  if (fichaMostraOpcoes(c)) secs.push({ id: "ht-opcoes", label: "Preços" });
   if (temHorario(c)) secs.push({ id: "ht-horario", label: "Horário" });
   if (totalQuadras(c) || (c.amenities || []).length) secs.push({ id: "ht-comodidades", label: "Estrutura" });
   secs.push({ id: "ht-local", label: "Localização" });
-  secs.push({ id: "ht-politica", label: "Cancelamento" });
+  if (fichaMostraPolitica(c)) secs.push({ id: "ht-politica", label: "Cancelamento" });
   secs.push({ id: "avaliacoes", label: "Avaliações" });
   if (perguntasAcademia(c).length) secs.push({ id: "ht-duvidas", label: "Dúvidas" });
   return secs;
@@ -26795,12 +26816,14 @@ function renderCourtPage(c) {
                 ${htSobre(c)}
               </section>
 
+              ${fichaMostraOpcoes(c) ? `
               <section class="ht-sec" id="ht-opcoes">
                 <h3 class="sec-title">Opções para jogar</h3>
+                ${fichaTemOpcoes(c) ? `
                 ${htCaixasDaEscolha(c)}
                 ${htPromocoes(c)}
-                ${htOpcoes(c)}
-              </section>
+                ${htOpcoes(c)}` : avisoDaSecaoVazia(c, "os valores")}
+              </section>` : ""}
               ${htOferece(c)}`}
 
               ${/* Sem foto no meio da ficha (pedido de 27/10/2026: "igual na
@@ -26857,9 +26880,9 @@ function renderCourtPage(c) {
                 ${htLocalizacao(c)}
               </section>
 
-              ${ehPublica(c) ? "" : `<section class="ht-sec" id="ht-politica">
+              ${ehPublica(c) || !fichaMostraPolitica(c) ? "" : `<section class="ht-sec" id="ht-politica">
                 <h3 class="sec-title">Cancelamento e reposição</h3>
-                ${htPolitica(c)}
+                ${temPolitica(c) ? htPolitica(c) : avisoDaSecaoVazia(c, "a regra de cancelamento")}
               </section>`}
 
               <section class="ht-sec" id="avaliacoes">

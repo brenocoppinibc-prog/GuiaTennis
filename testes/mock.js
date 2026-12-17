@@ -782,6 +782,8 @@
       const ac = db.academias.find(y => y.id === a.p_academia);
       if (!ac) return erro("Academia não encontrada.", "22023");
       if (a.p_plano === "premium" && ac.plano !== "premium" && !window.__semAssinatura) return erro("O Premium começa pelo mês grátis ou pelo pagamento, em Plano.", "22023");
+      // Regra 371: com o Completo pago (Admin › Planos), ele começa pelo pagamento.
+      if (a.p_plano === "completo" && ac.plano !== "completo" && window.__planos && window.__planos.completo && window.__planos.completo.gratis_por_enquanto === false) return erro("O Completo começa pelo pagamento, em Plano.", "22023");
       const s2 = (window.__assinaturas || {})[a.p_academia];
       if (s2 && a.p_plano !== ac.plano) s2.encerrada = true;
       ac.plano = a.p_plano;
@@ -886,9 +888,31 @@
       return { data: id, error:null };
     }
     // Pagamento de teste (SQL 20261020120000): window.__pagamentoDeTeste liga.
+    // Regra 371: 'planos' (planos_config) e os preços que o admin muda em Admin › Planos (window.__planos e
+    // window.__precosDosPlanos guardam o que salvar_planos gravou).
     if (nome === "pagamento_de_teste") {
-      return { data: { ligado: !!window.__pagamentoDeTeste, precos: { completo_mensal: 49, completo_anual: 490, premium_mensal: 49, premium_anual: 490 },
-        normais: { completo_mensal: 49, completo_anual: 490, premium_mensal: 89, premium_anual: 890 } }, error:null };
+      const pr = window.__precosDosPlanos || (window.__precosDosPlanos = {
+        precos: { completo_mensal: 49, completo_anual: 490, premium_mensal: 49, premium_anual: 490 },
+        normais: { completo_mensal: 49, completo_anual: 490, premium_mensal: 89, premium_anual: 890 } });
+      return { data: { ligado: !!window.__pagamentoDeTeste, precos: { ...pr.precos }, normais: { ...pr.normais },
+        ...(window.__planos ? { planos: JSON.parse(JSON.stringify(window.__planos)) } : {}) }, error:null };
+    }
+    if (nome === "salvar_planos") {
+      if (!souAdmin()) return erro("Só o admin muda os planos.", "42501");
+      if (window.__assinaturasPagas && window.__assinaturasPagas > 0 && window.__recusarPlanos) return erro(window.__recusarPlanos, "22023");
+      for (const [k, v] of Object.entries(a.p_planos || {})) {
+        if (!(v.fotos >= 1 && v.fotos <= 5)) return erro("As fotos vão de 1 a 5.", "22023");
+        if (!(v.pessoas >= 1 && v.pessoas <= 50)) return erro("As pessoas vão de 1 a 50.", "22023");
+      }
+      for (const v of Object.values(a.p_precos || {})) {
+        if (!(v.valor >= 1 && v.valor <= 10000 && (v.normal || v.valor) >= v.valor)) return erro("O preço vai de R$ 1 a R$ 10.000, e o preço normal não fica abaixo do preço de agora.", "22023");
+      }
+      window.__planos = { ...(window.__planos || {}), ...JSON.parse(JSON.stringify(a.p_planos || {})) };
+      const pr = window.__precosDosPlanos || (window.__precosDosPlanos = { precos: { completo_mensal: 49, completo_anual: 490, premium_mensal: 49, premium_anual: 490 },
+        normais: { completo_mensal: 49, completo_anual: 490, premium_mensal: 89, premium_anual: 890 } });
+      for (const [k, v] of Object.entries(a.p_precos || {})) { pr.precos[k] = v.valor; pr.normais[k] = v.normal || v.valor; }
+      window.__salvarPlanos = (window.__salvarPlanos || 0) + 1;
+      return { data: { ligado: !!window.__pagamentoDeTeste, precos: { ...pr.precos }, normais: { ...pr.normais }, planos: JSON.parse(JSON.stringify(window.__planos)) }, error:null };
     }
     // A renovação automática (regra 314): window.__automaticas guarda as criadas.
     if (nome === "criar_cobranca_automatica") {

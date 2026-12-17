@@ -3525,7 +3525,7 @@ ok(salvar({"premium": {**cfg("premium"), "pessoas": 12}}, {"premium_mensal": {"v
    and um("select public.limite_de_pessoas('premium')") == "12",
    "dar mais (12 pessoas) e baixar o preço (R$ 45) vale mesmo com assinatura paga")
 # O Completo pago: o Completo começa pelo pagamento, e o fim do Premium leva ao Básico.
-dono_p = parceiro("Paula Dona", f"paula{sufixo}@exemplo.com", pago)
+dono_p = parceiro("Paula Dona", f"pauladona{sufixo}@exemplo.com", pago)
 salvar({"completo": {**cfg("completo"), "gratis_por_enquanto": False}}, user=adm_p, email=ADMIN)
 ok(um("select public.completo_gratis()") == "f" and um(f"select depois from public.assinaturas where academia_id = '{pago}'") == "basico",
    "desligar o Completo grátis: quem sairia do Premium para o Completo passa a ir para o Básico")
@@ -3533,13 +3533,68 @@ ok("começa pelo pagamento" in erro(f"select public.escolher_plano('{pago}', 'co
    "com o Completo pago, escolher o Completo sem pagar não vale")
 sql(f"update public.assinaturas set depois = 'completo' where academia_id = '{pago}'")
 ok(um(f"select depois from public.assinaturas where academia_id = '{pago}'") == "basico", "e o Completo não volta como destino enquanto não for grátis")
-# Volta ao de antes.
-sql(f"update public.assinaturas set encerrada_em = now() where academia_id = '{pago}'")
+# Volta ao de antes. Encerra as assinaturas pagas que o teste abriu (a do estorno fica aberta mais 1 dia
+# quando o mês seguinte tem 31 dias) para o aviso de 30 dias não barrar a volta.
+sql("update public.assinaturas set encerrada_em = now() where encerrada_em is null and academia_id::text not like '00000000-0000-4000-8000-%'")
 salvar({"basico": {"fotos": 3, "pessoas": 1, "contatos_extras": False, "cancelamento": False, "chegada": False, "fotos_do_catalogo": False, "sobre": "curto", "numeros": False},
         "completo": {"fotos": 5, "pessoas": 5, "contatos_extras": True, "cancelamento": True, "chegada": True, "fotos_do_catalogo": False, "sobre": "resumo", "numeros": False, "gratis_por_enquanto": True},
         "premium": {"fotos": 5, "pessoas": 10, "contatos_extras": True, "cancelamento": True, "chegada": True, "fotos_do_catalogo": True, "sobre": "academia", "numeros": True}}, user=adm_p, email=ADMIN)
 sql(f"update public.precos_dos_planos p set valor = x.valor, valor_normal = x.valor_normal from json_to_recordset('{precos_antes}') as x(plano text, periodo text, valor numeric, valor_normal numeric) where p.plano = x.plano and p.periodo = x.periodo")
 ok(um("select public.limite_de_pessoas('premium') || ',' || public.completo_gratis()") == "10,true", "a configuração volta à de antes")
+
+# ---- 17/12/2026: sem academias inventadas na prévia (SQL 20261217150000_sem_academias_inventadas_na_previa) ----
+print("\nSem academias inventadas na prévia")
+def limpeza(exemplo, ligado):
+    """Roda o SQL numa transação desfeita no fim e diz quais das três academias ficaram."""
+    roteiro = f"""
+begin;
+set client_min_messages = warning;
+insert into public.academias (id, name, cidade, status) values
+  ('00000000-0000-4000-8000-000000000001', 'Academia Exemplo Pinheiros', 'São Paulo', 'published') on conflict (id) do nothing;
+{'' if exemplo else "delete from public.academias where id::text like '00000000-0000-4000-8000-00000000000_';"}
+insert into public.academias (name, cidade, status) values ('Fast Tennis Mooca', 'São Paulo', 'published'), ('Academia Cadastrada no Teste', 'São Paulo', 'published');
+update public.pagamento_de_teste set ligado = {'true' if ligado else 'false'};
+\\i supabase/migrations/20261217150000_sem_academias_inventadas_na_previa.sql
+\\pset tuples_only on
+\\pset format unaligned
+select string_agg(distinct name, '|' order by name) from public.academias where name in ('Academia Exemplo Pinheiros', 'Fast Tennis Mooca', 'Academia Cadastrada no Teste');
+rollback;
+"""
+    r = subprocess.run(["psql", BANCO, "-X", "-q", "-v", "ON_ERROR_STOP=1"], input=roteiro, capture_output=True, text=True)
+    return r.returncode, (r.stdout.strip().splitlines() or [""])[-1], r.stderr
+cod, ficou, err = limpeza(True, True)
+ok(cod == 0 and ficou == "Fast Tennis Mooca", "no banco de teste (com as de exemplo e o pagamento de teste ligado), saem a de exemplo e a cadastrada no teste; a pesquisada fica — " + repr(ficou) + err[-200:])
+cod, ficou, err = limpeza(False, False)
+ok(cod == 0 and ficou == "Academia Cadastrada no Teste|Fast Tennis Mooca", "no banco real (sem as de exemplo, pagamento de teste desligado), nada sai — " + repr(ficou) + err[-200:])
+cod, ficou, err = limpeza(False, True)
+ok(cod == 0 and ficou == "Academia Cadastrada no Teste|Fast Tennis Mooca", "sem as academias de exemplo, nada sai, mesmo com o pagamento de teste ligado")
+cod, ficou, err = limpeza(True, False)
+ok(cod == 0 and "Academia Cadastrada no Teste" in ficou, "com o pagamento de teste desligado, nada sai, mesmo com as de exemplo")
+
+# ---- 17/12/2026: horários conferidos (SQL 20261217160000_horarios_conferidos) ----
+print("\nHorários conferidos")
+roteiro = """
+begin;
+set client_min_messages = warning;
+delete from public.academias where name in ('PlayTennis Ipiranga', 'EZ Tennis', 'Winner Tennis Aeroporto', 'PlayTennis Nova Ipiranga');
+insert into public.academias (name, cidade, status, source, confirmada, horario) values
+  ('PlayTennis Ipiranga', 'São Paulo', 'published', 'custom', false,
+   '{"modo": "igual", "nota": "", "semana": {"de": "07:00", "ate": "23:00", "fechado": false}, "sabado": {"de": "08:00", "ate": "18:00", "fechado": false}, "domingo": {"de": "08:00", "ate": "18:00", "fechado": false}}'),
+  ('EZ Tennis', 'São Paulo', 'published', 'custom', false,
+   '{"modo": "igual", "nota": "Editado", "semana": {"de": "08:00", "ate": "20:00", "fechado": false}}'),
+  ('Winner Tennis Aeroporto', 'São Paulo', 'published', 'custom', true, '{}'),
+  ('PlayTennis Nova Ipiranga', 'São Paulo', 'published', 'custom', false, '{}');
+\\i supabase/migrations/20261217160000_horarios_conferidos.sql
+\\pset tuples_only on
+\\pset format unaligned
+select string_agg(name || '=' || coalesce(horario->'semana'->>'de', '') || '-' || coalesce(horario->'semana'->>'ate', ''), '|' order by name)
+from public.academias where name in ('PlayTennis Ipiranga', 'EZ Tennis', 'Winner Tennis Aeroporto', 'PlayTennis Nova Ipiranga');
+rollback;
+"""
+r = subprocess.run(["psql", BANCO, "-X", "-q", "-v", "ON_ERROR_STOP=1"], input=roteiro, capture_output=True, text=True)
+ficou = (r.stdout.strip().splitlines() or [""])[-1]
+ok(r.returncode == 0 and ficou == "EZ Tennis=08:00-20:00|PlayTennis Ipiranga=07:00-22:00|PlayTennis Nova Ipiranga=07:00-22:00|Winner Tennis Aeroporto=-",
+   "o horário da pesquisa vira o conferido; o editado e o da academia com o selo ficam como estão — " + repr(ficou) + r.stderr[-200:])
 
 print(f"\n{'Tudo certo' if not falhas else str(falhas) + ' falha(s)'}")
 sys.exit(1 if falhas else 0)

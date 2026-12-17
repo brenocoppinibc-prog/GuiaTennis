@@ -17,7 +17,7 @@ para o histórico).
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR | **#13** (`ccr-a8016c21-nzusd3`), aberto em 04/12/2026: os avisos por e-mail do banco de teste pausados (não muda o site); o próximo pedido entra nele. #12 (regra 353, carrossel 5) entrou em 04/12. #11 (regras 348 a 352), #10 (347) e #9 (344 a 346) entraram em 01/12; #5 (tudo de 30/09 a 27/11) em 27/11; #6 (342) em 29/11; #7 (WhatsApp) e #8 (343) em 30/11 |
+| PR | **#20** (`claude/relaxed-lovelace-9ixc0t`), aberto em 17/12/2026: mais quadras em SP (4 academias e as 4 primeiras quadras públicas, só SQL). #19 (regras 361 a 370) entrou em 16/12; #13 a #18 antes; #5 (tudo de 30/09 a 27/11) em 27/11 |
 | Prévia do PR | https://deploy-preview-<número do PR>--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |

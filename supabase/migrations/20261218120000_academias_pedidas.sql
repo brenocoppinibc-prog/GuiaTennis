@@ -12,8 +12,13 @@
 -- Já estavam no banco de verdade (cadastradas pelo admin): PlayTennis Pompeia, Jardim das Perdizes e Morumbi, Fast
 --   Tennis Três Poderes e Vila Sonia, Tennis Lounge JK e Moema, Tennis Court (Campo Belo), VTA Villegas Tennis Academy
 --   e, em Campinas, Paulo Carvalho Tennis. A PlayTennis não tem unidade em Campinas (só SP, Rio e Brasília).
--- De fora: B Sports (a única com esse nome é academia de musculação na Água Branca), Arena Ibirapuera (beach tennis)
---   e Vila Nova Tennis (nenhuma fonte encontrada).
+-- B.Sports Tennis & Fitness (o Breno: "a b sports tem quadra de tênis sim"): Rua Dona Ana Pimentel, 272, Água Branca,
+--   no Wellhub (endereço, celular, vestiário, loja e Wi-Fi), no OpenStreetMap ("B. Sports Tennis", com o ponto) e em
+--   guias (Foursquare, EndLista). Horário de fora (o Wellhub dá o da musculação).
+-- Arena Ibirapuera (o Breno: "arena Ibirapuera tbm"): Avenida Doutor Dante Pazzanese, 421, em dois guias (São Paulo
+--   Secreto, com o telefone (11) 94147-3456, e Locais do Brasil, que cita quadras de tênis, beach tennis, padel e
+--   futevôlei); locação de quadra; Instagram @arenaibirapuera (Wellhub). Ponto pela rua no mesmo CEP.
+-- Pendente: Vila Nova Tennis (nenhuma fonte pública encontrada; aguarda o Instagram ou o link do Maps do Breno).
 
 insert into public.academias (name, address, numero, bairro, cidade, endereco, lat, lng, phone, telefone, instagram,
   site, modalidades, pisos, cobertura, quadras, amenities, catalogo, horario, source, status, plano, confirmada, tipo)
@@ -88,7 +93,17 @@ from (values
   ('Fast Tennis Campinas Taquaral', 'Rua Fernão Lopes', '1110', 'Parque Taquaral', 'Campinas', 'Rua Fernão Lopes, 1110 - Parque Taquaral, Campinas - 13087-051', -22.8712620, -47.0560230,
    '(41) 9171-5208', null, '', 'https://fasttennis.com.br/unidades/taquaral', '["aulas_proprias"]', '["saibro"]', '["descoberta"]',
    '{"saibro_coberta": 0, "saibro_descoberta": 1, "rapida_coberta": 0, "rapida_descoberta": 0}', '[]',
-   '[{"tipo": "grupo", "cobranca": "", "preco": ""}]', '{}')
+   '[{"tipo": "grupo", "cobranca": "", "preco": ""}]', '{}'),
+  ('B.Sports Tennis & Fitness', 'Rua Dona Ana Pimentel', '272', 'Água Branca', 'São Paulo',
+   'Rua Dona Ana Pimentel, 272 - Água Branca, São Paulo - 05002-040', -23.5278232, -46.6731843,
+   '(11) 94791-0006', null, '', 'https://bsports.com.br', '[]', '[]', '[]',
+   '{}', '["vestiario", "loja", "wifi"]',
+   '[]', '{}'),
+  ('Arena Ibirapuera', 'Avenida Doutor Dante Pazzanese', '421', 'Ibirapuera', 'São Paulo',
+   'Avenida Doutor Dante Pazzanese, 421 - Ibirapuera, São Paulo - 04012-180', -23.5856824, -46.6501023,
+   '(11) 94147-3456', null, '@arenaibirapuera', '', '["locacao"]', '[]', '[]',
+   '{}', '[]',
+   '[{"tipo": "locacao", "cobranca": "avulsa", "preco": ""}]', '{}')
 ) as v(name, address, numero, bairro, cidade, endereco, lat, lng, phone, telefone, instagram, site, modalidades, pisos,
   cobertura, quadras, amenities, catalogo, horario)
 where not exists (

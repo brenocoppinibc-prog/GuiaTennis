@@ -305,7 +305,7 @@ sozinho vira "-", "Sob consulta"), numa linha
   `supabase/aplicar.sh`: PR para a `main` → banco de **teste**; merge →
   banco de **verdade**. Depois, `supabase/conferir.sh` testa pela API o que
   o site lê. Resultado: Actions → "Banco de dados".
-- **Último SQL:** `20261218120000_mais_fast_tennis` (17 unidades da Fast Tennis, 3 delas em Campinas). A lista completa dos anteriores está em
+- **Último SQL:** `20261218120000_academias_pedidas` (17 Fast Tennis, 3 delas em Campinas, a B.Sports e a Arena Ibirapuera). A lista completa dos anteriores está em
   `historico/CONTEXTO-completo-ate-17-12-2026.md` (seção 5) e na própria pasta.
 - **Coluna nova que o site lê:** `grant select (coluna) … to anon,
   authenticated` (a leitura é liberada coluna por coluna) e a coluna na
@@ -432,10 +432,10 @@ sozinho vira "-", "Sob consulta"), numa linha
 ## 9. Estado atual e pendências (17/12/2026)
 
 **PR #20** aberto, verde, sem conflito; aguarda o "pode subir". A branch `claude/guiatennis-chat-novo` (a partir da
-do #20) traz o contexto compactado e o SQL `20261218120000_mais_fast_tennis` (18/12: 14 Fast Tennis novas em SP e as 3 de Campinas, pelo site
-da rede; o banco de verdade já tinha, pelo admin, as PlayTennis Pompeia, Jardim das Perdizes e Morumbi, a Fast Três
-Poderes e Vila Sonia, os Tennis Lounge, o Tennis Court e a Villegas; de fora: B Sports, Arena Ibirapuera e Vila Nova
-Tennis). Antes de um SQL de pesquisa, conferir os nomes no banco de verdade (`GET /rest/v1/academias?select=name`). PR dela
+do #20) traz o contexto compactado e o SQL `20261218120000_academias_pedidas` (18/12: 14 Fast Tennis novas em SP e as 3 de Campinas, pelo site
+da rede; a B.Sports Tennis & Fitness e a Arena Ibirapuera, que o Breno confirmou ter tênis; o banco de verdade já tinha, pelo admin, as PlayTennis Pompeia, Jardim das Perdizes e Morumbi, a Fast Três
+Poderes e Vila Sonia, os Tennis Lounge, o Tennis Court e a Villegas; pendente: a Vila Nova Tennis, sem fonte pública;
+o Breno manda o Instagram ou o Maps). Antes de um SQL de pesquisa, conferir os nomes no banco de verdade (`GET /rest/v1/academias?select=name`). PR dela
 depois do #20 entrar. Os sites da PlayTennis (dados no HTML) e da Fast (`/unidades/<slug>`, com cabeçalho de
 navegador) e o Nominatim (uma busca a cada 3 s) abrem no ambiente.
 

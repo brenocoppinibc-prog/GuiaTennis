@@ -15,10 +15,10 @@
 -- B.Sports Tennis & Fitness (o Breno: "a b sports tem quadra de tênis sim"): Rua Dona Ana Pimentel, 272, Água Branca,
 --   no Wellhub (endereço, celular, vestiário, loja e Wi-Fi), no OpenStreetMap ("B. Sports Tennis", com o ponto) e em
 --   guias (Foursquare, EndLista). Horário de fora (o Wellhub dá o da musculação).
--- Arena Ibirapuera (o Breno: "arena Ibirapuera tbm"): Avenida Doutor Dante Pazzanese, 421, em dois guias (São Paulo
---   Secreto, com o telefone (11) 94147-3456, e Locais do Brasil, que cita quadras de tênis, beach tennis, padel e
---   futevôlei); locação de quadra; Instagram @arenaibirapuera (Wellhub). Ponto pela rua no mesmo CEP.
--- Pendente: Vila Nova Tennis (nenhuma fonte pública encontrada; aguarda o Instagram ou o link do Maps do Breno).
+-- Arena Ibirapuera fica de fora por enquanto (o Breno: subir só com certeza de horário, localização e contato): os
+--   guias dão a Avenida Doutor Dante Pazzanese, 421 e o (11) 94147-3456; o Wellhub, a Av. Pedro Álvares Cabral, 1305 e
+--   o (11) 93046-3760.
+-- Vila Nova Tennis: o Breno cadastra pelo admin.
 
 insert into public.academias (name, address, numero, bairro, cidade, endereco, lat, lng, phone, telefone, instagram,
   site, modalidades, pisos, cobertura, quadras, amenities, catalogo, horario, source, status, plano, confirmada, tipo)
@@ -98,12 +98,7 @@ from (values
    'Rua Dona Ana Pimentel, 272 - Água Branca, São Paulo - 05002-040', -23.5278232, -46.6731843,
    '(11) 94791-0006', null, '', 'https://bsports.com.br', '[]', '[]', '[]',
    '{}', '["vestiario", "loja", "wifi"]',
-   '[]', '{}'),
-  ('Arena Ibirapuera', 'Avenida Doutor Dante Pazzanese', '421', 'Ibirapuera', 'São Paulo',
-   'Avenida Doutor Dante Pazzanese, 421 - Ibirapuera, São Paulo - 04012-180', -23.5856824, -46.6501023,
-   '(11) 94147-3456', null, '@arenaibirapuera', '', '["locacao"]', '[]', '[]',
-   '{}', '[]',
-   '[{"tipo": "locacao", "cobranca": "avulsa", "preco": ""}]', '{}')
+   '[]', '{}')
 ) as v(name, address, numero, bairro, cidade, endereco, lat, lng, phone, telefone, instagram, site, modalidades, pisos,
   cobertura, quadras, amenities, catalogo, horario)
 where not exists (

@@ -574,6 +574,20 @@
   .adm-linha-num strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .adm-linha-num small { color: var(--muted); font-weight: 500; margin-left: 4px; }
   .adm-barra { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  /* Aba Planos (regra 371): um cartão por plano, lado a lado no computador, como a tela de preços do Stripe. */
+  .adm-planos { display: grid; gap: 16px; margin-bottom: 16px; }
+  @media (min-width: 1100px) { .adm-planos { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .adm-planos .adm-bloco { margin: 0; }
+  .adm-plano-campo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 14px; cursor: pointer; }
+  .adm-plano-campo input[type="checkbox"] { width: 18px; height: 18px; flex: none; accent-color: var(--green); }
+  .adm-plano-campo .form-field { margin: 0; max-width: 150px; }
+  .adm-plano-campo.coluna { flex-direction: column; align-items: stretch; gap: 6px; }
+  .adm-plano-campo.coluna .form-field { max-width: none; }
+  .adm-plano-precos { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px 10px; align-items: center; font-size: 13px; }
+  .adm-plano-precos .form-field { margin: 0; }
+  .adm-plano-precos b { font-weight: 600; color: var(--muted); font-size: 12px; }
+  .adm-planos-fixos { margin: 0; padding-left: 18px; font-size: 14px; display: grid; gap: 4px; }
+  .adm-erro { color: var(--red); font-size: 13px; margin: 8px 0 0; }
   .adm-busca { margin-top: 0; flex: 1 1 240px; }
   .adm-nova { flex: 0 0 auto; padding: 10px 14px; }
   .adm-filtros { margin-top: 12px; flex-wrap: wrap; }
@@ -4302,9 +4316,9 @@ function matchesAmenityFilter(court, filterKey) {
 // Planos de presença no site. O básico é a listagem gratuita; os outros
 // dois são pagos. Guardados na coluna "plano" da tabela academias.
 const PLANO_OPTS = [
-  { key: "basico", label: "Básico", desc: "Grátis: ficha básica, 1 pessoa" },
-  { key: "completo", label: "Completo", desc: "Pago: ficha completa, 5 pessoas" },
-  { key: "premium", label: "Premium", desc: "Pago: ficha completa, 10 pessoas e os números" },
+  { key: "basico", label: "Básico", get desc() { return `Grátis: ficha básica, ${pessoasDoPlano("basico")}`; } },
+  { key: "completo", label: "Completo", get desc() { return `${completoGratis("completo") ? "Grátis por enquanto" : "Pago"}: ficha completa, ${pessoasDoPlano("completo")}${configDoPlano("completo").numeros ? " e os números" : ""}`; } },
+  { key: "premium", label: "Premium", get desc() { return `Pago: ficha completa, ${pessoasDoPlano("premium")}${configDoPlano("premium").numeros ? " e os números" : ""}`; } },
 ];
 
 // O que cada plano libera na ficha (pedido do Breno em 02/10/2026). Nome,
@@ -4318,16 +4332,41 @@ const PLANO_OPTS = [
 // só no Premium — o banco confere (SQL 20261002120000).
 // A foto de cada opção do catálogo é do Premium (pedido do Breno em
 // 27/10/2026: "podendo adicionar imagens para cada aulas no Premium").
-const LIMITES_DO_PLANO = {
-  basico: { fotos: 3, comodidades: Infinity, contatos: ["whatsapp"], cancelamento: false, chegada: false, numeros: false, fotosDoCatalogo: false, sobre: "curto" },
-  completo: { fotos: 5, comodidades: Infinity, contatos: ["whatsapp", "instagram", "site", "reserva"], cancelamento: true, chegada: true, numeros: false, fotosDoCatalogo: false, sobre: "resumo" },
-  premium: { fotos: 5, comodidades: Infinity, contatos: ["whatsapp", "instagram", "site", "reserva"], cancelamento: true, chegada: true, numeros: true, fotosDoCatalogo: true, sobre: "academia" },
+// Regra 371 (17/12/2026: "eu preciso de algum lugar para configurar os planos, preço, vantagens de cada um"): o
+// que cada plano libera vem do banco (planos_config, pela pagamento_de_teste, que o site já lê em toda visita) e
+// muda na aba Planos do admin, como os "entitlements" do Stripe: a ficha, o banco e os textos (Plano, Ajuda, chat e
+// Termos) seguem a mesma configuração. Sem o banco, valem os de antes, daqui.
+const PLANOS_PADRAO = {
+  basico: { fotos: 3, pessoas: 1, contatos_extras: false, cancelamento: false, chegada: false, fotos_do_catalogo: false, sobre: "curto", numeros: false, gratis_por_enquanto: false },
+  completo: { fotos: 5, pessoas: 5, contatos_extras: true, cancelamento: true, chegada: true, fotos_do_catalogo: false, sobre: "resumo", numeros: false, gratis_por_enquanto: true },
+  premium: { fotos: 5, pessoas: 10, contatos_extras: true, cancelamento: true, chegada: true, fotos_do_catalogo: true, sobre: "academia", numeros: true, gratis_por_enquanto: false },
 };
+const CHAVES_DOS_PLANOS = ["basico", "completo", "premium"];
+function configDoPlano(plano) {
+  const k = PLANOS_PADRAO[plano] ? plano : "basico";
+  let doBanco = null;
+  try { doBanco = ((state.precosDosPlanos || {}).planos || {})[k]; } catch { /* antes de o site carregar */ }
+  return { ...PLANOS_PADRAO[k], ...(doBanco || {}) };
+}
+function pessoasDoPlano(plano) {
+  const n = configDoPlano(plano).pessoas;
+  return `${n} ${n === 1 ? "pessoa" : "pessoas"}`;
+}
+// "no Completo e no Premium": os planos que têm a vantagem agora.
+function noPlanosQueTem(teste, nenhum = "em nenhum plano, por enquanto") {
+  const ks = CHAVES_DOS_PLANOS.filter(k => teste(configDoPlano(k)));
+  return ks.length ? listaPt(ks.map(k => "no " + nomeDoPlano(k))) : nenhum;
+}
 // O máximo de fotos de qualquer plano: o cadastro aceita até aqui, e a ficha
-// mostra o que o plano da academia libera.
+// mostra o que o plano da academia libera (a aba Planos vai de 1 a 5).
 const FOTOS_MAXIMO = 5;
 function limitesDoPlano(plano) {
-  return LIMITES_DO_PLANO[plano] || LIMITES_DO_PLANO.basico;
+  const c = configDoPlano(plano);
+  return {
+    fotos: c.fotos, comodidades: Infinity, pessoas: c.pessoas,
+    contatos: c.contatos_extras ? ["whatsapp", "instagram", "site", "reserva"] : ["whatsapp"],
+    cancelamento: !!c.cancelamento, chegada: !!c.chegada, numeros: !!c.numeros, fotosDoCatalogo: !!c.fotos_do_catalogo, sobre: c.sobre,
+  };
 }
 // A ficha como aparece no site: cortada pelo plano. O que a academia
 // guardou além disso continua no banco (c.integral) e volta se ela
@@ -4383,7 +4422,7 @@ function aplicarPlano(c) {
 // botão reservar em prioridade depois do whatsapp na visualização" ... "antes
 // do whatsapp no caso, aparecer reservar se tiver"). Sem API por enquanto.
 // O GuiaTennis não faz a reserva nem recebe o pagamento. Completo e Premium
-// (LIMITES_DO_PLANO.contatos), como o Instagram e o site. O clique conta
+// (limitesDoPlano(...).contatos), como o Instagram e o site. O clique conta
 // como contato, no canal "reserva" (SQL 20261110160000).
 const RESERVA_LINK_MAX = 300;
 const SISTEMAS_COM_AGENDA = [
@@ -5326,7 +5365,7 @@ function oQueMudaAoBaixarOPlano(id, de, para) {
   const c = state.allCourts.find(x => x.id === id) || state.pending.find(x => x.id === id) || {};
   const a = limitesDoPlano(de), b = limitesDoPlano(para);
   const muda = [];
-  if (de === "premium") muda.push("sai o selo dourado, o \"Patrocinado\" da busca e as Recomendadas da página inicial", "sai do e-mail das promoções do bairro", "os números (Desempenho) ficam trancados");
+  if (de === "premium") muda.push("sai o selo dourado, o \"Patrocinado\" da busca e as Recomendadas da página inicial", "sai do e-mail das promoções do bairro");
   if (para === "basico" && de !== "basico") muda.push("as promoções saem da ficha e da busca, e ela não publica outras");
   if (b.comodidades < a.comodidades) muda.push(`a ficha mostra só ${b.comodidades} comodidades`);
   if (b.fotos < a.fotos) muda.push(`a ficha mostra só ${b.fotos} fotos`);
@@ -5334,6 +5373,7 @@ function oQueMudaAoBaixarOPlano(id, de, para) {
   if (a.cancelamento && !b.cancelamento) muda.push("o cancelamento sai da ficha");
   if (a.chegada && !b.chegada) muda.push("como chegar sai da ficha");
   if (a.fotosDoCatalogo && !b.fotosDoCatalogo) muda.push("as fotos do catálogo de aulas e locação saem da ficha");
+  if (a.numeros && !b.numeros) muda.push("os números (Desempenho) ficam trancados");
   if (a.sobre !== b.sobre) muda.push(b.sobre === "resumo" ? "o texto de vocês em \"Sobre a academia\" dá lugar ao resumo que o site faz" : "\"Sobre a academia\" fica com o resumo curto que o site faz");
   const pessoas = planoPorChave(para).pessoas;
   muda.push(`até ${pessoas} ${plural(pessoas, "pessoa", "pessoas")} com acesso (quem passar do limite, o responsável principal precisa tirar)`);
@@ -8510,7 +8550,7 @@ function render() {
     ${state.showAdminPanel ? renderAdminPanel(pending) : ""}
     ${state.showStatsPanel ? renderStatsPanel() : ""}
     ${state.showPercursos && isAdmin ? renderPercursosPanel() : ""}
-    ${state.showTerms ? renderLegalSheet("Termos de Uso", TERMS_HTML, "terms-close") : ""}
+    ${state.showTerms ? renderLegalSheet("Termos de Uso", termosDeUso(), "terms-close") : ""}
     ${state.showPrivacy ? renderLegalSheet("Política de Privacidade", PRIVACY_HTML, "privacy-close") : ""}
     ${state.showContato ? renderContatoSheet() : ""}
     ${state.sugerirLugar ? renderSugerirLugar() : ""}
@@ -12524,71 +12564,81 @@ const PC_MENU_LOGADO = [
 ];
 
 // O que cada plano libera. Tudo o que aparece na busca é igual para todos.
-const PC_RECURSOS = [
-  { t: "Nome, endereço, quadras e os tipos de quadra", p: ["basico", "completo", "premium"] },
-  { t: "Modalidade, preço e horário", p: ["basico", "completo", "premium"] },
-  { t: "O jogador chama direto no seu WhatsApp, sem comissão", p: ["basico", "completo", "premium"] },
-  { t: "Responder às avaliações", p: ["basico", "completo", "premium"] },
-  { t: "QR code da ficha para a recepção", p: ["basico", "completo", "premium"] },
-  // grupo: a mesma coisa em versões (pedido de 15/10/2026: "se um plano tem
-  // algo melhor, não deixar o pior desmarcado"): o plano que tem a maior
-  // não mostra a menor.
-  { t: "Todas as comodidades na ficha", p: ["basico", "completo", "premium"] },
-  { t: "Até 3 fotos na ficha", p: ["basico"], grupo: "ficha" },
-  { t: "Até 5 fotos na ficha", p: ["completo", "premium"], grupo: "ficha" },
-  { t: "Instagram e site na ficha, além do WhatsApp", p: ["completo", "premium"] },
-  { t: "Botão \"Reservar online\" na ficha, com o sistema de reservas de vocês", p: ["completo", "premium"] },
-  { t: "Regra de cancelamento e reposição", p: ["completo", "premium"] },
-  { t: "Como chegar: fachada, entrada e onde estacionar", p: ["completo", "premium"] },
-  // Pedido de 27/10/2026 (regra 162).
-  { t: "Uma foto para cada aula e locação do catálogo", p: ["premium"] },
-  // Regra 204 (04/11/2026): o "Sobre a academia" por plano.
-  { t: "\"Sobre a academia\" com o resumo do que dizem as avaliações", p: ["completo", "premium"], grupo: "sobre" },
-  { t: "\"Sobre a academia\" escrito por vocês", p: ["premium"], grupo: "sobre" },
-  // Pedido de 08/10/2026 (regra 71): selo dourado e topo da busca.
-  { t: "Selo Premium dourado ao lado do nome", p: ["premium"], selo: true },
-  { t: "No topo da busca da região, marcada como \"Patrocinado\"", p: ["premium"] },
-  // Pedido de 14/10/2026 (regra 101).
-  // Pedido de 15/10/2026: o Completo também entra, pela ficha mais completa.
-  { t: "Entre as \"Academias recomendadas\" da página inicial, quanto mais completa a ficha", p: ["completo", "premium"], grupo: "recomendadas" },
-  { t: "Primeiro entre as recomendadas, marcada como \"Patrocinado\"", p: ["premium"], grupo: "recomendadas" },
-  // Pedido de 08/10/2026: as promoções saíram do "Em breve". Desde
-  // 22/10/2026 (regra 147), pagas por semana, também no Completo, e o
-  // leilão é só do Premium.
-  { t: "Promoções na ficha e na busca, em pacotes por dia", p: ["completo", "premium"], grupo: "promocao" },
-  { t: "Promoções na ficha e na busca, com 15% a menos em todos os pacotes", p: ["premium"], grupo: "promocao" },
-  // Regra 116 (18/10/2026): o leilão das promoções no e-mail do GuiaTennis
-  // do bairro, duas por semana (antes, por envio).
-  { t: "E-mail das promoções do bairro", p: ["premium"] },
-  // Regra 196 (02/11/2026): o Completo vê quantos chamaram a academia.
-  { t: "Quantos chamaram vocês nos últimos 30 dias", p: ["completo", "premium"] },
-  { t: "Visitas, contatos e o dia a dia da ficha", p: ["premium"], numeros: true },
-  { t: "De onde vieram (Instagram, Google…), o aparelho e os canais", p: ["premium"], numeros: true },
-  { t: "Bairros de quem procurou e comparação com a cidade", p: ["premium"], numeros: true },
-  { t: "Histórico completo, desde o começo", p: ["premium"], numeros: true },
-  // Resumo do mês por e-mail para todos, com os números do plano; o
-  // relatório completo é do Premium (09/10/2026, regra 87; antes, só o
-  // Premium recebia). Sem caixa de "quero receber": desliga no Perfil.
-  { t: "Resumo do mês por e-mail: acessos e avaliações", p: ["basico", "completo", "premium"], grupo: "resumo" },
-  { t: "Relatório completo do mês por e-mail: quem chamou e de onde vieram", p: ["premium"], grupo: "resumo" },
-];
+function pcRecursos() {
+  const todos = CHAVES_DOS_PLANOS;
+  const cfg = Object.fromEntries(todos.map(k => [k, configDoPlano(k)]));
+  const com = (teste) => todos.filter(k => teste(cfg[k]));
+  const fotos = [...new Set(todos.map(k => cfg[k].fotos))].sort((a, b) => a - b)
+    .map(n => ({ t: n === 1 ? "1 foto na ficha" : `Até ${n} fotos na ficha`, p: com(c => c.fotos === n), grupo: "ficha" }));
+  return [
+    { t: "Nome, endereço, quadras e os tipos de quadra", p: todos },
+    { t: "Modalidade, preço e horário", p: todos },
+    { t: "O jogador chama direto no seu WhatsApp, sem comissão", p: todos },
+    { t: "Responder às avaliações", p: todos },
+    { t: "QR code da ficha para a recepção", p: todos },
+    // grupo: a mesma coisa em versões (pedido de 15/10/2026: "se um plano tem
+    // algo melhor, não deixar o pior desmarcado"): o plano que tem a maior
+    // não mostra a menor.
+    { t: "Todas as comodidades na ficha", p: todos },
+    // Regra 371: as fotos, os contatos, o cancelamento, o "Como chegar", as fotos do catálogo, o "Sobre" e os
+    // números saem da configuração (aba Planos do admin).
+    ...fotos,
+    { t: "Instagram e site na ficha, além do WhatsApp", p: com(c => c.contatos_extras) },
+    { t: "Botão \"Reservar online\" na ficha, com o sistema de reservas de vocês", p: com(c => c.contatos_extras) },
+    { t: "Regra de cancelamento e reposição", p: com(c => c.cancelamento) },
+    { t: "Como chegar: fachada, entrada e onde estacionar", p: com(c => c.chegada) },
+    // Pedido de 27/10/2026 (regra 162).
+    { t: "Uma foto para cada aula e locação do catálogo", p: com(c => c.fotos_do_catalogo) },
+    // Regra 204 (04/11/2026): o "Sobre a academia" por plano.
+    { t: "\"Sobre a academia\" com o resumo do que dizem as avaliações", p: com(c => c.sobre !== "curto"), grupo: "sobre" },
+    { t: "\"Sobre a academia\" escrito por vocês", p: com(c => c.sobre === "academia"), grupo: "sobre" },
+    // Pedido de 08/10/2026 (regra 71): selo dourado e topo da busca.
+    { t: "Selo Premium dourado ao lado do nome", p: ["premium"], selo: true },
+    { t: "No topo da busca da região, marcada como \"Patrocinado\"", p: ["premium"] },
+    // Pedido de 14/10/2026 (regra 101).
+    // Pedido de 15/10/2026: o Completo também entra, pela ficha mais completa.
+    { t: "Entre as \"Academias recomendadas\" da página inicial, quanto mais completa a ficha", p: ["completo", "premium"], grupo: "recomendadas" },
+    { t: "Primeiro entre as recomendadas, marcada como \"Patrocinado\"", p: ["premium"], grupo: "recomendadas" },
+    // Pedido de 08/10/2026: as promoções saíram do "Em breve". Desde
+    // 22/10/2026 (regra 147), pagas por semana, também no Completo, e o
+    // leilão é só do Premium.
+    { t: "Promoções na ficha e na busca, em pacotes por dia", p: ["completo", "premium"], grupo: "promocao" },
+    { t: "Promoções na ficha e na busca, com 15% a menos em todos os pacotes", p: ["premium"], grupo: "promocao" },
+    // Regra 116 (18/10/2026): o leilão das promoções no e-mail do GuiaTennis
+    // do bairro, duas por semana (antes, por envio).
+    { t: "E-mail das promoções do bairro", p: ["premium"] },
+    // Regra 196 (02/11/2026): o Completo vê quantos chamaram a academia.
+    { t: "Quantos chamaram vocês nos últimos 30 dias", p: ["completo", "premium"] },
+    { t: "Visitas, contatos e o dia a dia da ficha", p: com(c => c.numeros), numeros: true },
+    { t: "De onde vieram (Instagram, Google…), o aparelho e os canais", p: com(c => c.numeros), numeros: true },
+    { t: "Bairros de quem procurou e comparação com a cidade", p: com(c => c.numeros), numeros: true },
+    { t: "Histórico completo, desde o começo", p: com(c => c.numeros), numeros: true },
+    // Resumo do mês por e-mail para todos, com os números do plano; o
+    // relatório completo é do Premium (09/10/2026, regra 87; antes, só o
+    // Premium recebia). Sem caixa de "quero receber": desliga no Perfil.
+    { t: "Resumo do mês por e-mail: acessos e avaliações", p: todos, grupo: "resumo" },
+    { t: "Relatório completo do mês por e-mail: quem chamou e de onde vieram", p: ["premium"], grupo: "resumo" },
+  ].filter(r => r.p.length);
+}
 // O que o plano tem vem em cima e o que não tem, embaixo (pedido de
 // 15/10/2026: "deixe tudo quando tiver no plano, em cima, abaixo o que não
 // tem"), como as tabelas de planos da Shopify e do Booking. Do mesmo grupo,
 // fica só a maior versão que o plano tem.
 function recursosDoPlano(plano) {
   const tem = (r) => r.p.includes(plano);
-  const visiveis = PC_RECURSOS.filter((r, i) => !r.grupo || !PC_RECURSOS.some((x, j) => j > i && x.grupo === r.grupo && tem(x)));
+  const recursos = pcRecursos();
+  const visiveis = recursos.filter((r, i) => !r.grupo || !recursos.some((x, j) => j > i && x.grupo === r.grupo && tem(x)));
   return [...visiveis.filter(tem), ...visiveis.filter(r => !tem(r))];
 }
 // "pessoas": quantos e-mails entram na mesma academia — o banco confere
 // (limite_de_pessoas, SQL 20261002120000).
 const PC_PLANOS = [
-  { key: "basico", nome: "Básico", preco: "Grátis", pessoas: 1, resumo: "Para aparecer na busca e receber jogadores." },
+  { key: "basico", nome: "Básico", preco: "Grátis", get pessoas() { return configDoPlano("basico").pessoas; }, resumo: "Para aparecer na busca e receber jogadores." },
   // Por enquanto todos são grátis (pedido de 19/10/2026: "ainda não sei,
   // vamos deixar gratuito"); o responsável principal escolhe em Plano.
-  { key: "completo", nome: "Completo", preco: "Grátis por enquanto", pessoas: 5, resumo: "Para ter a ficha completa e a equipe junto." },
-  { key: "premium", nome: "Premium", preco: "Por assinatura", pessoas: 10, resumo: "Para aparecer primeiro, divulgar promoções e ver os números." },
+  // Regra 371: as pessoas e o "grátis por enquanto" vêm da aba Planos do admin.
+  { key: "completo", nome: "Completo", get preco() { return completoGratis("completo") ? "Grátis por enquanto" : "Por assinatura"; }, get pessoas() { return configDoPlano("completo").pessoas; }, resumo: "Para ter a ficha completa e a equipe junto." },
+  { key: "premium", nome: "Premium", preco: "Por assinatura", get pessoas() { return configDoPlano("premium").pessoas; }, resumo: "Para aparecer primeiro, divulgar promoções e ver os números." },
 ];
 const PC_ITENS_FICHA = ["Endereço", "WhatsApp", "Instagram", "Horário", "Modalidades e formatos", "Preço", "Fotos das opções", "Cancelamento", "Quadras", "Comodidades", "Como chegar", "Fotos", "Apresentação"];
 // 27/11/2026 ("o tudo preenchido não está funcionando 100%"): "Como funciona o estacionamento" não é um item da
@@ -12622,7 +12672,7 @@ function perguntasParceiros() {
   // Logado fora do Premium, a Ajuda não fala do leilão (23/10/2026).
   const leilao = !contaAcademia || !temAcademia() || (minhaAcademia() || {}).plano === "premium";
   return [
-    { q: "Quanto custa estar no GuiaTennis?", a: "No plano Básico é grátis: a academia aparece na busca com todas as comodidades, recebe contato no WhatsApp, edita a ficha e responde às avaliações. O Completo mostra a ficha inteira (5 fotos, Instagram, site, cancelamento e como chegar) para até 5 pessoas da equipe, mostra quantos jogadores chamaram a academia nos últimos 30 dias e entra entre as \"Academias recomendadas\" da página inicial, quanto mais completa a ficha. O Premium ganha o selo dourado, aparece no topo da busca da região, marcado como \"Patrocinado\", e entre as \"Academias recomendadas\" da página inicial, e mostra os números da ficha: visitas, contatos, de onde vêm os jogadores e a comparação com a região. O Completo está grátis por tempo limitado, e o Premium custa R$ 49 por mês no lançamento (preço regular: R$ 89), com o 1º mês grátis e sem fidelidade." },
+    { q: "Quanto custa estar no GuiaTennis?", a: "No plano Básico é grátis: a academia aparece na busca com todas as comodidades, recebe contato no WhatsApp, edita a ficha e responde às avaliações. O Completo mostra " + fichaDoPlanoNoTexto("completo") + " para até " + configDoPlano("completo").pessoas + " pessoas da equipe, mostra quantos jogadores chamaram a academia nos últimos 30 dias e entra entre as \"Academias recomendadas\" da página inicial, quanto mais completa a ficha. O Premium ganha o selo dourado, aparece no topo da busca da região, marcado como \"Patrocinado\", e entre as \"Academias recomendadas\" da página inicial" + (configDoPlano("premium").numeros ? ", e mostra os números da ficha: visitas, contatos, de onde vêm os jogadores e a comparação com a região" : "") + ". " + completoNoTexto() + ", e o Premium custa " + precoMensalNoTexto("premium") + ", com o 1º mês grátis e sem fidelidade." },
     { q: "Minha academia já aparece no Guia. Como assumo a ficha?", a: "Em Cadastrar, comece pelo seu e-mail e crie a sua conta. Depois procure a academia, marque a declaração e toque em \"Administrar esta academia\": com o e-mail confirmado, a ficha passa a ser sua na hora, e o GuiaTennis confere depois. Se a academia já tiver um responsável no GuiaTennis Parceiros, o pedido vai para ele aceitar, ou ele pode incluir você diretamente em Acessos." },
     { q: "E se outra pessoa estiver administrando a minha academia?", a: "Peça para administrar a academia e, no cartão do pedido, toque em \"Contestar\": uma página explica a disputa passo a passo e, no fim, pede o WhatsApp da academia. O GuiaTennis manda um código de 6 números para esse número e outro para o WhatsApp da ficha, de quem administra. Os códigos mostram quem tem cada número, mas não decidem sozinhos: o GuiaTennis compara, pode pedir um documento da academia e decide." },
     { q: "Como cadastro uma academia nova?", a: "Crie a sua conta em Cadastrar e toque em \"Cadastrar academia nova\". Os seus dados de contato já vão junto. Com o seu e-mail confirmado, a academia entra no ar na hora e você já administra a ficha; o GuiaTennis confere depois." },
@@ -12630,10 +12680,10 @@ function perguntasParceiros() {
     { id: "whatsapp", q: "Por que o WhatsApp novo não aparece na ficha?", a: "Para garantir que o número é da academia, o WhatsApp que vocês escrevem na ficha só aparece depois do código de 6 números mandado a ele: em Atualizações, toque em \"Digitar o código\". O código chega pela conta do GuiaTennis no WhatsApp (ou é mandado pelo GuiaTennis em até 1 dia útil) e vale 72 horas. Digitado o código, o número já aparece na ficha, com o aviso \"WhatsApp em confirmação pelo GuiaTennis\", e o GuiaTennis confere se ele é da academia em até 1 dia útil: o código mostra que vocês têm o número, a conferência, que ele é da academia. Confirmado, o aviso sai; se não, volta o número de antes." },
     { q: "Um jogador informou um problema na ficha. E agora?", a: "Quem tem conta no GuiaTennis pode informar que algo está errado na ficha (o WhatsApp, o endereço, o preço, o horário, ou que a academia fechou). Vocês veem o que foi informado em Atualizações, sem saber quem informou. Confira e salve a ficha: salvar, mesmo sem mudar nada, mostra que está tudo certo. Se duas contas disserem que o WhatsApp não é da academia, o botão do WhatsApp sai da ficha até o GuiaTennis conferir, em até 1 dia útil." },
     { q: "Tenho mais de uma academia. Preciso de outra conta?", a: "Não. A mesma conta administra todas as academias pelas quais você responde, em qualquer plano, até no Básico. Em Suas academias (ou no nome da academia, no topo do GuiaTennis Parceiros), toque em \"Adicionar outra academia\". Cada academia é confirmada do mesmo jeito que a primeira, e dá para pedir uma enquanto outra ainda está em análise. Cada uma tem o próprio plano, as próprias pessoas e os próprios números." },
-    { q: "Com duas academias, pago um plano só?", a: "Cada academia tem o próprio plano (por enquanto, todos são grátis). A academia que entra na conta começa no Básico, grátis, e você escolhe o plano de cada uma. Por exemplo, uma no Premium e outra no Básico. Mudar o plano de uma não muda o das outras." },
-    { q: "Posso dar acesso a mais pessoas da academia?", a: "Pode. Em Acessos, o responsável principal adiciona pessoas pelo e-mail: só 1 no Básico, até 5 no Completo e até 10 no Premium. Embaixo de cada pessoa, ele escolhe o que ela pode fazer: Editar a ficha, Responder avaliações, Promoções e leilão e Pagamentos (quem entra começa com as três primeiras). Em \"Tornar responsável principal\", a pessoa passa a poder tudo, como ele; só o GuiaTennis tira um responsável principal, ou ele mesmo deixa de ser, se houver outro." },
+    { q: "Com duas academias, pago um plano só?", a: "Cada academia tem o próprio plano. A academia que entra na conta começa no Básico, grátis, e você escolhe o plano de cada uma. Por exemplo, uma no Premium e outra no Básico. Mudar o plano de uma não muda o das outras." },
+    { q: "Posso dar acesso a mais pessoas da academia?", a: "Pode. Em Acessos, o responsável principal adiciona pessoas pelo e-mail: " + pessoasPorPlanoNoTexto("só 1") + ". Embaixo de cada pessoa, ele escolhe o que ela pode fazer: Editar a ficha, Responder avaliações, Promoções e leilão e Pagamentos (quem entra começa com as três primeiras). Em \"Tornar responsável principal\", a pessoa passa a poder tudo, como ele; só o GuiaTennis tira um responsável principal, ou ele mesmo deixa de ser, se houver outro." },
     { q: "Quem vê os pagamentos da academia?", a: "Em Pagamentos ficam os créditos de promoções, a compra e cada compra, com quem comprou. Vê e compra quem é responsável principal e quem da equipe tem a função Pagamentos. A cada compra paga, os responsáveis principais recebem um e-mail com quem comprou, o que foi e o valor." },
-    { id: "reserva-online", q: "Como mostro a reserva online na ficha?", a: "Em Minha ficha › Editar a ficha, na parte Contato, cole o link do sistema de reservas que vocês já usam. No Completo e no Premium, a ficha ganha o botão \"Reservar online\": com " + listaPt(SISTEMAS_COM_AGENDA.map(x => x.nome)) + ", a agenda abre dentro do GuiaTennis; com os outros sistemas, o botão abre a página de reserva em outra aba. O GuiaTennis não faz a reserva, não recebe o pagamento e não cobra comissão: tudo continua no sistema de vocês. Os cliques em \"Reservar online\" entram nos contatos do Desempenho." },
+    { id: "reserva-online", q: "Como mostro a reserva online na ficha?", a: "Em Minha ficha › Editar a ficha, na parte Contato, cole o link do sistema de reservas que vocês já usam. " + primeiraMaiuscula(noPlanosQueTem(c => c.contatos_extras)) + ", a ficha ganha o botão \"Reservar online\": com " + listaPt(SISTEMAS_COM_AGENDA.map(x => x.nome)) + ", a agenda abre dentro do GuiaTennis; com os outros sistemas, o botão abre a página de reserva em outra aba. O GuiaTennis não faz a reserva, não recebe o pagamento e não cobra comissão: tudo continua no sistema de vocês. Os cliques em \"Reservar online\" entram nos contatos do Desempenho." },
     { id: "nota-do-guia", q: "Como mando feedback ao GuiaTennis?", a: "Na aba Feedback do Parceiros (ou no cartão do Painel): uma nota de 1 a 5, o que mais ajuda ou o que faltou e um comentário, se quiser. O GuiaTennis responde cada feedback por e-mail e avisa quando o que vocês pediram entrar no ar; o feedback e a resposta ficam na aba Feedback, com \"Editar avaliação\". Com nota baixa, dá para pedir que o GuiaTennis fale com vocês. Por enquanto, a nota e os comentários não aparecem no site; o comentário só é usado na divulgação do GuiaTennis se vocês autorizarem, numa caixa opcional ao enviar, e dá para tirar a autorização em \"Editar avaliação\"." },
     // Regra 251: o chat também recebe erros e sugestões.
     { id: "relatos", q: "Encontrei um erro ou tenho uma sugestão. Como aviso?", a: "Pelo chat de ajuda: toque em \"Informar um erro\" ou \"Dar uma sugestão\" e conte com as suas palavras. Na aba Feedback, em \"Erros e sugestões\", vocês acompanham a situação de cada um (Recebido, Em correção, Corrigido) e recebem um e-mail a cada novidade. O GuiaTennis também pode responder por ali, na própria conversa." },
@@ -12645,10 +12695,10 @@ function perguntasParceiros() {
     ...(leilao ? [{ id: "promocoes-email", q: "Como funciona o e-mail das promoções no Premium?", a: "Duas vezes por semana, o GuiaTennis manda aos jogadores de cada bairro que pediram promoções um e-mail com a promoção de uma academia do bairro, marcada como patrocinada. Não há lance separado: no Premium, o alcance escolhido em Promover concorre sozinho. Ganham as duas maiores notas, que são o alcance da semana vezes a qualidade da ficha (fotos, avaliações e uma promoção bem explicada); a 1ª sai na terça e a 2ª na sexta, às 10h, e quem ganha paga só o necessário para passar a seguinte, tirado do próprio alcance. Em Promoções, cada promoção mostra para quantos jogadores o e-mail chegou." }] : []),
     { id: "numeros", q: "Como são contados os números do GuiaTennis?", a: NOTA_DOS_NUMEROS },
     { id: "desempenho", q: "O que aparece em Desempenho?", a: "Quantas pessoas abriram a ficha e quantas chamaram vocês. Conforme o plano, também o dia a dia, de onde vieram, o aparelho e os bairros de quem procurou. São contagens: ninguém é identificado. No começo de cada mês, chega por e-mail o resumo do mês anterior (acessos e avaliações; no Premium, também quem chamou e de onde vieram)." },
-    { q: "Como mudo de plano?", a: "Em Plano, o responsável principal escolhe o plano e ele muda na hora, sem mexer na ficha. O Completo está grátis por tempo limitado (preço regular: R$ 49 por mês; avisamos com 30 dias de antecedência antes de cobrar). Quem administra a academia recebe um e-mail com o que muda." },
-    { q: "Como funciona o mês grátis do Premium?", a: "Em Plano, \"Experimentar 1 mês grátis\" liga o Premium na hora, sem cartão e sem cobrança, uma vez por academia. Cinco dias antes do fim, o responsável principal recebe um e-mail. Para continuar, ligue a renovação automática ou pague o próximo mês em Plano (no lançamento, R$ 49 por mês, ou R$ 490 por ano, com 5% de desconto no Pix); sem pagamento, a academia passa sozinha para o Completo, e nada é cobrado." },
+    { q: "Como mudo de plano?", a: "Em Plano, o responsável principal escolhe o plano e ele muda na hora, sem mexer na ficha. " + (completoGratis("completo") ? `O Completo está grátis por tempo limitado (preço regular: R$ ${valorNormalDoPlano("completo", "mensal")} por mês; avisamos com 30 dias de antecedência antes de cobrar).` : `O Completo custa ${precoMensalNoTexto("completo")} e começa pelo pagamento, em Plano.`) + " Quem administra a academia recebe um e-mail com o que muda." },
+    { q: "Como funciona o mês grátis do Premium?", a: "Em Plano, \"Experimentar 1 mês grátis\" liga o Premium na hora, sem cartão e sem cobrança, uma vez por academia. Cinco dias antes do fim, o responsável principal recebe um e-mail. Para continuar, ligue a renovação automática ou pague o próximo mês em Plano (" + precosDoPlanoNoTexto("premium") + ", com 5% de desconto no Pix); sem pagamento, a academia passa sozinha para o " + nomeDoPlano(planoDepoisDoPremium()) + ", e nada é cobrado." },
     { q: "Como funciona a renovação automática?", a: "Em Plano, o responsável principal liga a renovação no cartão de crédito, no formulário seguro do Mercado Pago: o valor do plano é cobrado automaticamente no fim de cada mês (ou ano), e o plano continua ativo sem que vocês precisem fazer nada, como numa assinatura de música ou de filmes. No mês grátis, a primeira cobrança é só no fim dele. Cinco dias antes de cada cobrança chega um e-mail com o valor e o dia, e cada pagamento aparece em Pagamentos. Se o cartão não passar, o Mercado Pago tenta de novo nos próximos dias. Para trocar o cartão, \"Trocar o cartão\", em Plano; para parar, \"Cancelar assinatura\": a renovação para na hora e o plano fica até o fim do período pago." },
-    { q: "Como cancelo o Premium?", a: "Em Plano › \"Cancelar assinatura\", o responsável principal escolhe se a academia vai para o Completo ou para o Básico. O Premium continua até o fim do período já pago (ou do mês grátis), a renovação automática para na hora, e nada mais é cobrado. Sem fidelidade: dá para voltar quando quiser." },
+    { q: "Como cancelo o Premium?", a: "Em Plano › \"Cancelar assinatura\", " + (completoGratis("completo") ? "o responsável principal escolhe se a academia vai para o Completo ou para o Básico." : "a academia vai para o Básico depois (o Completo começa pelo pagamento, em Plano).") + " O Premium continua até o fim do período já pago (ou do mês grátis), a renovação automática para na hora, e nada mais é cobrado. Sem fidelidade: dá para voltar quando quiser." },
     { q: "Como divulgo o desempenho da academia?", a: "Em Atualizações, toque em \"Criar a imagem\", em \"Divulgue seu desempenho\", e escolha o período (7 dias, 30 dias, 3 meses, 12 meses ou desde o início): a imagem mostra os acessos à ficha, os contatos (no Completo e no Premium) e a nota dos jogadores. Na mesma janela, dá para divulgar uma avaliação de 4 ou 5 estrelas ou a promoção que está valendo, em post ou em Stories e Status. No celular, \"Compartilhar\" abre o WhatsApp, o Instagram, o Facebook e os outros apps; a legenda é copiada junto." },
     { q: "Como peço reembolso?", a: "Em Pagamentos, toque em \"Pedir reembolso\" na compra e conte o motivo. O GuiaTennis analisa e responde por e-mail. Nos créditos, são devolvidos os que ainda não foram usados; no plano, até 7 dias depois do pagamento, a devolução é integral e, no anual, depois disso, voltam os meses que faltam. Aprovado, o valor volta pelo Mercado Pago, no mesmo meio de pagamento, e os créditos correspondentes saem do saldo." },
     { q: "Esqueci a senha. E agora?", a: "Na tela de entrar, digite o seu e-mail e toque em \"Esqueceu a senha?\": mandamos um código para o seu e-mail, e você cria a senha nova ali mesmo. Se você entra com o usuário que o GuiaTennis mandou (sem e-mail), fale com o GuiaTennis no WhatsApp." },
@@ -12786,19 +12836,38 @@ const PC_CAMINHOS = [
   { id: "jogadores", t: "Com os jogadores", d: "quem volta a ouvir falar de vocês" },
   { id: "gestao", t: "Na equipe e nos números", d: "quem cuida e o que se sabe" },
 ];
+// Regra 371: as dores das vantagens da aba Planos do admin ("campo") vão para cada plano de cima que melhora a
+// vantagem, com os números da configuração; as outras ("plano") são fixas.
+const FOTOS_POR_EXTENSO = ["", "Uma foto conta", "Duas fotos contam", "Três fotos contam", "Quatro fotos contam"];
 const PC_DORES = [
-  { plano: "completo", caminho: "ficha", t: "O jogador quer conhecer mais e só encontra o WhatsApp", s: "o Instagram e o site aparecem na ficha" },
-  { plano: "completo", caminho: "ficha", t: "A dúvida do cancelamento trava a primeira aula", s: "a regra de cancelamento e reposição aparece antes do contato" },
-  { plano: "completo", caminho: "ficha", t: "Na primeira visita, o jogador se perde na chegada", s: "a ficha mostra a fachada, a entrada e onde estacionar" },
-  { plano: "completo", caminho: "ficha", t: "Três fotos contam pouco da estrutura", s: "até 5 fotos na ficha" },
+  { campo: "contatos_extras", caminho: "ficha", t: "O jogador quer conhecer mais e só encontra o WhatsApp", s: "o Instagram e o site aparecem na ficha" },
+  { campo: "cancelamento", caminho: "ficha", t: "A dúvida do cancelamento trava a primeira aula", s: "a regra de cancelamento e reposição aparece antes do contato" },
+  { campo: "chegada", caminho: "ficha", t: "Na primeira visita, o jogador se perde na chegada", s: "a ficha mostra a fachada, a entrada e onde estacionar" },
+  { campo: "fotos", caminho: "ficha", t: (n) => `${FOTOS_POR_EXTENSO[n] || n + " fotos contam"} pouco da estrutura`, s: (n) => `até ${n} fotos na ficha` },
   { plano: "completo", caminho: "busca", t: "A página inicial recomenda outras academias", s: "a academia entra entre as \"Academias recomendadas\", quanto mais completa a ficha" },
   { plano: "completo", caminho: "jogadores", t: "Horário vazio na quadra", s: "uma promoção aparece na ficha e no resultado da busca, pelos dias que vocês escolherem" },
-  { plano: "completo", caminho: "gestao", t: "Só uma pessoa cuida da ficha", s: "até 5 pessoas da equipe têm acesso" },
+  { campo: "pessoas", caminho: "gestao", t: (n) => n === 1 ? "Só uma pessoa cuida da ficha" : `A equipe passou de ${n} pessoas`, s: (n) => `até ${n} pessoas da equipe têm acesso` },
   { plano: "premium", caminho: "busca", t: "Na busca da região, outras aparecem antes", s: "a academia aparece no topo, marcada como \"Patrocinado\", e em primeiro entre as recomendadas" },
   { plano: "premium", caminho: "jogadores", t: "Promoção o tempo todo pesa no caixa", s: "todos os pacotes da promoção na ficha saem 15% mais baratos" },
-  { plano: "premium", caminho: "gestao", t: "Sem saber de onde vêm os jogadores", s: "Desempenho mostra quem chamou, de onde vieram e os bairros de quem procurou" },
-  { plano: "premium", caminho: "gestao", t: "A equipe passou de 5 pessoas", s: "até 10 pessoas e o selo dourado ao lado do nome" },
+  { plano: "premium", caminho: "busca", t: "No meio da lista, a academia não se destaca", s: "o selo dourado aparece ao lado do nome" },
+  { campo: "numeros", caminho: "gestao", t: "Sem saber de onde vêm os jogadores", s: "Desempenho mostra quem chamou, de onde vieram e os bairros de quem procurou" },
 ];
+function doresDosPlanos(atual) {
+  const ordem = (k) => CHAVES_DOS_PLANOS.indexOf(k);
+  const acima = CHAVES_DOS_PLANOS.filter(k => ordem(k) > ordem(atual || "basico"));
+  return PC_DORES.flatMap(d => {
+    if (!d.campo) return acima.includes(d.plano) ? [d] : [];
+    let antes = configDoPlano(atual)[d.campo];
+    const lista = [];
+    for (const k of acima) {
+      const v = configDoPlano(k)[d.campo];
+      if (typeof v === "number" ? v <= antes : !v || antes) continue;
+      lista.push({ ...d, plano: k, t: typeof d.t === "function" ? d.t(antes) : d.t, s: typeof d.s === "function" ? d.s(v) : d.s });
+      antes = v;
+    }
+    return lista;
+  }).sort((a, b) => ordem(a.plano) - ordem(b.plano));
+}
 // O que dá para fazer agora, com o plano de hoje.
 function oportunidadesDoPlano(c, atual) {
   const itens = [];
@@ -12921,7 +12990,7 @@ function pcOQueMelhorar(c, atual) {
     </div>`;
   if (!prox) return blocoOportunidades;
   // As dores dos planos de cima, por caminho; as do próximo plano primeiro.
-  const dores = PC_DORES.filter(d => planoPorChave(d.plano) && PC_PLANOS.findIndex(p => p.key === d.plano) > PC_PLANOS.findIndex(p => p.key === atual));
+  const dores = doresDosPlanos(atual);
   const porCaminho = PC_CAMINHOS.map(cm => ({ cm, lista: dores.filter(d => d.caminho === cm.id) })).filter(x => x.lista.length);
   return `
     <h2 class="pc-plano-comparar">O que pode melhorar</h2>
@@ -13108,7 +13177,7 @@ async function mudarAssinatura(rpc, args, acao, aviso) {
 function comecarMesGratis() {
   const c = minhaAcademia();
   if (!c) return;
-  if (!confirm(`Começar o mês grátis do Premium na ${c.name}?\n\nSem cartão e sem cobrança. Cinco dias antes do fim, chega um e-mail. Sem pagamento, a academia passa automaticamente para o Completo, que está grátis por enquanto.`)) return;
+  if (!confirm(`Começar o mês grátis do Premium na ${c.name}?\n\nSem cartão e sem cobrança. Cinco dias antes do fim, chega um e-mail. Sem pagamento, a academia passa automaticamente para o ${completoGratis("completo") ? "Completo, que está grátis por enquanto" : "Básico, grátis"}.`)) return;
   mudarAssinatura('comecar_mes_gratis', {}, "Começou o mês grátis do Premium", (a, c) => `Pronto! A ${c.name} está no Premium, grátis até ${diaDaAssinatura(a.ate)}.`);
 }
 function continuarAssinatura() {
@@ -13135,11 +13204,11 @@ function perguntarCancelarAssinatura() {
       <div class="conta-excluir-corpo">
         <p>O ${esc(nomeDoPlano(a.plano))} continua até <strong>${esc(diaDaAssinatura(a.ate))}</strong>. ${a.automatica && a.automatica.desejada === "ativa" ? "A renovação automática para agora, e nada" : "Nada"} mais é cobrado.</p>
         <p class="conta-excluir-r">Depois disso, a ${esc(c.name)} deixa de ter</p>
-        <ul id="cancelar-assinatura-sai">${lista("completo")}</ul>
+        <ul id="cancelar-assinatura-sai">${lista(planoDepoisDoPremium())}</ul>
         <p class="conta-excluir-r">E passa para</p>
         <div class="pc-cancelar-opcoes" role="radiogroup">
-          <label class="consent-row"><input type="radio" name="cancelar-depois" value="completo" checked /><span><strong>Completo</strong>${completoGratis("completo") ? " · grátis por enquanto" : ""}</span></label>
-          <label class="consent-row"><input type="radio" name="cancelar-depois" value="basico" /><span><strong>Básico</strong> · grátis</span></label>
+          ${/* Regra 371: com o Completo pago (aba Planos do admin), quem sai vai para o Básico. */ completoGratis("completo") ? `<label class="consent-row"><input type="radio" name="cancelar-depois" value="completo" checked /><span><strong>Completo</strong> · grátis por enquanto</span></label>` : ""}
+          <label class="consent-row"><input type="radio" name="cancelar-depois" value="basico" ${completoGratis("completo") ? "" : "checked"} /><span><strong>Básico</strong> · grátis</span></label>
         </div>
         ${valorDoPlano(a.plano, "anual") ? `<button type="button" class="pc-linha-link pc-cancelar-anual" id="cancelar-assinatura-anual">Prefere pagar menos? No anual, 2 meses saem de graça ›</button>` : ""}
       </div>
@@ -13148,7 +13217,7 @@ function perguntarCancelarAssinatura() {
     </div>`;
   document.body.appendChild(el);
   const fechar = () => el.remove();
-  const depois = () => (el.querySelector('input[name="cancelar-depois"]:checked') || {}).value || "completo";
+  const depois = () => (el.querySelector('input[name="cancelar-depois"]:checked') || {}).value || planoDepoisDoPremium();
   el.querySelectorAll('input[name="cancelar-depois"]').forEach(i => { i.onchange = () => { el.querySelector("#cancelar-assinatura-sai").innerHTML = lista(depois()); }; });
   el.querySelector("#cancelar-assinatura-fica").onclick = fechar;
   const anual = el.querySelector("#cancelar-assinatura-anual");
@@ -14281,7 +14350,7 @@ function novidadesDoPlano(key) {
     lista.splice(k, 0, { t: "Desempenho: visitas, contatos, de onde vieram, os bairros de quem procurou e o histórico" });
   }
   const p = PC_PLANOS[i];
-  const pessoas = { t: abaixo ? `Até ${p.pessoas} e-mails com acesso à academia` : "1 e-mail com acesso à academia" };
+  const pessoas = { t: p.pessoas === 1 ? "1 e-mail com acesso à academia" : `Até ${p.pessoas} e-mails com acesso à academia` };
   return { abaixo, lista: [pessoas, ...lista] };
 }
 // No celular, os cartões deslizam de lado, um por vez, com as bolinhas
@@ -15198,7 +15267,7 @@ const PRECOS_PADRAO = {
 };
 // O Completo fica grátis por enquanto, sem data (pedido de 21/11/2026: "não
 // cravaria lançamento ainda, deixaria em breve e poder avisar com antecedência").
-const COMPLETO_GRATIS_POR_ENQUANTO = true;
+// Desde a regra 371, o "grátis por enquanto" liga e desliga na aba Planos do admin.
 async function carregarPrecosDosPlanos() {
   try {
     const r = await sb.rpc('pagamento_de_teste');
@@ -15213,7 +15282,40 @@ function valorNormalDoPlano(key, periodo) {
   const n = (state.precosDosPlanos || {}).normais || PRECOS_PADRAO.normais;
   return Math.max(Number(n[`${key}_${periodo}`]) || 0, valorDoPlano(key, periodo));
 }
-function completoGratis(key) { return key === "completo" && COMPLETO_GRATIS_POR_ENQUANTO; }
+function completoGratis(key) { return key === "completo" && !!configDoPlano("completo").gratis_por_enquanto; }
+// Os preços nos textos (Ajuda, chat, cadastro e Termos), com o de lançamento e o normal, como na página Plano.
+function precoMensalNoTexto(key) {
+  const v = valorDoPlano(key, "mensal"), n = valorNormalDoPlano(key, "mensal");
+  return `R$ ${v} por mês${n > v ? ` no lançamento (preço regular: R$ ${n})` : ""}`;
+}
+function precosDoPlanoNoTexto(key) {
+  const vm = valorDoPlano(key, "mensal"), va = valorDoPlano(key, "anual");
+  const nm = valorNormalDoPlano(key, "mensal"), na = valorNormalDoPlano(key, "anual");
+  const lanc = nm > vm || na > va;
+  return `${lanc ? "no lançamento, " : ""}R$ ${vm} por mês ou R$ ${va} por ano${lanc ? ` (preço regular: R$ ${nm} por mês e R$ ${na} por ano)` : ""}`;
+}
+function completoNoTexto() {
+  return completoGratis("completo") ? "O Completo está grátis por tempo limitado" : `O Completo custa ${precoMensalNoTexto("completo")}`;
+}
+// Para onde vai quem sai do Premium sem pagar: o Completo, enquanto ele é grátis.
+function planoDepoisDoPremium() { return completoGratis("completo") ? "completo" : "basico"; }
+// "5 fotos, Instagram, site, cancelamento e como chegar": o que a ficha do plano mostra.
+function partesDaFichaDoPlano(key) {
+  const c = configDoPlano(key);
+  return [`${c.fotos} ${c.fotos === 1 ? "foto" : "fotos"}`, ...(c.contatos_extras ? ["Instagram", "site"] : []),
+    ...(c.cancelamento ? ["cancelamento"] : []), ...(c.chegada ? ["como chegar"] : [])];
+}
+function fichaDoPlanoNoTexto(key) {
+  const c = configDoPlano(key);
+  return c.contatos_extras && c.cancelamento && c.chegada ? `a ficha inteira (${listaPt(partesDaFichaDoPlano(key))})` : `na ficha ${listaPt(partesDaFichaDoPlano(key))}`;
+}
+// "só 1 no Básico, até 5 no Completo e até 10 no Premium".
+function pessoasPorPlanoNoTexto(primeira) {
+  return listaPt(CHAVES_DOS_PLANOS.map((k, i) => {
+    const n = configDoPlano(k).pessoas;
+    return `${n === 1 ? (i ? "1" : primeira) : (i ? "até " + n : `até ${n} pessoas`)} no ${nomeDoPlano(k)}`;
+  }));
+}
 function precoDoPlano(p) {
   if (p.key === "basico") return p.preco;
   if (completoGratis(p.key)) return "Grátis por enquanto";
@@ -24576,7 +24678,9 @@ function htPertoConteudo(c) {
     .map(cat => ({ cat, itens: dados.itens.filter(i => i.c === cat.key) }))
     .filter(g => g.itens.length);
 
+  // Regra 372: sem nenhum lugar achado, o jogador não vê o bloco.
   if (!grupos.length) {
+    if (!isAdmin) return "";
     return `
       <p class="field-label">O que tem por perto</p>
       <p class="ht-poi-nota">Não achei restaurante, padaria nem ponto turístico cadastrado no mapa aberto a até 1,5 km daqui.</p>
@@ -26275,6 +26379,25 @@ function htCartaoContato(c) {
     </div>`;
 }
 
+// Regra 372 (17/12/2026: "na ficha qnd não tiver a informação preenchida não
+// aparecer a seção vazia"): como o perfil de empresa do Google, o Booking e o
+// Airbnb, que só mostram o que o lugar preencheu, o jogador não vê "Opções para
+// jogar" sem valor nem promoção, "Cancelamento e reposição" sem a regra (nem as
+// abas delas) e "O que tem por perto" sem nenhum lugar achado. Quem pode editar
+// (a academia com acesso completo e o admin) segue vendo as duas seções, com o
+// aviso e o "Preencher agora".
+const fichaTemOpcoes = (c) => opcoesPreco(c).length > 0 || promocoesDe(c).length > 0;
+const fichaMostraOpcoes = (c) => fichaTemOpcoes(c) || podeEditar(c);
+const fichaMostraPolitica = (c) => temPolitica(c) || podeEditar(c);
+function avisoDaSecaoVazia(c, falta) {
+  return `
+      <div class="ht-poi-carregando ht-secao-vazia">
+        ${icon('info', 24, 'var(--muted-dark)')}
+        <p>Sem ${falta}, os jogadores não veem esta seção.</p>
+        <button type="button" class="ht-poi-tentar editar-academia" data-court="${c.id}">Preencher agora</button>
+      </div>`;
+}
+
 // Cancelamento e reposição, no lugar das "Políticas" das páginas de hotel.
 function htPolitica(c) {
   const pol = politicaDe(c);
@@ -26476,11 +26599,11 @@ function htSecoesDisponiveis(c) {
     return secs;
   }
   secs.push({ id: "ht-visao", label: "Visão geral" });
-  secs.push({ id: "ht-opcoes", label: "Preços" });
+  if (fichaMostraOpcoes(c)) secs.push({ id: "ht-opcoes", label: "Preços" });
   if (temHorario(c)) secs.push({ id: "ht-horario", label: "Horário" });
   if (totalQuadras(c) || (c.amenities || []).length) secs.push({ id: "ht-comodidades", label: "Estrutura" });
   secs.push({ id: "ht-local", label: "Localização" });
-  secs.push({ id: "ht-politica", label: "Cancelamento" });
+  if (fichaMostraPolitica(c)) secs.push({ id: "ht-politica", label: "Cancelamento" });
   secs.push({ id: "avaliacoes", label: "Avaliações" });
   if (perguntasAcademia(c).length) secs.push({ id: "ht-duvidas", label: "Dúvidas" });
   return secs;
@@ -26693,12 +26816,14 @@ function renderCourtPage(c) {
                 ${htSobre(c)}
               </section>
 
+              ${fichaMostraOpcoes(c) ? `
               <section class="ht-sec" id="ht-opcoes">
                 <h3 class="sec-title">Opções para jogar</h3>
+                ${fichaTemOpcoes(c) ? `
                 ${htCaixasDaEscolha(c)}
                 ${htPromocoes(c)}
-                ${htOpcoes(c)}
-              </section>
+                ${htOpcoes(c)}` : avisoDaSecaoVazia(c, "os valores")}
+              </section>` : ""}
               ${htOferece(c)}`}
 
               ${/* Sem foto no meio da ficha (pedido de 27/10/2026: "igual na
@@ -26755,9 +26880,9 @@ function renderCourtPage(c) {
                 ${htLocalizacao(c)}
               </section>
 
-              ${ehPublica(c) ? "" : `<section class="ht-sec" id="ht-politica">
+              ${ehPublica(c) || !fichaMostraPolitica(c) ? "" : `<section class="ht-sec" id="ht-politica">
                 <h3 class="sec-title">Cancelamento e reposição</h3>
-                ${htPolitica(c)}
+                ${temPolitica(c) ? htPolitica(c) : avisoDaSecaoVazia(c, "a regra de cancelamento")}
               </section>`}
 
               <section class="ht-sec" id="avaliacoes">
@@ -27040,7 +27165,7 @@ function etiquetaDoPlano(f, libera) {
   if (isAdmin) return "";
   const atual = (f && f.__plano) || "basico";
   if (libera(limitesDoPlano(atual))) return "";
-  const plano = ["completo", "premium"].find(k => ordemDoPlano(k) > ordemDoPlano(atual) && libera(LIMITES_DO_PLANO[k]));
+  const plano = ["completo", "premium"].find(k => ordemDoPlano(k) > ordemDoPlano(atual) && libera(limitesDoPlano(k)));
   return plano ? ` <span class="cat-premium">${esc(nomeDoPlano(plano))}</span>` : "";
 }
 function fotoDoCartao(f, g, chave, nome, rotulo) {
@@ -27954,7 +28079,7 @@ function regPassoHtml(id, f, obrigatorio) {
         <input class="form-field" id="f-site" inputmode="url" placeholder="Site (opcional, ex.: academia.com.br)" value="${esc(f.site)}" style="margin-top:0" />
         <label class="field-label" for="f-reserva">Link de reserva online${etiquetaDoPlano(f, l => l.contatos.includes("reserva"))}</label>
         <input class="form-field" id="f-reserva" inputmode="url" placeholder="Link do sistema de reservas (opcional, com https://)" maxlength="${RESERVA_LINK_MAX}" value="${esc(f.reserva || "")}" style="margin-top:0" />
-        <p class="footnote reg-reserva-dica">Se vocês já usam um sistema de reservas, colem aqui o link da página de reserva: no Completo e no Premium, a ficha ganha o botão "Reservar online". Com ${listaPt(SISTEMAS_COM_AGENDA.map(x => x.nome))}, a agenda abre dentro do GuiaTennis; com os outros, abre em outra aba. A reserva e o pagamento continuam no sistema de vocês.</p>`;
+        <p class="footnote reg-reserva-dica">Se vocês já usam um sistema de reservas, colem aqui o link da página de reserva: ${noPlanosQueTem(c => c.contatos_extras)}, a ficha ganha o botão "Reservar online". Com ${listaPt(SISTEMAS_COM_AGENDA.map(x => x.nome))}, a agenda abre dentro do GuiaTennis; com os outros, abre em outra aba. A reserva e o pagamento continuam no sistema de vocês.</p>`;
 
   if (id === "fotos") return `
         <label class="foto-caixa ${(f.photos||[]).length >= maxFotos ? "cheia" : ""}" for="f-photo-file">
@@ -28068,8 +28193,8 @@ function oQueOPlanoEsconde(f, plano) {
   if (!l.cancelamento && regPreenchido(f, "cancelamento")) itens.push({ passo: "cancelamento", t: "A regra de cancelamento e reposição", d: "É a dúvida que mais trava a primeira aula." });
   if (!l.chegada && regPreenchido(f, "chegada")) itens.push({ passo: "chegada", t: "Como chegar", d: "Fachada, entrada e onde estacionar ficam escondidos." });
   const fotosDoCatalogo = (f.catalogo || []).filter(i => i && fotoDoCatalogoValida(i.foto)).length;
-  if (l.sobre !== "academia" && tem(f.sobre)) itens.push({ passo: "sobre", t: "O texto de \"Sobre a academia\"", d: "No Premium, a ficha mostra o texto de vocês; no Completo, o resumo que o site faz." });
-  if (!l.fotosDoCatalogo && fotosDoCatalogo) itens.push({ passo: "precos", t: fotosDoCatalogo === 1 ? "A foto do catálogo" : `As ${fotosDoCatalogo} fotos do catálogo`, d: "No Premium, cada opção de aula e locação mostra a própria foto na ficha." });
+  if (l.sobre !== "academia" && tem(f.sobre)) itens.push({ passo: "sobre", t: "O texto de \"Sobre a academia\"", d: `${primeiraMaiuscula(noPlanosQueTem(c => c.sobre === "academia"))}, a ficha mostra o texto de vocês${noPlanosQueTem(c => c.sobre === "resumo", "") ? `; ${noPlanosQueTem(c => c.sobre === "resumo")}, o resumo que o site faz` : ""}.` });
+  if (!l.fotosDoCatalogo && fotosDoCatalogo) itens.push({ passo: "precos", t: fotosDoCatalogo === 1 ? "A foto do catálogo" : `As ${fotosDoCatalogo} fotos do catálogo`, d: `${primeiraMaiuscula(noPlanosQueTem(c => c.fotos_do_catalogo))}, cada opção de aula e locação mostra a própria foto na ficha.` });
   return itens;
 }
 
@@ -28101,8 +28226,11 @@ function regPlanoHtml(f) {
   const melhorar = oQueMelhorar(f).slice(0, 3);
   const passoDe = (id) => REG_PASSOS.findIndex(x => x.id === id);
   const opcoes = [
-    { key: "premium", tag: "Recomendado", t: "Tudo o que você preencheu aparece, e você vê os números", d: "Quantas pessoas abriram a ficha, quantas chamaram no WhatsApp, de onde vieram e de quais bairros, comparado com as academias da cidade. Até 10 pessoas da equipe.", botao: "Quero o Premium" },
-    { key: "completo", t: "Tudo o que você preencheu aparece", d: "5 fotos, Instagram, site, cancelamento e como chegar. Até 5 pessoas da equipe.", botao: "Quero o Completo" },
+    // Regra 371: o que cada plano mostra e as pessoas vêm da aba Planos do admin.
+    configDoPlano("premium").numeros
+      ? { key: "premium", tag: "Recomendado", t: "Tudo o que você preencheu aparece, e você vê os números", d: `Quantas pessoas abriram a ficha, quantas chamaram no WhatsApp, de onde vieram e de quais bairros, comparado com as academias da cidade. Até ${pessoasDoPlano("premium")} da equipe.`, botao: "Quero o Premium" }
+      : { key: "premium", tag: "Recomendado", t: "Tudo o que você preencheu aparece", d: `${primeiraMaiuscula(listaPt(partesDaFichaDoPlano("premium")))}. Até ${pessoasDoPlano("premium")} da equipe.`, botao: "Quero o Premium" },
+    { key: "completo", t: "Tudo o que você preencheu aparece", d: `${primeiraMaiuscula(listaPt(partesDaFichaDoPlano("completo")))}. Até ${pessoasDoPlano("completo")} da equipe.`, botao: "Quero o Completo" },
   ].filter(o => ordemDoPlano(o.key) > ordemDoPlano(plano));
   return `
     <div class="reg-plano">
@@ -28115,7 +28243,7 @@ function regPlanoHtml(f) {
         </div>` : `
         <div class="reg-plano-bloco">
           <p class="reg-plano-t">${icon('check', 16, 'var(--green)')} Tudo o que você preencheu cabe no plano ${esc(nomeDoPlano(plano))}.</p>
-          <p class="footnote" style="margin:4px 0 0">Mas só o Premium mostra quantas pessoas abriram a ficha e chamaram vocês.</p>
+          ${(() => { const ks = CHAVES_DOS_PLANOS.filter(k => configDoPlano(k).numeros); return ks.length && !configDoPlano(plano).numeros ? `<p class="footnote" style="margin:4px 0 0">Mas só ${esc(listaPt(ks.map(k => "o " + nomeDoPlano(k))))} ${ks.length > 1 ? "mostram" : "mostra"} quantas pessoas abriram a ficha e chamaram vocês.</p>` : ""; })()}
         </div>`}
       ${melhorar.length ? `
         <div class="reg-plano-bloco">
@@ -28138,7 +28266,7 @@ function regPlanoHtml(f) {
             <button type="button" class="cta-btn ${o.key === "premium" ? "cta-primary" : "cta-secondary"}" data-reg-plano="${o.key}">${esc(o.botao)}</button>
           </div>`).join("")}
       </div>
-      <p class="footnote">O Completo está grátis por tempo limitado, e o Premium tem o 1º mês grátis, sem cartão. Cada academia tem o próprio plano.</p>
+      <p class="footnote">${esc(completoNoTexto())}, e o Premium tem o 1º mês grátis, sem cartão. Cada academia tem o próprio plano.</p>
       <button type="button" class="reg-plano-basico" data-reg-plano="${plano}">${esconde.length
         ? `Continuar no ${esc(nomeDoPlano(plano))} sem ${esconde.length === 1 ? "essa parte" : "essas partes"}`
         : `Continuar no ${esc(nomeDoPlano(plano))}${plano === "basico" ? ", grátis" : ""}`}</button>
@@ -29029,7 +29157,7 @@ function conteudoDasEstatisticas() {
 }
 
 const TERMS_HTML = `
-<p class="footnote">Última atualização: 29 de novembro de 2026</p>
+<p class="footnote">Última atualização: 17 de dezembro de 2026</p>
 <p class="field-label" style="margin-top:16px">1. Sobre o GuiaTennis</p>
 <p style="font-size:14px">O GuiaTennis (${RAZAO_SOCIAL_DO_GUIA}, CNPJ ${CNPJ_DO_GUIA}, ${ENDERECO_DO_GUIA}) é um Guia online que reúne informações sobre quadras e academias de tênis, permitindo buscar por localização, comparar comodidades e preços, e entrar em contato diretamente com os estabelecimentos. O GuiaTennis não é dono, operador ou representante de nenhuma academia ou quadra listada, e não realiza reservas, cobranças ou intermediação de pagamentos. Quando a ficha tem o botão "Reservar online", ele leva ao sistema de reservas escolhido pela própria academia, que é de outra empresa e pode abrir numa janela dentro do GuiaTennis: a reserva, o pagamento, o cancelamento e os dados informados ali seguem as regras desse sistema e da academia, e o GuiaTennis não participa deles nem responde por eles. Toda negociação é feita diretamente entre o usuário e o estabelecimento. Depois que uma conta chama uma academia, o GuiaTennis pode perguntar por e-mail se ela marcou e, com a resposta dela, lembrar do horário duas horas antes, com as instruções de como chegar, o estacionamento e o cancelamento e a reposição que a ficha mostra; o horário é o que o usuário informou, sem confirmação da academia, e vale o que foi combinado com ela. O GuiaTennis publica na página inicial os totais somados de uso do site desde o começo, arredondados para baixo e sem identificar ninguém.</p>
 <p class="field-label" style="margin-top:16px">2. Precisão das informações</p>
@@ -29037,7 +29165,7 @@ const TERMS_HTML = `
 <p class="field-label" style="margin-top:16px">3. Cadastro de academias e quadras</p>
 <p style="font-size:14px">A academia ou quadra que ainda não está no Guia é cadastrada no GuiaTennis Parceiros, por quem responde por ela: com o e-mail da conta confirmado, ela entra no ar na hora e o GuiaTennis confere depois; sem o e-mail confirmado, o cadastro passa por análise antes de ser publicado. O GuiaTennis pode recusar o cadastro em análise e corrigir ou pausar a ficha publicada a qualquer momento. A ficha publicada é pública e continua no Guia, mesmo sem responsável, enquanto a academia estiver aberta ou houver informações públicas sobre ela; a academia que fecha as portas sai do Guia, depois de o GuiaTennis conferir, e o cadastro dela fica guardado como fechado (cadastro inativo), com as avaliações, fora do site. Se ela reabrir, quem a administrava volta a administrá-la pelo GuiaTennis Parceiros, com o mesmo e-mail; uma conta nova pede a reabertura ao GuiaTennis, que confere antes. O responsável pelo estabelecimento pode pedir a correção da página da academia a qualquer momento, pelo link "É o responsável por esta academia?" na própria página, pelo WhatsApp (11) 92745-6457 ou pelo e-mail contato@guiatennis.com.br.</p>
 <p class="field-label" style="margin-top:16px">4. GuiaTennis Parceiros (área da academia)</p>
-<p style="font-size:14px">O GuiaTennis Parceiros (guiatennis.com.br/parceiros) é a parte do site para academias e quadras. Quem responde por uma academia cria a própria conta com e-mail, tratamento, nome e sobrenome, cargo, WhatsApp e senha, declara que representa a academia e pede para administrar a ficha dela ou cadastra uma academia nova. Com o e-mail confirmado, a conta passa a administrar na hora uma ficha que já está no Guia e não tem responsável, e a academia nova que ela cadastrar entra no ar na hora, no plano Básico; o GuiaTennis confere depois e pode corrigir, pausar ou remover a ficha e tirar o acesso. Sem o e-mail confirmado, o pedido espera a confirmação do e-mail ou a conferência do GuiaTennis. Se a academia já tem responsável, o pedido vai para ele. Em caso de disputa — quem pediu contesta quem administra a academia —, quem contesta informa o WhatsApp que considera ser o da academia, e o GuiaTennis manda a ele um código de 6 números; quem administra recebe outro código no WhatsApp que está na ficha. Os códigos saem pela conta oficial do GuiaTennis no WhatsApp, quando disponível, e mostram quem tem acesso a cada número, mas não decidem a disputa sozinhos: o GuiaTennis compara, pode pedir documentos que mostrem quem responde pela academia e ouvir os dois lados, e decide; se decidir a favor de quem contestou, essa pessoa passa a ser a responsável, quem administrava perde o acesso e o WhatsApp confirmado por quem contestou passa a ser o da ficha. O WhatsApp da academia que a conta escreve na ficha (no cadastro ou depois) só aparece depois que alguém da academia digita o código de 6 números mandado a ele, pela conta oficial do GuiaTennis no WhatsApp ou, enquanto ela não está disponível, pelo GuiaTennis em até 1 dia útil. Digitado o código, o número entra na ficha com o aviso "WhatsApp em confirmação pelo GuiaTennis" até o GuiaTennis conferir que ele é da academia (o código mostra que a pessoa tem o número; a conferência, que ele é da academia); se o GuiaTennis não confirmar, o número sai da ficha e volta o de antes. Até o código, a ficha mostra o número de antes, ou fica sem o botão do WhatsApp. O código vale 72 horas e 5 tentativas. A academia vê, em Atualizações, o que os jogadores informaram sobre a ficha (sem saber quem informou); salvar a ficha, mesmo sem mudar nada, mostra que a academia conferiu. Pedir para administrar ou cadastrar uma academia exige marcar a declaração de que a pessoa está autorizada pela academia e responde pelas informações que publicar; o GuiaTennis guarda a data dessa declaração. Pedir acesso a uma academia que não representa é proibido e leva à exclusão da conta. O GuiaTennis também pode convidar a academia pelo e-mail dela: quem responde pela academia cria a conta com esse e-mail e a própria senha e, ao confirmar o e-mail, já administra a ficha. Os acessos criados antes, com usuário e senha provisória, continuam valendo: no primeiro acesso, o responsável informa nome e sobrenome, cargo, e-mail e WhatsApp, cria uma senha nova e declara que representa a academia; a partir daí, a conta entra também por esse e-mail, que recebe o código do "Esqueci a senha". O responsável principal pode dar acesso a outras pessoas da academia com um convite pelo e-mail delas, até o número de pessoas do plano (o convite que ainda não foi usado conta no número e pode ser cancelado): a pessoa cria a conta com esse e-mail e a própria senha e, ao confirmar o e-mail, já entra na academia. Ele também pode escolher o que cada uma pode fazer (editar a ficha, responder avaliações, promoções e leilão, pagamentos) e tornar outra pessoa responsável principal também; os responsáveis principais podem tudo na academia, respondem pelo que a equipe faz e recebem um e-mail a cada compra feita para ela, com quem comprou e o valor. Só o GuiaTennis tira um responsável principal, ou ele mesmo deixa de ser, se houver outro. Quem tem acesso à academia pode contestar o acesso de outra pessoa da academia, respondendo primeiro sobre si (quem é na academia, o que faz e há quanto tempo está lá) e depois sobre ela (se a conhece, quem é, o que faz, se suspeita de algo e por quê); nada muda na hora, a pessoa contestada é chamada a responder às mesmas perguntas sobre si, sem saber quem contestou, e o GuiaTennis compara os dois lados e decide se mantém ou tira o acesso. Quem pede para administrar uma academia que já tem responsável tem o pedido enviado a ele, com o nome e o e-mail de quem pediu; o responsável aceita ou recusa, e o GuiaTennis só decide em casos excepcionais. A mesma conta pode administrar mais de uma academia, em qualquer plano, e pedir uma academia enquanto outro pedido ainda está em análise: cada academia é pedida e confirmada separadamente, do mesmo jeito, e o plano, as pessoas com acesso e os números são de cada academia. Cada academia tem o próprio plano: a academia que entra na conta começa no Básico, e o plano de uma não vale para as outras. <strong>Quem administra uma academia não avalia essa academia</strong>, nem com o e-mail ou o WhatsApp de quem a administra; nas outras academias, a mesma conta é usada como a de qualquer jogador. Na área da academia é possível editar a ficha da própria academia e responder às avaliações dela. A academia não pode apagar avaliações, avaliar a si mesma, mudar a situação, a exibição ou o plano da ficha, nem mexer em outra academia. Quem administra a academia pode pausar a ficha dela (tirar da busca por um tempo, ou até voltar) e trazer de volta, uma academia por vez; a pausa feita pelo GuiaTennis só o GuiaTennis desfaz. A ficha da academia é pública e continua no Guia mesmo que ninguém a administre, enquanto a academia estiver aberta ou houver informações públicas sobre ela. Se a academia fechar as portas, o responsável principal avisa no GuiaTennis Parceiros (Suas academias › A academia fechou as portas?): a ficha sai do site na hora e, depois de o GuiaTennis conferir, sai do Guia, e o cadastro fica guardado como fechado (cadastro inativo), com as avaliações; se a academia continuar aberta, ou se o aviso for cancelado, a ficha volta ao site como estava; o GuiaTennis também tira a ficha da academia que fechou quando confere por conta própria. Quem administra a academia pode excluir a própria conta, no Perfil do GuiaTennis Parceiros ou em "Minha conta", no site dos jogadores (é a mesma conta, e excluir num lugar exclui nos dois): se houver outro acesso à academia, a pessoa mais antiga da equipe passa a ser a responsável principal e assume o plano, inclusive o pagamento, quando houver; sem outro acesso, a academia volta ao plano Básico e fica sem responsável, até alguém pedir para administrá-la. O que a academia salva passa a aparecer como informação confirmada por ela, e ela responde pelo que publica. A academia autoriza o GuiaTennis a usar o nome, as fotos, o bairro, a cidade e os preços da ficha para divulgar a própria ficha, inclusive nos anúncios do GuiaTennis no Instagram, no Facebook, no Google e em outras plataformas de anúncio, sempre com o link para a ficha dela; quem preferir ficar de fora dos anúncios avisa o GuiaTennis. As respostas são públicas, uma por avaliação, aparecem embaixo da avaliação como "Resposta da academia" e devem ser respeitosas, sem expor dados de quem avaliou. A academia pode editar a resposta quando quiser; a resposta editada passa a mostrar "editada". Se quem avaliou editar a avaliação, a resposta continua embaixo dela, e a academia recebe um e-mail para conferir. O GuiaTennis pode remover respostas que desrespeitem estes termos e suspender o acesso em caso de uso indevido. A senha é da academia: não a compartilhe com quem não responde por ela. Os planos (Básico, gratuito; Completo, grátis por tempo limitado; Premium, por assinatura) definem o que a ficha mostra e quantas pessoas têm acesso: no Básico, todas as comodidades, até 3 fotos, só o WhatsApp, sem a regra de cancelamento, sem "como chegar" e 1 pessoa; no Completo, a ficha inteira (até 5 fotos, WhatsApp, Instagram, site, cancelamento e como chegar — fachada, entrada e onde estacionar), até 5 pessoas e quantos contatos a ficha recebeu nos últimos 30 dias; no Premium, o mesmo, até 10 pessoas, uma foto para cada aula do catálogo e para a locação e os números da própria ficha — visitas, contatos, o dia a dia, de onde vieram, o aparelho, os bairros de quem procurou, a média das academias da cidade e o relatório completo do mês por e-mail. Todo plano recebe, no começo de cada mês, o resumo do mês anterior por e-mail (acessos à ficha e avaliações). O que a academia guardou além do que o plano mostra continua guardado e volta a aparecer se ela aprimorar o plano. No cadastro e na edição, a academia preenche tudo o que quiser; ao finalizar, o site mostra o que o plano esconde e deixa escolher outro plano. Escolher o Completo ali (ou em Plano, pelo responsável principal) muda o plano da academia na hora. O Completo está grátis por tempo limitado: antes de ele passar a ser cobrado (preço regular: R$ 49 por mês), a academia é avisada por e-mail com pelo menos 30 dias de antecedência, e nada é cobrado sem ela escolher pagar. O Premium é por assinatura, sem fidelidade: no lançamento, R$ 49 por mês ou R$ 490 por ano (preço regular: R$ 89 por mês e R$ 890 por ano), com 5% de desconto no Pix. O primeiro mês do Premium é grátis, uma vez por academia, sem cartão e sem cobrança automática. Cinco dias antes do fim do mês grátis, ou do período pago, o responsável principal recebe um e-mail; sem pagamento, a academia passa sozinha para o plano escolhido (o Completo, se nada for escolhido). Cada pagamento soma um mês (ou um ano) ao prazo. O responsável principal pode ligar a renovação automática, no cartão de crédito (ou no Pix Automático, quando ele aparecer em Plano), pelas assinaturas do Mercado Pago: o valor do plano é cobrado automaticamente no fim de cada período (no mês grátis, só no fim dele) até o cancelamento, e o e-mail de cinco dias antes diz o valor, o dia e a forma de pagamento. A cobrança que não passa é tentada de novo pelo Mercado Pago por alguns dias; sem pagamento, a academia passa para o plano escolhido. O responsável principal cancela quando quiser, em Plano › "Cancelar assinatura", e escolhe se a academia vai para o Completo ou para o Básico: o plano continua até o fim do período já pago, a renovação automática para na hora e nada mais é cobrado. A compra pode ser desfeita em até 7 dias, com a devolução do valor (Código de Defesa do Consumidor, art. 49); no plano anual, quem cancela depois disso pode pedir pelo chat de ajuda a devolução dos meses inteiros que faltam, com os meses usados cobrados pelo preço do mensal. Uma mudança de preço é avisada com 30 dias de antecedência e só vale a partir do período seguinte. As 15 primeiras academias cujo responsável chegar ao GuiaTennis, confirmando a ficha da academia com o GuiaTennis ou entrando no GuiaTennis Parceiros (cadastrando a academia ou pedindo para administrar a ficha dela), ganham o selo "Fundadora do GuiaTennis" na ficha, para sempre, pela ordem de chegada; os acessos criados pelo GuiaTennis sem a academia não contam. Os créditos de promoções são comprados à parte, com Pix ou cartão pelo Mercado Pago (no Pix, os créditos valem 5% a mais e o plano tem 5% de desconto), valem para as promoções (os dias na ficha e o alcance) e não são devolvidos depois de usados. O reembolso é pedido em Pagamentos › "Pedir reembolso", com o motivo; o GuiaTennis analisa e responde por e-mail. Nos créditos, são devolvidos os ainda não usados, na proporção do valor pago; no plano, valem as regras acima. O valor volta pelo Mercado Pago, no mesmo meio de pagamento. Quando um pagamento é devolvido, pelo GuiaTennis, pelo Mercado Pago ou por contestação no cartão, os créditos correspondentes saem do saldo e o prazo do plano é reduzido na mesma proporção (na devolução integral, o plano e a renovação automática terminam). Toda compra, de créditos ou do plano, começa pelos dados do comprador (CNPJ ou CPF, razão social ou nome e o e-mail que recebe a nota), que a academia informa e por cuja exatidão responde; eles vão ao Mercado Pago como os de quem paga, e o GuiaTennis emite a nota de cada compra paga com esses dados e a manda a esse e-mail. No plano Premium, a academia ganha o selo dourado ao lado do nome e pode aparecer no topo da busca, identificada como patrocinada ("Patrocinado"): no máximo duas por busca, entre as que atendem aos filtros escolhidos pelo jogador e, quando ele informa onde está, a até 10 km. Abaixo delas, a lista mostra todas as academias na ordem escolhida pelo jogador, inclusive as do topo, de novo no lugar delas e sem a marcação; essa ordem não depende do plano. No início e no alto da busca, pode aparecer também uma faixa pequena marcada "Patrocinado", com o nome de uma academia perto do lugar buscado e a promoção dela, paga pela academia (o alcance de Promover); ela não muda a ordem da lista. As "Mais bem avaliadas" da página inicial seguem só a nota dada pelos jogadores no GuiaTennis (4 ou mais, pesando quantas avaliações cada academia tem), sem relação com o plano. Na página inicial, as academias Premium aparecem primeiro entre as "Academias recomendadas", também identificadas como "Patrocinado"; depois vêm as do plano Completo, da ficha mais completa para a menos completa, e as vagas que sobram vão para as mais bem avaliadas e com a ficha mais completa — sempre antes as que ficam perto de quem procura. Nos planos Completo e Premium, a academia também pode divulgar uma promoção por vez na ficha e no resultado da busca, em pacotes de dias pagos com os créditos, pelo preço mostrado antes de publicar (quanto mais dias, menor o preço de cada dia; no Premium, 15% a menos). A 1ª promoção de cada academia pode ter dias grátis. Mudar o texto da promoção não custa nada; encerrar a promoção antes do fim devolve aos créditos os dias pagos que ainda não começaram, pelo preço por dia pago. Se a academia voltar ao Básico, a promoção sai da ficha e da busca, sem devolução. A promoção é da academia: ela responde pelo que anuncia e cumpre as condições combinadas com o jogador. O GuiaTennis pode remover a promoção enganosa ou que descumpra estes termos. Ao promover, a academia paga num pagamento só, com os créditos, os dias da promoção na ficha e, se quiser, o alcance: aparições numa faixa marcada "Patrocinado" no início e no alto da busca, perto da academia, pelo preço do dia, que depende dos acessos ao site e do que as outras academias do bairro investem, com o mínimo de R$ 30 por mil aparições (no Premium, 15% de desconto nos dias e no alcance). A mesma pessoa vê a mesma faixa no máximo três vezes por dia, e a estimativa de aparições mostrada antes de pagar não é garantia. No plano Premium, o alcance também concorre ao e-mail semanal com as promoções do bairro, marcado como patrocinado: duas vezes por semana, o GuiaTennis manda aos jogadores do bairro que pediram promoções a promoção com o maior alcance e a melhor qualidade, e o valor sai do alcance dela. O alcance que não for usado volta aos créditos quando a promoção termina ou é encerrada. Ganham as duas maiores notas (o alcance da semana vezes a qualidade da ficha e da promoção): a 1ª sai na terça e a 2ª na sexta, e quem ganha paga só o suficiente para ficar à frente da academia seguinte, mais R$ 1, tirado do próprio alcance; quem não ganha não paga pelo e-mail. A academia responde pelo que escreve na promoção, e o GuiaTennis pode não enviar a promoção enganosa ou fora do assunto, devolvendo o valor aos créditos. <strong>Feedback ao GuiaTennis:</strong> jogadores e academias com conta podem dar uma nota de 1 a 5 ao GuiaTennis, com o que mais ajudou ou o que faltou e um comentário opcional, e editar a avaliação quando quiserem. Por enquanto, a nota e os comentários não aparecem no site: só a administração do GuiaTennis vê, e quem enviou vê o próprio feedback e a resposta na página Feedback (o jogador em guiatennis.com.br/feedback; a academia no GuiaTennis Parceiros › Feedback). O comentário só é usado na divulgação do GuiaTennis (no site, nas redes sociais e em anúncios) com a autorização de quem escreveu, dada numa caixa opcional ao enviar o feedback, com o primeiro nome e a inicial do sobrenome do jogador ou o nome da academia; a autorização pode ser retirada a qualquer momento em "Editar avaliação", e aí o GuiaTennis para de usar o comentário. A nota média, sem nomes, pode passar a aparecer no site. O GuiaTennis responde os feedbacks e não paga nem dá vantagem por eles. Pelo chat de ajuda, quem tem conta também pode informar um erro ou dar uma sugestão e acompanhar a situação na página Feedback; o GuiaTennis pode ler as conversas guardadas na conta, para responder e melhorar o site, e responder por ali.</p>
+<p style="font-size:14px">O GuiaTennis Parceiros (guiatennis.com.br/parceiros) é a parte do site para academias e quadras. Quem responde por uma academia cria a própria conta com e-mail, tratamento, nome e sobrenome, cargo, WhatsApp e senha, declara que representa a academia e pede para administrar a ficha dela ou cadastra uma academia nova. Com o e-mail confirmado, a conta passa a administrar na hora uma ficha que já está no Guia e não tem responsável, e a academia nova que ela cadastrar entra no ar na hora, no plano Básico; o GuiaTennis confere depois e pode corrigir, pausar ou remover a ficha e tirar o acesso. Sem o e-mail confirmado, o pedido espera a confirmação do e-mail ou a conferência do GuiaTennis. Se a academia já tem responsável, o pedido vai para ele. Em caso de disputa — quem pediu contesta quem administra a academia —, quem contesta informa o WhatsApp que considera ser o da academia, e o GuiaTennis manda a ele um código de 6 números; quem administra recebe outro código no WhatsApp que está na ficha. Os códigos saem pela conta oficial do GuiaTennis no WhatsApp, quando disponível, e mostram quem tem acesso a cada número, mas não decidem a disputa sozinhos: o GuiaTennis compara, pode pedir documentos que mostrem quem responde pela academia e ouvir os dois lados, e decide; se decidir a favor de quem contestou, essa pessoa passa a ser a responsável, quem administrava perde o acesso e o WhatsApp confirmado por quem contestou passa a ser o da ficha. O WhatsApp da academia que a conta escreve na ficha (no cadastro ou depois) só aparece depois que alguém da academia digita o código de 6 números mandado a ele, pela conta oficial do GuiaTennis no WhatsApp ou, enquanto ela não está disponível, pelo GuiaTennis em até 1 dia útil. Digitado o código, o número entra na ficha com o aviso "WhatsApp em confirmação pelo GuiaTennis" até o GuiaTennis conferir que ele é da academia (o código mostra que a pessoa tem o número; a conferência, que ele é da academia); se o GuiaTennis não confirmar, o número sai da ficha e volta o de antes. Até o código, a ficha mostra o número de antes, ou fica sem o botão do WhatsApp. O código vale 72 horas e 5 tentativas. A academia vê, em Atualizações, o que os jogadores informaram sobre a ficha (sem saber quem informou); salvar a ficha, mesmo sem mudar nada, mostra que a academia conferiu. Pedir para administrar ou cadastrar uma academia exige marcar a declaração de que a pessoa está autorizada pela academia e responde pelas informações que publicar; o GuiaTennis guarda a data dessa declaração. Pedir acesso a uma academia que não representa é proibido e leva à exclusão da conta. O GuiaTennis também pode convidar a academia pelo e-mail dela: quem responde pela academia cria a conta com esse e-mail e a própria senha e, ao confirmar o e-mail, já administra a ficha. Os acessos criados antes, com usuário e senha provisória, continuam valendo: no primeiro acesso, o responsável informa nome e sobrenome, cargo, e-mail e WhatsApp, cria uma senha nova e declara que representa a academia; a partir daí, a conta entra também por esse e-mail, que recebe o código do "Esqueci a senha". O responsável principal pode dar acesso a outras pessoas da academia com um convite pelo e-mail delas, até o número de pessoas do plano (o convite que ainda não foi usado conta no número e pode ser cancelado): a pessoa cria a conta com esse e-mail e a própria senha e, ao confirmar o e-mail, já entra na academia. Ele também pode escolher o que cada uma pode fazer (editar a ficha, responder avaliações, promoções e leilão, pagamentos) e tornar outra pessoa responsável principal também; os responsáveis principais podem tudo na academia, respondem pelo que a equipe faz e recebem um e-mail a cada compra feita para ela, com quem comprou e o valor. Só o GuiaTennis tira um responsável principal, ou ele mesmo deixa de ser, se houver outro. Quem tem acesso à academia pode contestar o acesso de outra pessoa da academia, respondendo primeiro sobre si (quem é na academia, o que faz e há quanto tempo está lá) e depois sobre ela (se a conhece, quem é, o que faz, se suspeita de algo e por quê); nada muda na hora, a pessoa contestada é chamada a responder às mesmas perguntas sobre si, sem saber quem contestou, e o GuiaTennis compara os dois lados e decide se mantém ou tira o acesso. Quem pede para administrar uma academia que já tem responsável tem o pedido enviado a ele, com o nome e o e-mail de quem pediu; o responsável aceita ou recusa, e o GuiaTennis só decide em casos excepcionais. A mesma conta pode administrar mais de uma academia, em qualquer plano, e pedir uma academia enquanto outro pedido ainda está em análise: cada academia é pedida e confirmada separadamente, do mesmo jeito, e o plano, as pessoas com acesso e os números são de cada academia. Cada academia tem o próprio plano: a academia que entra na conta começa no Básico, e o plano de uma não vale para as outras. <strong>Quem administra uma academia não avalia essa academia</strong>, nem com o e-mail ou o WhatsApp de quem a administra; nas outras academias, a mesma conta é usada como a de qualquer jogador. Na área da academia é possível editar a ficha da própria academia e responder às avaliações dela. A academia não pode apagar avaliações, avaliar a si mesma, mudar a situação, a exibição ou o plano da ficha, nem mexer em outra academia. Quem administra a academia pode pausar a ficha dela (tirar da busca por um tempo, ou até voltar) e trazer de volta, uma academia por vez; a pausa feita pelo GuiaTennis só o GuiaTennis desfaz. A ficha da academia é pública e continua no Guia mesmo que ninguém a administre, enquanto a academia estiver aberta ou houver informações públicas sobre ela. Se a academia fechar as portas, o responsável principal avisa no GuiaTennis Parceiros (Suas academias › A academia fechou as portas?): a ficha sai do site na hora e, depois de o GuiaTennis conferir, sai do Guia, e o cadastro fica guardado como fechado (cadastro inativo), com as avaliações; se a academia continuar aberta, ou se o aviso for cancelado, a ficha volta ao site como estava; o GuiaTennis também tira a ficha da academia que fechou quando confere por conta própria. Quem administra a academia pode excluir a própria conta, no Perfil do GuiaTennis Parceiros ou em "Minha conta", no site dos jogadores (é a mesma conta, e excluir num lugar exclui nos dois): se houver outro acesso à academia, a pessoa mais antiga da equipe passa a ser a responsável principal e assume o plano, inclusive o pagamento, quando houver; sem outro acesso, a academia volta ao plano Básico e fica sem responsável, até alguém pedir para administrá-la. O que a academia salva passa a aparecer como informação confirmada por ela, e ela responde pelo que publica. A academia autoriza o GuiaTennis a usar o nome, as fotos, o bairro, a cidade e os preços da ficha para divulgar a própria ficha, inclusive nos anúncios do GuiaTennis no Instagram, no Facebook, no Google e em outras plataformas de anúncio, sempre com o link para a ficha dela; quem preferir ficar de fora dos anúncios avisa o GuiaTennis. As respostas são públicas, uma por avaliação, aparecem embaixo da avaliação como "Resposta da academia" e devem ser respeitosas, sem expor dados de quem avaliou. A academia pode editar a resposta quando quiser; a resposta editada passa a mostrar "editada". Se quem avaliou editar a avaliação, a resposta continua embaixo dela, e a academia recebe um e-mail para conferir. O GuiaTennis pode remover respostas que desrespeitem estes termos e suspender o acesso em caso de uso indevido. A senha é da academia: não a compartilhe com quem não responde por ela. Os planos (Básico, gratuito; Completo e Premium) definem o que a ficha mostra e quantas pessoas têm acesso. Todos mostram todas as comodidades; o Completo e o Premium mostram quantos contatos a ficha recebeu nos últimos 30 dias, e o Premium recebe o relatório completo do mês por e-mail. Hoje, cada plano inclui (como mostra a página Plano do GuiaTennis Parceiros)<!--planos-->. Todo plano recebe, no começo de cada mês, o resumo do mês anterior por e-mail (acessos à ficha e avaliações). O que a academia guardou além do que o plano mostra continua guardado e volta a aparecer se ela aprimorar o plano. No cadastro e na edição, a academia preenche tudo o que quiser; ao finalizar, o site mostra o que o plano esconde e deixa escolher outro plano. Enquanto o Completo está grátis, escolhê-lo ali (ou em Plano, pelo responsável principal) muda o plano da academia na hora. <!--precos--> O primeiro mês do Premium é grátis, uma vez por academia, sem cartão e sem cobrança automática. Cinco dias antes do fim do mês grátis, ou do período pago, o responsável principal recebe um e-mail; sem pagamento, a academia passa sozinha para o plano escolhido (o Completo, se nada for escolhido e ele estiver grátis; se não, o Básico). Cada pagamento soma um mês (ou um ano) ao prazo. O responsável principal pode ligar a renovação automática, no cartão de crédito (ou no Pix Automático, quando ele aparecer em Plano), pelas assinaturas do Mercado Pago: o valor do plano é cobrado automaticamente no fim de cada período (no mês grátis, só no fim dele) até o cancelamento, e o e-mail de cinco dias antes diz o valor, o dia e a forma de pagamento. A cobrança que não passa é tentada de novo pelo Mercado Pago por alguns dias; sem pagamento, a academia passa para o plano escolhido. O responsável principal cancela quando quiser, em Plano › "Cancelar assinatura", e escolhe se a academia vai para o Completo (enquanto ele está grátis) ou para o Básico: o plano continua até o fim do período já pago, a renovação automática para na hora e nada mais é cobrado. A compra pode ser desfeita em até 7 dias, com a devolução do valor (Código de Defesa do Consumidor, art. 49); no plano anual, quem cancela depois disso pode pedir pelo chat de ajuda a devolução dos meses inteiros que faltam, com os meses usados cobrados pelo preço do mensal. Uma mudança de preço é avisada com 30 dias de antecedência e só vale a partir do período seguinte; para quem já paga, uma vantagem também só sai do plano com esse aviso. As 15 primeiras academias cujo responsável chegar ao GuiaTennis, confirmando a ficha da academia com o GuiaTennis ou entrando no GuiaTennis Parceiros (cadastrando a academia ou pedindo para administrar a ficha dela), ganham o selo "Fundadora do GuiaTennis" na ficha, para sempre, pela ordem de chegada; os acessos criados pelo GuiaTennis sem a academia não contam. Os créditos de promoções são comprados à parte, com Pix ou cartão pelo Mercado Pago (no Pix, os créditos valem 5% a mais e o plano tem 5% de desconto), valem para as promoções (os dias na ficha e o alcance) e não são devolvidos depois de usados. O reembolso é pedido em Pagamentos › "Pedir reembolso", com o motivo; o GuiaTennis analisa e responde por e-mail. Nos créditos, são devolvidos os ainda não usados, na proporção do valor pago; no plano, valem as regras acima. O valor volta pelo Mercado Pago, no mesmo meio de pagamento. Quando um pagamento é devolvido, pelo GuiaTennis, pelo Mercado Pago ou por contestação no cartão, os créditos correspondentes saem do saldo e o prazo do plano é reduzido na mesma proporção (na devolução integral, o plano e a renovação automática terminam). Toda compra, de créditos ou do plano, começa pelos dados do comprador (CNPJ ou CPF, razão social ou nome e o e-mail que recebe a nota), que a academia informa e por cuja exatidão responde; eles vão ao Mercado Pago como os de quem paga, e o GuiaTennis emite a nota de cada compra paga com esses dados e a manda a esse e-mail. No plano Premium, a academia ganha o selo dourado ao lado do nome e pode aparecer no topo da busca, identificada como patrocinada ("Patrocinado"): no máximo duas por busca, entre as que atendem aos filtros escolhidos pelo jogador e, quando ele informa onde está, a até 10 km. Abaixo delas, a lista mostra todas as academias na ordem escolhida pelo jogador, inclusive as do topo, de novo no lugar delas e sem a marcação; essa ordem não depende do plano. No início e no alto da busca, pode aparecer também uma faixa pequena marcada "Patrocinado", com o nome de uma academia perto do lugar buscado e a promoção dela, paga pela academia (o alcance de Promover); ela não muda a ordem da lista. As "Mais bem avaliadas" da página inicial seguem só a nota dada pelos jogadores no GuiaTennis (4 ou mais, pesando quantas avaliações cada academia tem), sem relação com o plano. Na página inicial, as academias Premium aparecem primeiro entre as "Academias recomendadas", também identificadas como "Patrocinado"; depois vêm as do plano Completo, da ficha mais completa para a menos completa, e as vagas que sobram vão para as mais bem avaliadas e com a ficha mais completa — sempre antes as que ficam perto de quem procura. Nos planos Completo e Premium, a academia também pode divulgar uma promoção por vez na ficha e no resultado da busca, em pacotes de dias pagos com os créditos, pelo preço mostrado antes de publicar (quanto mais dias, menor o preço de cada dia; no Premium, 15% a menos). A 1ª promoção de cada academia pode ter dias grátis. Mudar o texto da promoção não custa nada; encerrar a promoção antes do fim devolve aos créditos os dias pagos que ainda não começaram, pelo preço por dia pago. Se a academia voltar ao Básico, a promoção sai da ficha e da busca, sem devolução. A promoção é da academia: ela responde pelo que anuncia e cumpre as condições combinadas com o jogador. O GuiaTennis pode remover a promoção enganosa ou que descumpra estes termos. Ao promover, a academia paga num pagamento só, com os créditos, os dias da promoção na ficha e, se quiser, o alcance: aparições numa faixa marcada "Patrocinado" no início e no alto da busca, perto da academia, pelo preço do dia, que depende dos acessos ao site e do que as outras academias do bairro investem, com o mínimo de R$ 30 por mil aparições (no Premium, 15% de desconto nos dias e no alcance). A mesma pessoa vê a mesma faixa no máximo três vezes por dia, e a estimativa de aparições mostrada antes de pagar não é garantia. No plano Premium, o alcance também concorre ao e-mail semanal com as promoções do bairro, marcado como patrocinado: duas vezes por semana, o GuiaTennis manda aos jogadores do bairro que pediram promoções a promoção com o maior alcance e a melhor qualidade, e o valor sai do alcance dela. O alcance que não for usado volta aos créditos quando a promoção termina ou é encerrada. Ganham as duas maiores notas (o alcance da semana vezes a qualidade da ficha e da promoção): a 1ª sai na terça e a 2ª na sexta, e quem ganha paga só o suficiente para ficar à frente da academia seguinte, mais R$ 1, tirado do próprio alcance; quem não ganha não paga pelo e-mail. A academia responde pelo que escreve na promoção, e o GuiaTennis pode não enviar a promoção enganosa ou fora do assunto, devolvendo o valor aos créditos. <strong>Feedback ao GuiaTennis:</strong> jogadores e academias com conta podem dar uma nota de 1 a 5 ao GuiaTennis, com o que mais ajudou ou o que faltou e um comentário opcional, e editar a avaliação quando quiserem. Por enquanto, a nota e os comentários não aparecem no site: só a administração do GuiaTennis vê, e quem enviou vê o próprio feedback e a resposta na página Feedback (o jogador em guiatennis.com.br/feedback; a academia no GuiaTennis Parceiros › Feedback). O comentário só é usado na divulgação do GuiaTennis (no site, nas redes sociais e em anúncios) com a autorização de quem escreveu, dada numa caixa opcional ao enviar o feedback, com o primeiro nome e a inicial do sobrenome do jogador ou o nome da academia; a autorização pode ser retirada a qualquer momento em "Editar avaliação", e aí o GuiaTennis para de usar o comentário. A nota média, sem nomes, pode passar a aparecer no site. O GuiaTennis responde os feedbacks e não paga nem dá vantagem por eles. Pelo chat de ajuda, quem tem conta também pode informar um erro ou dar uma sugestão e acompanhar a situação na página Feedback; o GuiaTennis pode ler as conversas guardadas na conta, para responder e melhorar o site, e responder por ali.</p>
 <p class="field-label" style="margin-top:16px">5. Conta, identificação para avaliar ou cadastrar</p>
 <p style="font-size:14px">Buscar, comparar e chamar academias não exige conta. <strong>Para avaliar, é preciso ter uma conta do GuiaTennis com o e-mail confirmado</strong> (nome e sobrenome, e-mail e senha; a cidade é opcional; o e-mail é confirmado por um código mandado a ele), e cada conta faz uma avaliação por academia. Quem avaliou pode editar a nota e o texto da própria avaliação quando quiser, com a mesma declaração de que ela é verídica e segue estes Termos; a avaliação continua com a data de quando foi feita e passa a mostrar "editada", e quem administra a academia recebe um e-mail com a avaliação editada. Enquanto o nome estiver suspenso, a conta não avalia nem edita avaliações. Informar um problema numa ficha também pede a conta com o e-mail confirmado; denunciar uma avaliação pede a conta. O nome da conta aparece junto das suas avaliações. Na conta, você escolhe se quer receber por e-mail avisos de academias novas na sua cidade, promoções das suas academias favoritas e das academias perto de você e novidades do GuiaTennis — todos começam desligados e podem ser mudados ou desligados a qualquer momento em "Minha conta". Você também pode excluir a conta por lá; as avaliações continuam publicadas, sem o nome e sem a ligação com a conta: aparecem como "Usuário do GuiaTennis". A senha é sua: não a compartilhe.</p>
 <p style="font-size:14px"><strong>Nomes.</strong> O nome da conta (de jogador ou do GuiaTennis Parceiros) e o nome da academia não podem ter palavrão, ofensa, apelido que humilhe alguém, conteúdo discriminatório ou de ódio, nada que a lei brasileira proíba, nem se passar por outra pessoa, academia ou empresa. A academia usa o nome com que atende os alunos. <strong>O nome da conta que desrespeitar essas regras fica suspenso por 15 dias:</strong> sai do site na hora (nas avaliações, aparece "Usuário do GuiaTennis"), a conta não avalia enquanto isso, e a pessoa recebe um e-mail com o motivo e o prazo para trocar, e um lembrete 3 dias antes do fim. Se a pessoa trocar, o nome volta a aparecer; se não trocar em 15 dias, a conta é excluída, o e-mail dela não cria outra conta, e as avaliações continuam publicadas como "Usuário do GuiaTennis". O GuiaTennis pode alterar o nome da academia na ficha, e quem administra a academia recebe um e-mail com o nome de antes e o novo.</p>
@@ -29057,6 +29185,33 @@ const TERMS_HTML = `
 <p class="field-label" style="margin-top:16px">12. Contato</p>
 <p style="font-size:14px">WhatsApp (11) 92745-6457 · contato@guiatennis.com.br</p>
 `;
+// Regra 371: o que cada plano inclui e os preços, nos Termos, vêm da aba Planos do admin (a mesma configuração da
+// página Plano), como os Termos do Spotify e da Netflix, que remetem aos planos em vigor.
+function planosNosTermos() {
+  const partes = (k) => {
+    const c = configDoPlano(k);
+    return [
+      c.fotos === 1 ? "1 foto" : `até ${c.fotos} fotos`,
+      c.contatos_extras ? "WhatsApp, Instagram, site e o botão de reserva online" : "só o WhatsApp",
+      c.cancelamento ? "a regra de cancelamento" : "sem a regra de cancelamento",
+      c.chegada ? "como chegar (fachada, entrada e onde estacionar)" : "sem \"como chegar\"",
+      c.fotos_do_catalogo ? "uma foto para cada aula do catálogo e para a locação" : "",
+      c.sobre === "academia" ? "o \"Sobre a academia\" escrito pela academia" : c.sobre === "resumo" ? "o \"Sobre a academia\" com o resumo das avaliações" : "",
+      c.numeros ? "os números da própria ficha (visitas, contatos, o dia a dia, de onde vieram, o aparelho, os bairros de quem procurou e a média das academias da cidade)" : "",
+      c.pessoas === 1 ? "1 pessoa com acesso" : `até ${c.pessoas} pessoas com acesso`,
+    ];
+  };
+  return ": " + CHAVES_DOS_PLANOS.map(k => `no ${nomeDoPlano(k)}, ${listaPt(partes(k))}`).join("; ");
+}
+function precosNosTermos() {
+  const completo = completoGratis("completo")
+    ? `O Completo está grátis por tempo limitado: antes de ele passar a ser cobrado (preço regular: R$ ${valorNormalDoPlano("completo", "mensal")} por mês), a academia é avisada por e-mail com pelo menos 30 dias de antecedência, e nada é cobrado sem ela escolher pagar.`
+    : `O Completo é por assinatura, sem fidelidade: ${precosDoPlanoNoTexto("completo")}, com 5% de desconto no Pix. Quem já estava no Completo quando ele era grátis continua nele, sem cobrança, até escolher pagar.`;
+  return `${completo} O Premium é por assinatura, sem fidelidade: ${precosDoPlanoNoTexto("premium")}, com 5% de desconto no Pix.`;
+}
+function termosDeUso() {
+  return TERMS_HTML.replace("<!--planos-->", planosNosTermos()).replace("<!--precos-->", precosNosTermos());
+}
 
 const PRIVACY_HTML = `
 <p class="footnote">Última atualização: 16 de dezembro de 2026</p>
@@ -29157,7 +29312,15 @@ const CHAT_TEMAS = [
     a: [{ t: "Suas academias", ir: "pc:academias" }] },
   { id: "planos", onde: "parceiros", t: "Planos e preços", rcAntes: x => `A ${x.c.name} está no ${x.nome}. `,
     p: ["plano", "preco", "valor", "quanto custa", "quanto e", "premium", "completo", "basico", "pagar", "pagamento", "mensalidade", "assinatura", "gratis", "gratuito", "renovacao", "renovar", "cobranca automatica", "debito automatico", "pix automatico", "trocar o cartao", "reembolso", "estorno", "estornar", "devolucao", "devolver o dinheiro", "cancelar a compra"],
-    r: "O Básico é grátis: a academia aparece na busca, recebe contato no WhatsApp, edita a ficha e responde às avaliações. O Completo mostra a ficha inteira, para até 5 pessoas da equipe, mostra quantos jogadores chamaram a academia nos últimos 30 dias, entra entre as \"Academias recomendadas\", quanto mais completa a ficha, e publica promoções na ficha, em pacotes por dia. O Premium tem o selo dourado, aparece no topo da busca como \"Patrocinado\" e entre as recomendadas da página inicial, paga 15% menos para promover, leva as promoções ao e-mail do bairro e mostra os números da ficha. O Completo está grátis por tempo limitado. O Premium custa R$ 49 por mês no lançamento (preço regular: R$ 89), com o 1º mês grátis, sem cartão. Em Plano, a renovação automática no cartão cobra automaticamente no fim de cada período (no mês grátis, só no fim dele), com um e-mail cinco dias antes; \"Trocar o cartão\" muda o cartão. Para cancelar, Plano › \"Cancelar assinatura\": a renovação para na hora, o Premium fica até o fim do período, e a academia escolhe ir para o Completo ou para o Básico. Sem fidelidade. Reembolso: em Pagamentos, \"Pedir reembolso\" na compra.",
+    // Regra 371: as pessoas, o que a ficha mostra e os preços vêm da aba Planos do admin.
+    get r() {
+      const comp = configDoPlano("completo");
+      return "O Básico é grátis: a academia aparece na busca, recebe contato no WhatsApp, edita a ficha e responde às avaliações. "
+        + `O Completo mostra ${comp.contatos_extras && comp.cancelamento && comp.chegada ? "a ficha inteira" : "na ficha " + listaPt(partesDaFichaDoPlano("completo"))}, para até ${comp.pessoas} pessoas da equipe, mostra quantos jogadores chamaram a academia nos últimos 30 dias, entra entre as "Academias recomendadas", quanto mais completa a ficha, e publica promoções na ficha, em pacotes por dia. `
+        + `O Premium tem o selo dourado, aparece no topo da busca como "Patrocinado" e entre as recomendadas da página inicial, paga 15% menos para promover, leva as promoções ao e-mail do bairro${configDoPlano("premium").numeros ? " e mostra os números da ficha" : ""}. `
+        + `${completoNoTexto()}. O Premium custa ${precoMensalNoTexto("premium")}, com o 1º mês grátis, sem cartão. `
+        + `Em Plano, a renovação automática no cartão cobra automaticamente no fim de cada período (no mês grátis, só no fim dele), com um e-mail cinco dias antes; "Trocar o cartão" muda o cartão. Para cancelar, Plano › "Cancelar assinatura": a renovação para na hora, o Premium fica até o fim do período, e a academia ${completoGratis("completo") ? "escolhe ir para o Completo ou para o Básico" : "vai para o Básico"}. Sem fidelidade. Reembolso: em Pagamentos, "Pedir reembolso" na compra.`;
+    },
     a: [{ t: "Ver os planos", ir: "pc:plano" }] },
   { id: "comissao", onde: "parceiros", t: "Comissão",
     p: ["comissao", "taxa", "porcentagem", "intermedi", "repasse", "cobra", "cobram", "cobrado"],
@@ -29210,10 +29373,10 @@ const CHAT_TEMAS = [
     a: [] },
   { id: "desempenho", onde: "parceiros", t: "Visitas e contatos da academia",
     p: ["desempenho", "visitas", "acessos", "relatorio", "estatistic", "quantas pessoas", "quantos jogadores", "cliques", "metricas", "resultado"],
-    r: "Em Atualizações, todo plano vê os acessos dos últimos 30 dias. No Premium, Desempenho mostra também quantas pessoas chamaram a academia, de onde vieram e os bairros de quem procurou. São contagens: ninguém é identificado.",
+    get r() { return "Em Atualizações, todo plano vê os acessos dos últimos 30 dias. " + primeiraMaiuscula(noPlanosQueTem(c => c.numeros)) + ", Desempenho mostra também quantas pessoas chamaram a academia, de onde vieram e os bairros de quem procurou. São contagens: ninguém é identificado."; },
     a: [{ t: "Abrir Desempenho", ir: "pc:desempenho" }],
-    rc: x => (x.l.numeros ? `A ${x.c.name} está no Premium: em Desempenho, os acessos, quem chamou (WhatsApp, Instagram, site), de onde vieram e os bairros de quem procurou. São contagens: ninguém é identificado.`
-      : `A ${x.c.name} está no ${x.nome}: em Atualizações, os acessos dos últimos 30 dias. Quem chamou e de onde vieram ficam no Premium.`),
+    rc: x => (x.l.numeros ? `A ${x.c.name} está no ${x.nome}: em Desempenho, os acessos, quem chamou (WhatsApp, Instagram, site), de onde vieram e os bairros de quem procurou. São contagens: ninguém é identificado.`
+      : `A ${x.c.name} está no ${x.nome}: em Atualizações, os acessos dos últimos 30 dias. Quem chamou e de onde vieram ficam ${noPlanosQueTem(c => c.numeros)}.`),
     ac: x => (x.l.numeros ? null : [{ t: "Abrir Atualizações", ir: "pc:painel" }, { t: "Ver o meu plano", ir: "pc:plano" }]) },
   { id: "numeros", onde: "todos", t: "Como são contados os números",
     p: ["como sao contados", "como e contado", "numeros do site", "visitas ao guiatennis", "1 em", "de onde vem os numeros"],
@@ -29225,9 +29388,9 @@ const CHAT_TEMAS = [
     a: [{ t: "Abrir Avaliações", ir: "pc:avaliacoes" }] },
   { id: "pessoas", onde: "parceiros", t: "Dar acesso a mais pessoas",
     p: ["pessoas", "quantas pessoas posso", "adicionar pessoa", "colocar mais pessoas", "equipe", "funcionari", "dar acesso", "outro email", "outro e mail", "socio", "professor", "colega", "recepcion", "acesso para", "permissao", "permissoes", "funcoes", "o que cada um pode", "responsavel principal", "outro principal"],
-    r: "Em Acessos, o responsável principal adiciona quem trabalha com ele pelo e-mail: 1 pessoa no Básico, até 5 no Completo e até 10 no Premium. Embaixo de cada pessoa, escolhe o que ela pode fazer (Editar a ficha, Responder avaliações, Promoções e leilão, Pagamentos) e pode torná-la responsável principal também.",
+    get r() { return `Em Acessos, o responsável principal adiciona quem trabalha com ele pelo e-mail: ${pessoasPorPlanoNoTexto("1 pessoa")}. Embaixo de cada pessoa, escolhe o que ela pode fazer (Editar a ficha, Responder avaliações, Promoções e leilão, Pagamentos) e pode torná-la responsável principal também.`; },
     a: [{ t: "Abrir Acessos", ir: "pc:pessoas" }],
-    rc: x => `Em Acessos, o responsável principal adiciona quem trabalha com ele pelo e-mail. No ${x.nome}, a ${x.c.name} tem até ${x.pessoas} ${plural(x.pessoas, "pessoa", "pessoas")}${x.plano === "premium" ? "" : "; o plano acima libera mais"}. Embaixo de cada pessoa, ele escolhe o que ela pode fazer (Editar a ficha, Responder avaliações, Promoções e leilão, Pagamentos) e pode torná-la responsável principal também.` },
+    rc: x => `Em Acessos, o responsável principal adiciona quem trabalha com ele pelo e-mail. No ${x.nome}, a ${x.c.name} tem até ${x.pessoas} ${plural(x.pessoas, "pessoa", "pessoas")}${CHAVES_DOS_PLANOS.some(k => ordemDoPlano(k) > ordemDoPlano(x.plano) && configDoPlano(k).pessoas > x.pessoas) ? "; o plano acima libera mais" : ""}. Embaixo de cada pessoa, ele escolhe o que ela pode fazer (Editar a ficha, Responder avaliações, Promoções e leilão, Pagamentos) e pode torná-la responsável principal também.` },
   { id: "ficha", onde: "parceiros", t: "Editar a ficha",
     p: ["edit", "edicao", "foto", "fotos", "imagem", "horario", "endereco", "telefone", "whatsapp da academia", "atualizar", "corrigir", "mudar a ficha", "informacoes da academia", "cancelamento", "como chegar"],
     r: "Em Minha ficha, toque em \"Editar a ficha\": nome e endereço, modalidade e preço, quadras, contato, fotos, horário, cancelamento e como chegar, uma parte por tela. O que aparece depende do plano.",
@@ -29239,7 +29402,7 @@ const CHAT_TEMAS = [
     a: [{ t: "Suas academias", ir: "pc:academias" }] },
   { id: "reserva-pc", onde: "parceiros", t: "Reserva online na ficha",
     p: ["reserv", "agendamento", "agenda online", "calendly", "sistema de reserva", "link de reserva"],
-    r: "Em Minha ficha › Editar a ficha, na parte Contato, cole o link do sistema de reservas que vocês já usam. No Completo e no Premium, a ficha ganha o botão \"Reservar online\". Com " + listaPt(SISTEMAS_COM_AGENDA.map(x => x.nome)) + ", a agenda abre dentro do GuiaTennis; com os outros, abre em outra aba. A reserva e o pagamento continuam no sistema de vocês, e os cliques entram nos contatos do Desempenho.",
+    get r() { return "Em Minha ficha › Editar a ficha, na parte Contato, cole o link do sistema de reservas que vocês já usam. " + primeiraMaiuscula(noPlanosQueTem(c => c.contatos_extras)) + ", a ficha ganha o botão \"Reservar online\". Com " + listaPt(SISTEMAS_COM_AGENDA.map(x => x.nome)) + ", a agenda abre dentro do GuiaTennis; com os outros, abre em outra aba. A reserva e o pagamento continuam no sistema de vocês, e os cliques entram nos contatos do Desempenho."; },
     a: [{ t: "Abrir Minha ficha", ir: "pc:ficha" }] },
   { id: "qr", onde: "parceiros", t: "QR code da ficha",
     p: ["qr", "qrcode", "recepcao", "cartaz", "imprimir"],
@@ -29884,13 +30047,29 @@ function contextoDoChatPc() {
   const p = plano && PC_PLANOS.find(x => x.key === plano);
   return { c, plano, nome: plano ? nomeDoPlano(plano) : "", l: limitesDoPlano(plano), pessoas: p ? p.pessoas : null };
 }
+// "No Básico, a ficha mostra até 3 fotos; no Completo e no Premium, 5." (regra 371: pela configuração).
+function fotosPorPlanoNoTexto(x) {
+  const grupos = [];
+  CHAVES_DOS_PLANOS.forEach(k => {
+    const n = configDoPlano(k).fotos, g = grupos.find(y => y.n === n);
+    if (g) g.ks.push(k); else grupos.push({ n, ks: [k] });
+  });
+  if (x && x.c) {
+    const mais = grupos.filter(g => g.n > x.l.fotos).map(g => `${listaPt(g.ks.map(k => "no " + nomeDoPlano(k)))}, ${g.n}`);
+    return `No ${x.nome}, a ficha mostra até ${x.l.fotos} fotos${mais.length ? "; " + mais.join("; ") : ""}.`;
+  }
+  return grupos.map((g, i) => {
+    const quem = listaPt(g.ks.map(k => "o " + nomeDoPlano(k)));
+    return i ? `${quem}, ${g.n}` : `${primeiraMaiuscula(quem)} ${g.ks.length > 1 ? "mostram" : "mostra"} ${g.n} ${g.n === 1 ? "foto" : "fotos"}`;
+  }).join("; ") + ".";
+}
 // As partes da ficha (Editar a ficha), com o que o plano libera.
 const CHAT_DETALHES_PC = [
   { id: "pc-fotos", t: "Fotos", p: ["foto", "fotos", "imagem", "imagens", "capa"],
     r: x => "Em Minha ficha › Editar a ficha, na parte Fotos: envie, troque a ordem e escolha a de capa. "
-      + (x.c ? `No ${x.nome}, a ficha mostra até ${x.l.fotos} fotos${x.l.fotos < FOTOS_MAXIMO ? `; no Completo e no Premium, ${FOTOS_MAXIMO}` : ""}.` : `O Básico mostra 3 fotos; o Completo e o Premium, ${FOTOS_MAXIMO}.`) },
+      + fotosPorPlanoNoTexto(x) },
   { id: "pc-preco", t: "Preço", p: ["preco", "valor da aula", "valor da hora", "hora aula", "quanto cobro", "sob consulta", "catalogo", "aula infantil", "aula para criancas", "aulas para criancas", "idade", "intervalo", "faixa de preco", "valor mensal", "aula mensal", "locacao mensal"], nao: ["plano", "planos", "premium", "completo", "basico", "mensalidade", "guiatennis"],
-    r: () => "Em Minha ficha › Editar a ficha, na parte Modalidades, marque Aulas e/ou Locação de quadra: a parte de cada uma aparece em seguida. Logo abaixo, em \"A academia também oferece\", marque Locação para eventos, Ranking ou Projeto social: cada um ganha a sua parte em seguida (eventos e ranking com o valor e, no Premium, a foto; o projeto social com o texto de como participar) e aparece na ficha, em \"Também oferece\", com o WhatsApp para o jogador perguntar, e nos filtros da busca. Na parte Aulas: escolha para quem são (adultos, crianças ou os dois; nas crianças, uma faixa de idade para cada turma, com \"Adicionar faixa de idade\"), os formatos (individual, em dupla, em grupo) e, em cada um, os valores avulso e mensal, os dois por aula, e a foto. Na parte Locação: escolha avulsa e/ou mensal, com o valor por hora e a foto de cada uma. Cada valor pode ser um número, com os centavos depois da vírgula (ex.: 150,50), ou um intervalo (ex.: 150 a 200, que a ficha mostra como \"R$ 150 a 200\"). Cada opção aparece como um cartão na ficha, com o WhatsApp já sobre ela. Sem valor, a ficha mostra \"Sob consulta\" e o jogador combina com vocês: na aula, quando ainda não há nada escolhido (marcar Aulas já basta), quando nenhum formato é escolhido ou quando os dois valores ficam em branco (com um preenchido, o outro em branco não aparece; para ele aparecer \"Sob consulta\", escreva 0 ou -); na locação, a avulsa ou a mensal marcada sem valor." },
+    r: () => "Em Minha ficha › Editar a ficha, na parte Modalidades, marque Aulas e/ou Locação de quadra: a parte de cada uma aparece em seguida. Logo abaixo, em \"A academia também oferece\", marque Locação para eventos, Ranking ou Projeto social: cada um ganha a sua parte em seguida (eventos e ranking com o valor e, " + noPlanosQueTem(c => c.fotos_do_catalogo) + ", a foto; o projeto social com o texto de como participar) e aparece na ficha, em \"Também oferece\", com o WhatsApp para o jogador perguntar, e nos filtros da busca. Na parte Aulas: escolha para quem são (adultos, crianças ou os dois; nas crianças, uma faixa de idade para cada turma, com \"Adicionar faixa de idade\"), os formatos (individual, em dupla, em grupo) e, em cada um, os valores avulso e mensal, os dois por aula, e a foto. Na parte Locação: escolha avulsa e/ou mensal, com o valor por hora e a foto de cada uma. Cada valor pode ser um número, com os centavos depois da vírgula (ex.: 150,50), ou um intervalo (ex.: 150 a 200, que a ficha mostra como \"R$ 150 a 200\"). Cada opção aparece como um cartão na ficha, com o WhatsApp já sobre ela. Sem valor, a ficha mostra \"Sob consulta\" e o jogador combina com vocês: na aula, quando ainda não há nada escolhido (marcar Aulas já basta), quando nenhum formato é escolhido ou quando os dois valores ficam em branco (com um preenchido, o outro em branco não aparece; para ele aparecer \"Sob consulta\", escreva 0 ou -); na locação, a avulsa ou a mensal marcada sem valor." },
   { id: "pc-horario", t: "Horário", p: ["horario", "horarios", "funcionamento", "que horas"],
     r: () => "Em Minha ficha › Editar a ficha, na parte Horário: os dias e as horas em que a academia funciona." },
   { id: "pc-quadras", t: "Quadras", p: ["quadra", "quadras", "saibro", "rapida", "coberta", "piso"],
@@ -29899,16 +30078,16 @@ const CHAT_DETALHES_PC = [
     r: () => "Em Minha ficha › Editar a ficha, na parte Nome e endereço: confira o endereço e o pino no mapa. É dele que a busca mede a distância." },
   { id: "pc-contato", t: "Contato", p: ["whatsapp", "telefone", "celular", "instagram", "site"],
     r: x => "Em Minha ficha › Editar a ficha, na parte Contato: o WhatsApp que o jogador chama"
-      + (x.l.contatos.includes("instagram") ? ", o Instagram, o site e o link de reserva online." : `. Instagram, site e reserva online aparecem no Completo e no Premium${x.c ? ` (a ${x.c.name} está no ${x.nome})` : ""}.`) },
+      + (x.l.contatos.includes("instagram") ? ", o Instagram, o site e o link de reserva online." : `. Instagram, site e reserva online aparecem ${noPlanosQueTem(c => c.contatos_extras)}${x.c ? ` (a ${x.c.name} está no ${x.nome})` : ""}.`) },
   { id: "pc-comodidades", t: "Comodidades", p: ["comodidade", "comodidades", "estacionamento", "vestiario", "lanchonete", "wifi"],
     r: x => "Em Minha ficha › Editar a ficha, na parte Comodidades: marque o que a academia oferece. "
       + "Todas aparecem na ficha, em todos os planos, e viram filtro na busca." },
   { id: "pc-cancelamento", t: "Cancelamento", p: ["cancelamento", "desmarcar", "remarcar", "politica"],
     r: x => "Em Minha ficha › Editar a ficha, na parte Cancelamento: a regra para desmarcar aula e locação. "
-      + (x.l.cancelamento ? "O seu plano mostra a regra na ficha." : `Ela aparece no Completo e no Premium${x.c ? `; a ${x.c.name} está no ${x.nome}` : ""}.`) },
+      + (x.l.cancelamento ? "O seu plano mostra a regra na ficha." : `Ela aparece ${noPlanosQueTem(c => c.cancelamento)}${x.c ? `; a ${x.c.name} está no ${x.nome}` : ""}.`) },
   { id: "pc-chegar", t: "Como chegar", p: ["como chegar", "fachada", "entrada", "onde estacionar"],
     r: x => "Em Minha ficha › Editar a ficha, na parte Como chegar: a fachada, a entrada e onde estacionar. "
-      + (x.l.chegada ? "O seu plano mostra isso na ficha." : `Aparece no Completo e no Premium${x.c ? `; a ${x.c.name} está no ${x.nome}` : ""}.`) },
+      + (x.l.chegada ? "O seu plano mostra isso na ficha." : `Aparece ${noPlanosQueTem(c => c.chegada)}${x.c ? `; a ${x.c.name} está no ${x.nome}` : ""}.`) },
 ].map(d => ({ ...d, temas: ["ficha"], a: [{ t: "Abrir Minha ficha", ir: "pc:ficha" }] }));
 function detalhePorId(id) {
   return CHAT_DETALHES.find(d => d.id === id) || CHAT_DETALHES_PC.find(d => d.id === id) || null;
@@ -30992,6 +31171,9 @@ const ADMIN_ABAS = [
   // Emissor Nacional, com os dados para copiar, como a área Finanças da
   // Shopify.
   { aba: "compras", t: "Compras e notas", ic: "bag", sub: "As compras de créditos e planos e as notas fiscais, automáticas ou à mão." },
+  // Planos (regra 371, pedido do Breno em 17/12/2026: "eu preciso de algum lugar para configurar os planos, preço,
+  // vantagens de cada um"), como os produtos e as "features" (Entitlements) do Stripe e os planos do admin da Shopify.
+  { aba: "planos", t: "Planos", ic: "list", sub: "O preço e o que cada plano inclui. A ficha, a página Plano, a Ajuda, o chat e os Termos seguem o que ficar aqui." },
   { aba: "emails", t: "E-mails", ic: "mail", sub: "Os avisos que o GuiaTennis manda e a situação de cada um." },
   // A nota do GuiaTennis (regra 234): responder cada avaliação, marcar o que
   // virou melhoria e ver a nota que aparece no site, como o painel de
@@ -31040,6 +31222,7 @@ function carregarAbaDoAdmin() {
   if (aba === "leiloes") carregarLeiloesDoAdmin();
   if (aba === "metas") carregarMetasDoAdmin();
   if (aba === "compras") carregarComprasDoAdmin();
+  if (aba === "planos") { state.admPlanos = null; carregarPrecosDosPlanos().then(() => { if (state.page === "admin") { state.admPlanos = null; render(); } }); }
   if (aba === "nota") carregarNotaDoGuiaAdmin();
   if (aba === "chat") carregarChatDoAdmin();
   if (aba === "falhas" || aba === "inicio") carregarFalhas();
@@ -32187,6 +32370,148 @@ function admLeiloesHtml() {
     </section>` : ""}`;
 }
 
+// ---------- Planos (regra 371) ----------
+// O que fica aqui vale na hora: a ficha de cada academia, o banco (pessoas e números) e os textos da página Plano,
+// da Ajuda, do chat e dos Termos. O banco recusa aumentar o preço ou tirar vantagem de um plano que alguém já paga,
+// sem o aviso de 30 dias dos Termos. O selo, o "Patrocinado", as recomendadas e as promoções continuam fixos.
+const ADM_PLANOS_CAMPOS = [
+  { campo: "contatos_extras", t: "Instagram, site e \"Reservar online\" na ficha" },
+  { campo: "cancelamento", t: "Regra de cancelamento e reposição" },
+  { campo: "chegada", t: "Como chegar: fachada, entrada e onde estacionar" },
+  { campo: "fotos_do_catalogo", t: "Uma foto para cada aula e locação do catálogo" },
+  { campo: "numeros", t: "Números do Desempenho: visitas, de onde vieram, bairros e histórico" },
+];
+const ADM_PLANOS_SOBRE = [
+  { v: "curto", t: "Resumo curto, feito pelo site" },
+  { v: "resumo", t: "Resumo das avaliações" },
+  { v: "academia", t: "Texto da própria academia" },
+];
+const ADM_PLANOS_FIXOS = [
+  "Selo Premium dourado ao lado do nome: Premium",
+  "No topo da busca da região, como \"Patrocinado\": Premium",
+  "Entre as \"Academias recomendadas\": Completo e Premium (o Premium primeiro)",
+  "Promoções na ficha e na busca: Completo e Premium (15% a menos no Premium)",
+  "E-mail das promoções do bairro: Premium",
+  "Quantos chamaram nos últimos 30 dias: Completo e Premium",
+  "Relatório completo do mês por e-mail: Premium",
+  "1º mês grátis do Premium (uma vez por academia) e 5% de desconto no Pix",
+];
+const ADM_PLANOS_PERIODOS = [["mensal", "Mensal"], ["anual", "Anual"]];
+function rascunhoDosPlanos() {
+  if (state.admPlanos) return state.admPlanos;
+  const planos = Object.fromEntries(CHAVES_DOS_PLANOS.map(k => [k, { ...configDoPlano(k) }]));
+  const precos = {};
+  ["completo", "premium"].forEach(k => ADM_PLANOS_PERIODOS.forEach(([per]) => {
+    precos[`${k}_${per}`] = { valor: valorDoPlano(k, per), normal: valorNormalDoPlano(k, per) };
+  }));
+  state.admPlanos = { planos, precos };
+  return state.admPlanos;
+}
+function admPlanosHtml() {
+  const d = state.precosDosPlanos || {};
+  if (!d.planos) return `<section class="adm-bloco"><p class="adm-nota">O banco ainda não tem o SQL dos planos (20261217140000). Rode Actions › Banco de dados; até lá, valem os planos de antes.</p></section>`;
+  const r = rascunhoDosPlanos();
+  const campo = (k, rotulo, controle, coluna) => `<label class="adm-plano-campo${coluna ? " coluna" : ""}"><span>${rotulo}</span>${controle}</label>`;
+  const marcar = (k, c) => `<input type="checkbox" data-adm-plano="${k}" data-campo="${c}" ${r.planos[k][c] ? "checked" : ""} />`;
+  const precos = (k) => `
+      <p class="adm-rotulo">Preço</p>
+      <div class="adm-plano-precos">
+        <span></span><b>Agora</b><b>Normal (riscado)</b>
+        ${ADM_PLANOS_PERIODOS.map(([per, nome]) => `<span>${nome}</span>
+          <input class="form-field" type="number" min="1" max="10000" step="1" inputmode="numeric" data-adm-preco="${k}_${per}" data-tipo="valor" value="${esc(r.precos[`${k}_${per}`].valor)}" aria-label="${nomeDoPlano(k)} ${per}: preço de agora, em reais" />
+          <input class="form-field" type="number" min="1" max="10000" step="1" inputmode="numeric" data-adm-preco="${k}_${per}" data-tipo="normal" value="${esc(r.precos[`${k}_${per}`].normal)}" aria-label="${nomeDoPlano(k)} ${per}: preço normal, riscado, em reais" />`).join("")}
+      </div>
+      <p class="adm-nota">Em reais. Com o normal acima do de agora, a página Plano mostra o normal riscado e "Preço de lançamento"; no Pix, 5% a menos.</p>`;
+  const cartao = (k) => `
+    <section class="adm-bloco">
+      <h2 class="adm-h2">${esc(nomeDoPlano(k))}</h2>
+      ${k === "basico" ? `<p class="adm-nota" style="margin-top:0">Grátis, sempre.</p>` : ""}
+      ${k === "completo" ? `${campo(k, "Grátis por enquanto", marcar(k, "gratis_por_enquanto"))}
+      <p class="adm-nota" style="margin-top:0">Desligado, quem entra no Completo paga; quem já está nele continua, sem cobrança, até escolher pagar, e quem sai do Premium vai para o Básico.</p>` : ""}
+      ${k !== "basico" ? precos(k) : ""}
+      <p class="adm-rotulo">Na ficha e na equipe</p>
+      ${campo(k, "Fotos na ficha", `<select class="form-field" data-adm-plano="${k}" data-campo="fotos">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${Number(r.planos[k].fotos) === n ? "selected" : ""}>${n}</option>`).join("")}</select>`)}
+      ${campo(k, "Pessoas com acesso", `<input class="form-field" type="number" min="1" max="50" step="1" inputmode="numeric" data-adm-plano="${k}" data-campo="pessoas" value="${esc(r.planos[k].pessoas)}" />`)}
+      ${ADM_PLANOS_CAMPOS.map(x => campo(k, esc(x.t), marcar(k, x.campo))).join("")}
+      ${campo(k, "\"Sobre a academia\"", `<select class="form-field" data-adm-plano="${k}" data-campo="sobre">${ADM_PLANOS_SOBRE.map(x => `<option value="${x.v}" ${r.planos[k].sobre === x.v ? "selected" : ""}>${esc(x.t)}</option>`).join("")}</select>`, true)}
+    </section>`;
+  return `
+    <div class="adm-planos">${CHAVES_DOS_PLANOS.map(cartao).join("")}</div>
+    <section class="adm-bloco">
+      <div class="adm-barra">
+        <button type="button" class="cta-btn cta-primary" id="adm-planos-salvar" style="width:auto;margin:0" ${state.admPlanosSalvando ? "disabled" : ""}>${state.admPlanosSalvando ? "Salvando…" : "Salvar os planos"}</button>
+        <button type="button" class="chip small" id="adm-planos-desfazer">Desfazer</button>
+      </div>
+      ${state.admPlanosErro ? `<p class="adm-erro" role="alert">${esc(state.admPlanosErro)}</p>` : ""}
+      <p class="adm-nota">Antes de salvar, o site mostra o que muda. Vale na hora para todas as academias. Para quem já paga, aumentar o preço ou tirar uma vantagem só depois de avisar com 30 dias de antecedência (Termos): o banco recusa antes disso.${d.planos_em ? ` Última mudança: ${esc(dataHora(d.planos_em))}.` : ""}</p>
+    </section>
+    <section class="adm-bloco">
+      <h2 class="adm-h2">Fixo por enquanto</h2>
+      <ul class="adm-planos-fixos">${ADM_PLANOS_FIXOS.map(t => `<li>${esc(t)}</li>`).join("")}</ul>
+      <p class="adm-nota">Estas vantagens mexem na ordem da busca, nas promoções e nos e-mails, e ainda não mudam por aqui.</p>
+    </section>`;
+}
+function mudancasDosPlanos(planos, precos) {
+  const muda = [];
+  const sobre = (v) => ((ADM_PLANOS_SOBRE.find(x => x.v === v) || {}).t || v).toLowerCase();
+  CHAVES_DOS_PLANOS.forEach(k => {
+    const a = configDoPlano(k), b = planos[k], n = nomeDoPlano(k);
+    if (a.fotos !== b.fotos) muda.push(`${n}: fotos na ficha, de ${a.fotos} para ${b.fotos}`);
+    if (a.pessoas !== b.pessoas) muda.push(`${n}: pessoas com acesso, de ${a.pessoas} para ${b.pessoas}`);
+    ADM_PLANOS_CAMPOS.forEach(x => { if (!!a[x.campo] !== !!b[x.campo]) muda.push(`${n} ${b[x.campo] ? "passa a ter" : "deixa de ter"}: ${x.t}`); });
+    if (a.sobre !== b.sobre) muda.push(`${n}: "Sobre a academia", de ${sobre(a.sobre)} para ${sobre(b.sobre)}`);
+    if (k === "completo" && !!a.gratis_por_enquanto !== !!b.gratis_por_enquanto) muda.push(b.gratis_por_enquanto ? "O Completo volta a ser grátis por enquanto" : "O Completo deixa de ser grátis: quem já está nele continua sem cobrança, e quem sai do Premium vai para o Básico");
+  });
+  Object.entries(precos).forEach(([k, x]) => {
+    const [plano, per] = k.split("_");
+    const v = valorDoPlano(plano, per), normal = valorNormalDoPlano(plano, per);
+    if (v !== x.valor) muda.push(`${nomeDoPlano(plano)} ${per}: de R$ ${v} para R$ ${x.valor}`);
+    if (normal !== x.normal) muda.push(`${nomeDoPlano(plano)} ${per}, preço normal (riscado): de R$ ${normal} para R$ ${x.normal}`);
+  });
+  return muda;
+}
+async function salvarPlanosDoAdmin() {
+  const r = rascunhoDosPlanos();
+  const inteiro = (v) => { const n = Number(String(v ?? "").trim().replace(",", ".")); return String(v ?? "").trim() !== "" && Number.isInteger(n) ? n : NaN; };
+  const planos = {}, precos = {};
+  let erro = "";
+  CHAVES_DOS_PLANOS.forEach(k => {
+    const x = r.planos[k], fotos = inteiro(x.fotos), pessoas = inteiro(x.pessoas);
+    if (!(fotos >= 1 && fotos <= 5)) erro = erro || `${nomeDoPlano(k)}: as fotos vão de 1 a 5.`;
+    if (!(pessoas >= 1 && pessoas <= 50)) erro = erro || `${nomeDoPlano(k)}: as pessoas com acesso vão de 1 a 50.`;
+    planos[k] = { fotos, pessoas, sobre: x.sobre, gratis_por_enquanto: k === "completo" && !!x.gratis_por_enquanto,
+      ...Object.fromEntries(ADM_PLANOS_CAMPOS.map(c => [c.campo, !!x[c.campo]])) };
+  });
+  Object.entries(r.precos).forEach(([k, x]) => {
+    const [plano, per] = k.split("_"), valor = inteiro(x.valor), normal = inteiro(x.normal);
+    if (!(valor >= 1 && valor <= 10000)) erro = erro || `${nomeDoPlano(plano)} ${per}: o preço vai de R$ 1 a R$ 10.000, em reais inteiros.`;
+    else if (!(normal >= valor && normal <= 10000)) erro = erro || `${nomeDoPlano(plano)} ${per}: o preço normal (o riscado) não fica abaixo do preço de agora.`;
+    precos[k] = { valor, normal };
+  });
+  if (erro) { state.admPlanosErro = erro; render(); return; }
+  const muda = mudancasDosPlanos(planos, precos);
+  if (!muda.length) { state.admPlanosErro = ""; mostrarPush("Nada mudou nos planos."); render(); return; }
+  if (!confirm(`Salvar os planos?\n\n- ${muda.join("\n- ")}\n\nVale na hora para todas as academias: a ficha, a página Plano, a Ajuda, o chat e os Termos.`)) return;
+  state.admPlanosSalvando = true; state.admPlanosErro = ""; render();
+  let res;
+  try { res = await sb.rpc('salvar_planos', { p_planos: planos, p_precos: precos }); } catch (e) { res = { error: e }; }
+  state.admPlanosSalvando = false;
+  if (res.error) {
+    const m = String(res.error.message || "");
+    state.admPlanosErro = /PGRST202|could not find the function/i.test(`${res.error.code || ""} ${m}`) ? "O banco ainda não tem o SQL dos planos (20261217140000). Rode Actions › Banco de dados."
+      : /assinatura|vão de|preço|Plano desconhecido|Só o admin|Sobre a academia/.test(m) ? m
+      : falhou("salvar os planos", res.error, { texto: "Não foi possível salvar agora. Tente de novo em instantes." });
+    render();
+    return;
+  }
+  if (res.data && res.data.planos) state.precosDosPlanos = res.data;
+  state.admPlanos = null;
+  // A ficha de cada academia é cortada pelo plano ao carregar (aplicarPlano): carrega de novo com a configuração nova.
+  await loadEverything();
+  mostrarPush("Planos salvos.");
+  render();
+}
+
 function admEmailsHtml() {
   const d = state.admEmails || {};
   const lista = d.lista || [];
@@ -32811,7 +33136,7 @@ function renderPainelAdmin() {
   const conteudo = {
     inicio: admInicioHtml, metas: admMetasHtml, avisos: admAvisosHtml, pendencias: admPendenciasHtml, academias: admAcademiasHtml,
     jogadores: admJogadoresHtml, excluidas: admExcluidasHtml, avaliacoes: admAvaliacoesHtml, acessos: admAcessosHtml, estatisticas: () => `<section class="adm-bloco adm-estat">${conteudoDasEstatisticas()}</section>`,
-    percursos: () => `<section class="adm-bloco">${conteudoDosPercursos()}</section>`, emails: admEmailsHtml, nota: admNotaHtml, chat: admChatHtml, compras: admComprasHtml, leiloes: admLeiloesHtml, falhas: admFalhasHtml, ferramentas: admFerramentasHtml,
+    percursos: () => `<section class="adm-bloco">${conteudoDosPercursos()}</section>`, emails: admEmailsHtml, nota: admNotaHtml, chat: admChatHtml, compras: admComprasHtml, planos: admPlanosHtml, leiloes: admLeiloesHtml, falhas: admFalhasHtml, ferramentas: admFerramentasHtml,
     cadastrar: () => `<section class="adm-bloco">${blocoMapaAberto()}</section>`,
   }[aba]();
   const item = (x) => `<a href="/admin${x.aba === "inicio" ? "" : "/" + x.aba}" class="adm-nav-i ${x.aba === aba ? "ativo" : ""}" data-adm-aba="${x.aba}" ${x.aba === aba ? 'aria-current="page"' : ""}>${icon(x.ic, 18, 'currentColor')}<span>${x.t}</span>${contagem[x.aba] ? `<span class="adm-nav-n">${contagem[x.aba]}</span>` : ""}</a>`;
@@ -33727,6 +34052,17 @@ function attachEvents() {
     if (error) { alert(/R\$/.test(String(error.message || "")) ? error.message : falhou("mudar o lance mínimo", error, { texto: "Não foi possível mudar agora. Tente de novo." })); return; }
     await carregarLeiloesDoAdmin();
   };
+  // Aba Planos (regra 371): o rascunho guarda o que foi digitado entre um desenho e outro da tela.
+  document.querySelectorAll("[data-adm-plano]").forEach(el => {
+    el.oninput = el.onchange = () => { rascunhoDosPlanos().planos[el.dataset.admPlano][el.dataset.campo] = el.type === "checkbox" ? el.checked : el.value; };
+  });
+  document.querySelectorAll("[data-adm-preco]").forEach(el => {
+    el.oninput = el.onchange = () => { rascunhoDosPlanos().precos[el.dataset.admPreco][el.dataset.tipo] = el.value; };
+  });
+  const planosSalvar = document.getElementById("adm-planos-salvar");
+  if (planosSalvar) planosSalvar.onclick = salvarPlanosDoAdmin;
+  const planosDesfazer = document.getElementById("adm-planos-desfazer");
+  if (planosDesfazer) planosDesfazer.onclick = () => { state.admPlanos = null; state.admPlanosErro = ""; render(); };
   const pacotesSalvar = document.getElementById("adm-pacotes-salvar");
   if (pacotesSalvar) pacotesSalvar.onclick = async () => {
     const pacotes = [...document.querySelectorAll("[data-pacote-dias]")].map(el => ({ dias: el.value, preco: document.querySelector(`[data-pacote-preco="${el.dataset.pacoteDias}"]`)?.value }))

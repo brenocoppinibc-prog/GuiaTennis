@@ -54,6 +54,8 @@ async function abrir(opts = {}) {
     if (o.promocoes) window.__promocoesIniciais = o.promocoes;
     if (o.semPromocoes) window.__semPromocoes = true;
     if (o.premium) window.__premium = o.premium;
+    // A configuração dos planos (regra 371, SQL 20261217140000): sem ela, o banco antigo.
+    if (o.planos) window.__planos = o.planos;
     if (o.completo) window.__completo = o.completo;
     if (o.envios) window.__envios = o.envios;
     if (o.precoPromocao) window.__precoPromocao = o.precoPromocao;

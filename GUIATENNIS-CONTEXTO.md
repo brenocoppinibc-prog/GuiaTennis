@@ -305,7 +305,7 @@ sozinho vira "-", "Sob consulta"), numa linha
   `supabase/aplicar.sh`: PR para a `main` → banco de **teste**; merge →
   banco de **verdade**. Depois, `supabase/conferir.sh` testa pela API o que
   o site lê. Resultado: Actions → "Banco de dados".
-- **Último SQL:** `20261217160000_horarios_conferidos`. A lista completa dos anteriores está em
+- **Último SQL:** `20261218120000_mais_fast_tennis_e_playtennis` (3 PlayTennis e 19 Fast Tennis, 3 delas em Campinas). A lista completa dos anteriores está em
   `historico/CONTEXTO-completo-ate-17-12-2026.md` (seção 5) e na própria pasta.
 - **Coluna nova que o site lê:** `grant select (coluna) … to anon,
   authenticated` (a leitura é liberada coluna por coluna) e a coluna na
@@ -431,7 +431,12 @@ sozinho vira "-", "Sob consulta"), numa linha
 
 ## 9. Estado atual e pendências (17/12/2026)
 
-**PR #20** aberto, verde, sem conflito; aguarda o "pode subir". Último SQL `20261217160000_horarios_conferidos`.
+**PR #20** aberto, verde, sem conflito; aguarda o "pode subir". A branch `claude/guiatennis-chat-novo` (a partir da
+do #20) traz o contexto compactado e o SQL `20261218120000_mais_fast_tennis_e_playtennis` (18/12: PlayTennis Pompeia,
+Jardim das Perdizes e Morumbi; 16 Fast Tennis novas em SP e as 3 de Campinas, pelos sites das redes; de fora:
+B Sports, Squash Tennis Lounge, Arena Ibirapuera, Vila Nova Tennis e Court Tennis; a Villegas já estava). PR dela
+depois do #20 entrar. Os sites da PlayTennis (dados no HTML) e da Fast (`/unidades/<slug>`, com cabeçalho de
+navegador) e o Nominatim (uma busca a cada 3 s) abrem no ambiente.
 
 **Anúncios** (detalhe e histórico no contexto do Supermetrics, tags `plano-de-anuncios`, `verba`, `metas`,
 `marketing-semanal`, `historico-semanal`):

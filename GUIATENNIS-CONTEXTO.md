@@ -12,7 +12,7 @@ anúncios, nota fiscal, Meta, WhatsApp), `CONTEXTO-completo-ate-23-11-2026.md` (
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR aberto | **#20** (`claude/relaxed-lovelace-9ixc0t`): mais quadras em SP, aba Planos, ficha sem seção vazia, horários |
+| PR aberto | **#21** (`claude/guiatennis-chat-novo`): contexto compactado e as academias pedidas em 18/12. O #20 entrou em 18/12 |
 | Prévia do PR | https://deploy-preview-<número do PR>--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |
@@ -431,12 +431,10 @@ sozinho vira "-", "Sob consulta"), numa linha
 
 ## 9. Estado atual e pendências (17/12/2026)
 
-**PR #20** aberto, verde, sem conflito; aguarda o "pode subir". A branch `claude/guiatennis-chat-novo` (a partir da
-do #20) traz o contexto compactado e o SQL `20261218120000_academias_pedidas` (18/12: 14 Fast Tennis novas em SP e as 3 de Campinas, pelo site
+**PR #20** na `main` em 18/12 (squash `492a2f4`, com o "pode subir"). O PR da branch `claude/guiatennis-chat-novo` traz o contexto compactado e o SQL `20261218120000_academias_pedidas` (18/12: 14 Fast Tennis novas em SP e as 3 de Campinas, pelo site
 da rede; a B.Sports Tennis & Fitness; a Arena Ibirapuera ficou de fora (endereço e telefone divergem entre as fontes); o banco de verdade já tinha, pelo admin, as PlayTennis Pompeia, Jardim das Perdizes e Morumbi, a Fast Três
 Poderes e Vila Sonia, os Tennis Lounge, o Tennis Court e a Villegas; a Vila Nova Tennis o Breno cadastra
-pelo admin). Antes de um SQL de pesquisa, conferir os nomes no banco de verdade (`GET /rest/v1/academias?select=name`). PR dela
-depois do #20 entrar. Os sites da PlayTennis (dados no HTML) e da Fast (`/unidades/<slug>`, com cabeçalho de
+pelo admin). Antes de um SQL de pesquisa, conferir os nomes no banco de verdade (`GET /rest/v1/academias?select=name`).  Os sites da PlayTennis (dados no HTML) e da Fast (`/unidades/<slug>`, com cabeçalho de
 navegador) e o Nominatim (uma busca a cada 3 s) abrem no ambiente.
 
 **Anúncios** (detalhe e histórico no contexto do Supermetrics, tags `plano-de-anuncios`, `verba`, `metas`,

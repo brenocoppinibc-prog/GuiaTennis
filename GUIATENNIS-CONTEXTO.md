@@ -439,11 +439,12 @@ sozinho vira "-", "Sob consulta"), numa linha
   `utm_source=google-pmax`; "Pesquisa - Aula de Tênis SP" (24601256799) R$ 2,50 com CPC máximo de R$ 3,50,
   `utm_source=google-pesquisa`. A conta do Google não pede aprovação no Supermetrics: mudar só quando o Breno pedir.
 - Meta, conta "Coppini Marinho" (act_1507125546843292, em reais; a act_1443579894326047 está em dólar: não usar).
-  Saldo de R$ 150 por Pix (08/12). 17/12: impulsionamento do Reel "5 motivos" no Facebook e no Instagram enviado
-  por link de aprovação (campanha 120261756311940537 renomeada "Tráfego - Reel 5 motivos SP (Facebook e
-  Instagram)", conjunto 120261756312450537 com o Instagram incluído, R$ 6 por dia até 24/12, anúncio novo com o
-  vídeo do Reel, `utm_source=meta-reel&utm_medium=paid&utm_campaign=5motivos`). Se o Instagram ou o "Autentique
-  sua conta" (3858385) travarem, avisar o Breno.
+  Saldo de R$ 150 por Pix (08/12). 18/12: o impulsionamento do Reel "5 motivos" foi aprovado, mas a Meta recusou o
+  anúncio: o @guiatennis segue "não qualificado para anúncios" (subcódigo 3858233). Ficaram aplicados só o nome
+  "Tráfego - Reel 5 motivos SP (Facebook e Instagram)", o Instagram no conjunto 120261756312450537 e o fim em 25/12;
+  sem anúncio ativo, não há gasto. Decisão do Breno (08/12): a Meta só roda com Facebook e Instagram juntos; não
+  oferecer só Facebook. Quando o Instagram for liberado, criar de novo o anúncio "Reel 5 motivos" (vídeo
+  4626480064282995, `utm_source=meta-reel&utm_medium=paid&utm_campaign=5motivos`) por link de aprovação.
 - Supermetrics no plano gratuito (teste vencido em 04/08): poucas consultas por dia, renova às 21h de Brasília.
 - Conversão principal no Google: "Chamou uma academia" (toque em "Falar no WhatsApp"); só conta com o "Aceitar"
   dos cookies. Decidir verba pelo Admin › Estatísticas › Percurso (origem `google-*`, `meta-*`).

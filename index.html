@@ -3883,6 +3883,13 @@
   .mapa-resumo { margin: 18px 0 4px; font-size: 15px; color: var(--muted); }
   .mapa-resumo strong { color: var(--text); }
   .mapa-fora { display: inline-block; margin-top: 10px; font-size: 13px; color: var(--muted); }
+
+/* Regra 373: Mensagens prontas no admin. */
+.msg-pronta .msg-texto { margin: 8px 0; }
+.msg-pronta .msg-texto summary { cursor: pointer; font-size: 14px; color: var(--green); }
+.msg-pronta .msg-texto pre { white-space: pre-wrap; font-family: inherit; font-size: 14px; line-height: 1.5; background: var(--bg-soft, #f6f3ea); border-radius: 10px; padding: 12px; margin: 8px 0 0; }
+.msg-pronta .msg-abrir { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; text-decoration: none; }
+.msg-pronta.msg-aberta { opacity: .75; }
 </style>
 </head>
 <body>
@@ -10410,6 +10417,181 @@ async function fichaConferidaAdmin(id, nome) {
   if (r.error) { avisarFalha("marcar a ficha como conferida", r.error, r.error.message || "Não foi possível marcar agora.", { academia: id }); return; }
   await carregarFichasParadas();
   render();
+}
+
+// ---------- Mensagens prontas para as academias (regra 373) ----------
+// Pedido do Breno em 18/12/2026 ("eu quero que o site já crie uma mensagem pronta como essa… e adapte para cada
+// academia"; "faz o botão para eu só clicar e ja ir"). Três mensagens, no tom das que ele escreve: as fichas paradas
+// há 3 meses (com o convite ao GuiaTennis Parceiros), o resultado do mês passado (só com dados) e as boas-vindas a
+// quem acabou de entrar no Parceiros. Academias com o mesmo WhatsApp (o mesmo dono) saem numa mensagem só, até 8 por
+// mensagem. O botão abre o WhatsApp do Breno com o texto escrito (wa.me): o envio e a conversa são dele, sem a API da
+// Meta. O aparelho guarda quando cada mensagem foi aberta, para a lista mostrar o que já foi.
+const MSG_ABERTAS_KEY = "gt-mensagens-abertas";
+const MSG_POR_MENSAGEM = 8;
+function mensagensAbertas() { const v = lerLocal(MSG_ABERTAS_KEY, {}); return v && typeof v === "object" ? v : {}; }
+function marcarMensagemAberta(chave) {
+  const v = mensagensAbertas();
+  v[chave] = new Date().toISOString();
+  gravarLocal(MSG_ABERTAS_KEY, v);
+}
+function linkDaMensagem(numero, texto) { return `https://wa.me/55${numero}?text=${encodeURIComponent(texto)}`; }
+function listaEmPortugues(nomes) { return nomes.length < 2 ? (nomes[0] || "") : `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`; }
+const NUMERAIS = ["", "uma", "duas", "três", "quatro", "cinco", "seis", "sete", "oito"];
+// O WhatsApp de quem responde pela academia (o responsável principal primeiro) ou, sem ninguém, o da ficha.
+function whatsappParaMensagem(c) {
+  const daConta = (state.acessos || []).filter(a => a.academia_id === c.id && whatsappDe(a.whatsapp)).sort((a, b) => (a.papel === "principal" ? 0 : 1) - (b.papel === "principal" ? 0 : 1))[0];
+  const numero = daConta ? whatsappDe(daConta.whatsapp) : whatsappDe(c.phone);
+  return { numero, pessoa: daConta ? String(daConta.nome_responsavel || "").trim().split(/\s+/)[0] : "" };
+}
+function temResponsavel(c) { return (state.acessos || []).some(a => a.academia_id === c.id); }
+// Junta por número e corta em grupos de até 8.
+function gruposPorNumero(itens) {
+  const porNumero = {};
+  itens.forEach(it => { if (it.numero) (porNumero[it.numero] = porNumero[it.numero] || []).push(it); });
+  const grupos = [];
+  Object.keys(porNumero).forEach(n => {
+    const lista = porNumero[n];
+    for (let i = 0; i < lista.length; i += MSG_POR_MENSAGEM) grupos.push({ numero: n, itens: lista.slice(i, i + MSG_POR_MENSAGEM), parte: lista.length > MSG_POR_MENSAGEM ? `${i / MSG_POR_MENSAGEM + 1} de ${Math.ceil(lista.length / MSG_POR_MENSAGEM)}` : "" });
+  });
+  return grupos;
+}
+function saudacaoDaMensagem(pessoa) { return `Olá${pessoa ? ", " + pessoa : ""}! Aqui é o Breno, do GuiaTennis 🎾`; }
+function mesPorExtenso(iso) { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleDateString("pt-BR", { month: "long", timeZone: "America/Sao_Paulo" }); }
+
+// 1. Fichas paradas há 3 meses.
+function textoDaFichaParada(g) {
+  const n = g.itens.length;
+  const todasSemDono = g.itens.every(it => !it.dono);
+  const mais = g.itens.reduce((a, b) => (new Date(a.desde) < new Date(b.desde) ? a : b));
+  const mes = mesPorExtenso(mais.desde);
+  const linhas = [saudacaoDaMensagem(g.itens[0].pessoa), ""];
+  linhas.push(n === 1
+    ? `A ficha da ${g.itens[0].nome} no site não muda desde ${mes}. Pode conferir se o horário e os preços continuam certos?`
+    : `As fichas das suas ${NUMERAIS[n]} academias no site não mudam desde ${mes}. Pode conferir se o horário e os preços continuam certos?`);
+  linhas.push("");
+  g.itens.forEach(it => { linhas.push(`👉 ${it.nome}`, it.dono ? "guiatennis.com.br/parceiros" : `guiatennis.com.br/parceiros/cadastro?academia=${idCurto(it.id)}`, ""); });
+  if (todasSemDono) linhas.push(n === 1 ? "Ao conferir, você ganha acesso grátis ao GuiaTennis Parceiros e vê quantas pessoas abriram a ficha e chamaram a academia." : `Ao conferir, você ganha acesso grátis ao GuiaTennis Parceiros e administra as ${NUMERAIS[n]} com o mesmo login.`, "");
+  const fundadoras = g.itens.filter(it => it.fundadora);
+  if (fundadoras.length) {
+    linhas.push(fundadoras.length === n
+      ? (n === 1 ? `🏆 A ${g.itens[0].nome} já está entre as ${FUNDADORAS} academias Fundadoras do GuiaTennis, com o selo na ficha para sempre.` : `🏆 As ${NUMERAIS[n]} já estão entre as ${FUNDADORAS} academias Fundadoras do GuiaTennis, com o selo na ficha para sempre.`)
+      : `🏆 A ${listaEmPortugues(fundadoras.map(f => f.nome))} já ${fundadoras.length === 1 ? "está" : "estão"} entre as ${FUNDADORAS} academias Fundadoras do GuiaTennis, com o selo na ficha para sempre.`, "");
+  }
+  linhas.push("Obrigado!");
+  return linhas.join("\n");
+}
+function gruposDasFichasParadas() {
+  const itens = fichasParadas().map(x => {
+    const c = todasAsFichas().find(y => y.id === x.academia_id);
+    if (!c) return null;
+    const w = whatsappParaMensagem(c);
+    return { id: c.id, nome: x.nome || c.name, desde: x.atualizada_em, dono: x.com_responsavel || temResponsavel(c), fundadora: ehFundadora(c), numero: w.numero, pessoa: w.pessoa };
+  }).filter(Boolean);
+  return { grupos: gruposPorNumero(itens), semNumero: itens.filter(it => !it.numero) };
+}
+
+// 2. O resultado do mês passado (dias inteiros em Brasília), só de quem teve ficha aberta.
+function mesPassado() {
+  const agora = new Date(Date.now() - 3 * 3600 * 1000);
+  const ano = agora.getUTCFullYear(), mes = agora.getUTCMonth();
+  const inicio = Date.UTC(mes === 0 ? ano - 1 : ano, (mes + 11) % 12, 1, 3);
+  const fim = Date.UTC(ano, mes, 1, 3);
+  return { inicio, fim, nome: new Date(inicio).toLocaleDateString("pt-BR", { month: "long", timeZone: "UTC" }) };
+}
+function numerosDoMesPassado() {
+  const { inicio, fim } = mesPassado();
+  const por = {};
+  (state.clicksRaw || []).forEach(k => {
+    const t = new Date(k.created_at).getTime();
+    if (!k.academia_id || t < inicio || t >= fim) return;
+    const o = por[k.academia_id] = por[k.academia_id] || { fichas: 0, contatos: 0 };
+    if (k.tipo === "visualizacao") o.fichas++;
+    else if (TIPOS_DE_CONTATO.includes(k.tipo)) o.contatos++;
+  });
+  return por;
+}
+function textoDoResultado(g, mes) {
+  const linhas = [saudacaoDaMensagem(g.itens[0].pessoa), "", `O resumo de ${mes} no GuiaTennis:`, ""];
+  g.itens.forEach(it => {
+    const fichas = `${it.fichas} ${plural(it.fichas, "pessoa abriu", "pessoas abriram")} a ficha`;
+    linhas.push(`👉 ${it.nome}: ${fichas}${it.contatos ? ` e ${it.contatos} ${plural(it.contatos, "entrou", "entraram")} em contato com a academia` : ""}.`);
+  });
+  linhas.push("");
+  const semDono = g.itens.filter(it => !it.dono);
+  if (semDono.length) {
+    linhas.push(`Com o acesso grátis ao GuiaTennis Parceiros, você vê esses números todo dia e deixa a ficha mais completa, com fotos e preços, para o jogador escolher a sua academia:`);
+    semDono.forEach(it => linhas.push(`guiatennis.com.br/parceiros/cadastro?academia=${idCurto(it.id)}`));
+  } else linhas.push("Os números de cada dia ficam no GuiaTennis Parceiros: guiatennis.com.br/parceiros");
+  linhas.push("", "Obrigado!");
+  return linhas.join("\n");
+}
+function gruposDoResultado() {
+  const por = numerosDoMesPassado();
+  const itens = todasAsFichas().filter(c => c.status === "published" && por[c.id] && por[c.id].fichas > 0).map(c => {
+    const w = whatsappParaMensagem(c);
+    return { id: c.id, nome: c.name, fichas: por[c.id].fichas, contatos: por[c.id].contatos, dono: temResponsavel(c), numero: w.numero, pessoa: w.pessoa };
+  }).sort((a, b) => b.fichas - a.fichas);
+  return { grupos: gruposPorNumero(itens), semNumero: itens.filter(it => !it.numero) };
+}
+
+// 3. Boas-vindas a quem entrou no GuiaTennis Parceiros nos últimos 30 dias (uma por conta).
+function textoDeBoasVindas(b) {
+  const nomes = listaEmPortugues(b.academias);
+  return [saudacaoDaMensagem(b.pessoa), "",
+    `Obrigado por entrar no GuiaTennis Parceiros com a ${nomes}. Este é o meu número: qualquer dúvida, é só responder aqui.`, "",
+    "Uma dica para começar: a ficha com fotos, preços e horário ajuda o jogador a escolher a sua academia antes de chamar. Você completa em guiatennis.com.br/parceiros", "",
+    "Bom jogo!"].join("\n");
+}
+function boasVindasParaMandar() {
+  const corte = Date.now() - 30 * 86400000;
+  const porConta = {};
+  (state.acessos || []).forEach(a => {
+    if (!a.academia_id || !whatsappDe(a.whatsapp) || !a.created_at || new Date(a.created_at).getTime() < corte) return;
+    const b = porConta[a.user_id] = porConta[a.user_id] || { chave: "boas-vindas-" + a.user_id, numero: whatsappDe(a.whatsapp), pessoa: String(a.nome_responsavel || "").trim().split(/\s+/)[0], academias: [], desde: a.created_at };
+    const nome = nomeDaAcademiaNoAdmin(a.academia_id);
+    if (nome && !b.academias.includes(nome)) b.academias.push(nome);
+  });
+  return Object.values(porConta).filter(b => b.academias.length).sort((a, b) => new Date(b.desde) - new Date(a.desde));
+}
+
+function cartaoDaMensagem(chave, titulo, detalhe, numero, texto) {
+  const aberta = mensagensAbertas()[chave];
+  return `
+    <div class="pending-item msg-pronta ${aberta ? "msg-aberta" : ""}">
+      <span class="pending-name display">${esc(titulo)}</span>
+      <span class="pending-detail">${esc(telefoneBonito(numero))}${detalhe ? " · " + esc(detalhe) : ""}${aberta ? ` · aberta no WhatsApp em ${esc(dataHora(aberta))}` : ""}</span>
+      <details class="msg-texto"><summary>Ver a mensagem</summary><pre>${esc(texto)}</pre></details>
+      <div class="chip-row"><a class="cta-btn cta-primary msg-abrir" href="${esc(linkDaMensagem(numero, texto))}" target="_blank" rel="noreferrer" data-msg-pronta="${esc(chave)}">${icon('whatsapp', 16, '#fff')} ${aberta ? "Abrir de novo" : "Abrir no WhatsApp"}</a></div>
+    </div>`;
+}
+function admMensagensHtml() {
+  const paradas = gruposDasFichasParadas();
+  const resultado = gruposDoResultado();
+  const mes = mesPassado().nome;
+  const boas = boasVindasParaMandar();
+  const chaveDoMes = mesPassado().inicio;
+  const semNumero = (lista) => lista.length ? `<p class="adm-nota">Sem WhatsApp para mandar: ${esc(listaEmPortugues(lista.map(it => it.nome)))}.</p>` : "";
+  const titulo = (g) => listaEmPortugues(g.itens.map(it => it.nome)) + (g.parte ? ` (mensagem ${g.parte})` : "");
+  return `
+    <section class="adm-bloco">
+      <p class="adm-nota" style="margin-top:0">O botão abre o seu WhatsApp com o texto já escrito. Confira, mude o que quiser e envie: a resposta da academia chega na mesma conversa. Academias com o mesmo número saem numa mensagem só.</p>
+    </section>
+    <section class="adm-bloco">
+      <h2 class="adm-h2">Fichas paradas há 3 meses <span class="adm-cont">${paradas.grupos.length}</span></h2>
+      ${paradas.grupos.length ? paradas.grupos.map(g => cartaoDaMensagem("parada-" + g.numero + "-" + g.itens.map(it => idCurto(it.id)).join("."), titulo(g), `parada desde ${mesPorExtenso(g.itens[0].desde)}`, g.numero, textoDaFichaParada(g))).join("") : `<p class="adm-vazio">Nenhuma ficha parada há mais de 3 meses.</p>`}
+      ${semNumero(paradas.semNumero)}
+    </section>
+    <section class="adm-bloco">
+      <h2 class="adm-h2">Resultado de ${esc(mes)} <span class="adm-cont">${resultado.grupos.length}</span></h2>
+      <p class="adm-nota" style="margin-top:0">Só as academias que tiveram a ficha aberta em ${esc(mes)}. Contato é o toque no WhatsApp, no Instagram, no site ou na reserva.</p>
+      ${resultado.grupos.length ? resultado.grupos.map(g => cartaoDaMensagem("resultado-" + chaveDoMes + "-" + g.numero + "-" + g.itens.map(it => idCurto(it.id)).join("."), titulo(g), `${g.itens.reduce((t, it) => t + it.fichas, 0)} ${plural(g.itens.reduce((t, it) => t + it.fichas, 0), "ficha aberta", "fichas abertas")}`, g.numero, textoDoResultado(g, mes))).join("") : `<p class="adm-vazio">Nenhuma academia teve a ficha aberta em ${esc(mes)}.</p>`}
+      ${semNumero(resultado.semNumero)}
+    </section>
+    <section class="adm-bloco">
+      <h2 class="adm-h2">Boas-vindas ao GuiaTennis Parceiros <span class="adm-cont">${boas.length}</span></h2>
+      <p class="adm-nota" style="margin-top:0">Quem entrou nos últimos 30 dias, com o WhatsApp que informou na conta.</p>
+      ${boas.length ? boas.map(b => cartaoDaMensagem(b.chave, listaEmPortugues(b.academias), `entrou em ${dataCurta(b.desde)}`, b.numero, textoDeBoasVindas(b))).join("") : `<p class="adm-vazio">Ninguém entrou no GuiaTennis Parceiros nos últimos 30 dias.</p>`}
+    </section>`;
 }
 
 // Painel do admin, Pendências: academias novas que foram ao ar sozinhas,
@@ -31175,6 +31357,10 @@ const ADMIN_ABAS = [
   // vantagens de cada um"), como os produtos e as "features" (Entitlements) do Stripe e os planos do admin da Shopify.
   { aba: "planos", t: "Planos", ic: "list", sub: "O preço e o que cada plano inclui. A ficha, a página Plano, a Ajuda, o chat e os Termos seguem o que ficar aqui." },
   { aba: "emails", t: "E-mails", ic: "mail", sub: "Os avisos que o GuiaTennis manda e a situação de cada um." },
+  // Regra 373 (18/12/2026: "faz o botão para eu só clicar e ja ir"), como as sequências do HubSpot e o "Enviar com um
+  // toque" do Inbox de parceiros do Airbnb: o texto pronto para cada academia, enviado do WhatsApp do Breno, para a
+  // resposta cair na mesma conversa.
+  { aba: "mensagens", t: "Mensagens prontas", ic: "whatsapp", sub: "Mensagens para as academias, já escritas para cada uma. Toque em \"Abrir no WhatsApp\" e envie do seu número: a resposta chega na mesma conversa." },
   // A nota do GuiaTennis (regra 234): responder cada avaliação, marcar o que
   // virou melhoria e ver a nota que aparece no site, como o painel de
   // respostas do Trustpilot e das lojas de apps.
@@ -33138,6 +33324,7 @@ function renderPainelAdmin() {
     jogadores: admJogadoresHtml, excluidas: admExcluidasHtml, avaliacoes: admAvaliacoesHtml, acessos: admAcessosHtml, estatisticas: () => `<section class="adm-bloco adm-estat">${conteudoDasEstatisticas()}</section>`,
     percursos: () => `<section class="adm-bloco">${conteudoDosPercursos()}</section>`, emails: admEmailsHtml, nota: admNotaHtml, chat: admChatHtml, compras: admComprasHtml, planos: admPlanosHtml, leiloes: admLeiloesHtml, falhas: admFalhasHtml, ferramentas: admFerramentasHtml,
     cadastrar: () => `<section class="adm-bloco">${blocoMapaAberto()}</section>`,
+    mensagens: admMensagensHtml,
   }[aba]();
   const item = (x) => `<a href="/admin${x.aba === "inicio" ? "" : "/" + x.aba}" class="adm-nav-i ${x.aba === aba ? "ativo" : ""}" data-adm-aba="${x.aba}" ${x.aba === aba ? 'aria-current="page"' : ""}>${icon(x.ic, 18, 'currentColor')}<span>${x.t}</span>${contagem[x.aba] ? `<span class="adm-nav-n">${contagem[x.aba]}</span>` : ""}</a>`;
   return `
@@ -33262,6 +33449,7 @@ function ligarEventosDoPainel() {
   document.querySelectorAll("[data-reabrir-recusar]").forEach(el => { el.onclick = () => resolverReaberturaAdmin(el.dataset.reabrirRecusar, false, el.dataset.nome); });
   document.querySelectorAll("[data-adm-reabrir]").forEach(el => { el.onclick = () => reabrirAcademiaAdmin(el.dataset.admReabrir, el.dataset.nome); });
   document.querySelectorAll("[data-adm-lembrar-ficha]").forEach(el => { el.onclick = () => lembrarFichaAdmin(el.dataset.admLembrarFicha); });
+  document.querySelectorAll("[data-msg-pronta]").forEach(el => { el.onclick = () => { marcarMensagemAberta(el.dataset.msgPronta); setTimeout(render, 400); }; });
   document.querySelectorAll("[data-adm-ficha-conferida]").forEach(el => { el.onclick = () => fichaConferidaAdmin(el.dataset.admFichaConferida, el.dataset.nome); });
   const paradasMais = document.getElementById("adm-paradas-mais");
   if (paradasMais) paradasMais.onclick = () => { state.admParadasMostrar = (state.admParadasMostrar || 20) + 20; render(); };

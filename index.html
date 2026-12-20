@@ -10534,6 +10534,31 @@ function gruposDoResultado() {
   return { grupos: gruposPorNumero(itens), semNumero: itens.filter(it => !it.numero) };
 }
 
+// 4. Academias que o GuiaTennis cadastrou nos últimos 30 dias, ainda sem responsável (20/12/2026: "eu quero uma
+// mensagem também automática quando nós mesmos cadastrar a academia"): a apresentação e o convite ao Parceiros.
+function textoDaCadastrada(g) {
+  const n = g.itens.length;
+  const restam = state.fundadoras instanceof Set ? FUNDADORAS - state.fundadoras.size : 0;
+  const linhas = [saudacaoDaMensagem(""), ""];
+  linhas.push(n === 1
+    ? `A ${g.itens[0].nome} agora está no GuiaTennis, o guia em que os jogadores encontram as academias de tênis mais próximas e entram em contato diretamente pelo WhatsApp.`
+    : `As suas ${NUMERAIS[n]} academias agora estão no GuiaTennis, o guia em que os jogadores encontram as academias de tênis mais próximas e entram em contato diretamente pelo WhatsApp.`);
+  linhas.push("", n === 1
+    ? "Poderia conferir se o endereço, o horário e os preços estão corretos? Pelo link abaixo, você recebe acesso gratuito ao GuiaTennis Parceiros e atualiza a ficha quando quiser:"
+    : `Poderia conferir se o endereço, o horário e os preços estão corretos? Pelos links abaixo, você recebe acesso gratuito ao GuiaTennis Parceiros e administra as ${NUMERAIS[n]} com o mesmo acesso:`, "");
+  g.itens.forEach(it => linhas.push(`👉 ${it.nome}`, `guiatennis.com.br/parceiros/cadastro?academia=${idCurto(it.id)}`, ""));
+  if (restam > 0) linhas.push(`🏆 As ${FUNDADORAS} primeiras academias a entrar no GuiaTennis Parceiros recebem o selo "Fundadora do GuiaTennis" na ficha, para sempre. ${restam === 1 ? "Resta 1 vaga." : `Restam ${restam} vagas.`}`, "");
+  linhas.push("Obrigado!");
+  return linhas.join("\n");
+}
+function gruposDasCadastradas() {
+  const corte = Date.now() - 30 * 86400000;
+  const itens = todasAsFichas().filter(c => c.status === "published" && !c.confirmada && c.tipo !== "publica" && !temResponsavel(c) && c.criadaEm && new Date(c.criadaEm).getTime() >= corte)
+    .sort((a, b) => new Date(b.criadaEm) - new Date(a.criadaEm))
+    .map(c => ({ id: c.id, nome: c.name, desde: c.criadaEm, numero: whatsappDe(c.phone) }));
+  return { grupos: gruposPorNumero(itens), semNumero: itens.filter(it => !it.numero) };
+}
+
 // 3. Boas-vindas a quem entrou no GuiaTennis Parceiros nos últimos 30 dias (uma por conta).
 function textoDeBoasVindas(b) {
   const nomes = listaEmPortugues(b.academias);
@@ -10566,6 +10591,7 @@ function cartaoDaMensagem(chave, titulo, detalhe, numero, texto) {
 }
 function admMensagensHtml() {
   const paradas = gruposDasFichasParadas();
+  const cadastradas = gruposDasCadastradas();
   const resultado = gruposDoResultado();
   const mes = mesPassado().nome;
   const boas = boasVindasParaMandar();
@@ -10575,6 +10601,12 @@ function admMensagensHtml() {
   return `
     <section class="adm-bloco">
       <p class="adm-nota" style="margin-top:0">O botão abre o seu WhatsApp com o texto já escrito. Confira, mude o que quiser e envie: a resposta da academia chega na mesma conversa. Academias com o mesmo número saem numa mensagem só.</p>
+    </section>
+    <section class="adm-bloco">
+      <h2 class="adm-h2">Academias cadastradas pelo GuiaTennis <span class="adm-cont">${cadastradas.grupos.length}</span></h2>
+      <p class="adm-nota" style="margin-top:0">No ar há até 30 dias, sem responsável: a apresentação do GuiaTennis e o convite ao Parceiros.</p>
+      ${cadastradas.grupos.length ? cadastradas.grupos.map(g => cartaoDaMensagem("cadastrada-" + g.numero + "-" + g.itens.map(it => idCurto(it.id)).join("."), titulo(g), `cadastrada em ${dataCurta(g.itens[0].desde)}`, g.numero, textoDaCadastrada(g))).join("") : `<p class="adm-vazio">Nenhuma academia cadastrada pelo GuiaTennis nos últimos 30 dias espera o convite.</p>`}
+      ${semNumero(cadastradas.semNumero)}
     </section>
     <section class="adm-bloco">
       <h2 class="adm-h2">Fichas paradas há 3 meses <span class="adm-cont">${paradas.grupos.length}</span></h2>

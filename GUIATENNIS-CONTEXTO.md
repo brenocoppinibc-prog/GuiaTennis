@@ -439,12 +439,13 @@ navegador) e o Nominatim (uma busca a cada 3 s) abrem no ambiente.
 
 **Mensagens prontas (regra 373, 18/12):** Admin › Mensagens prontas monta o texto de cada academia no tom do Breno
 (fichas paradas há 3 meses com o convite ao Parceiros e o selo de Fundadora; o resultado do mês passado, só com ficha
-aberta; boas-vindas a quem entrou no Parceiros em 30 dias), junta as do mesmo WhatsApp (até 8 por mensagem) e abre o
+aberta; boas-vindas a quem entrou no Parceiros em 30 dias; desde 20/12, as academias que o GuiaTennis cadastrou há até
+30 dias, sem responsável, com a apresentação, o convite ao Parceiros e as vagas de Fundadora), junta as do mesmo WhatsApp (até 8 por mensagem) e abre o
 WhatsApp do Breno com o texto (wa.me), para a resposta cair na mesma conversa. O envio automático de verdade exigiria
 a coexistência do (11) 92745-6457 com a API da Meta, modelos aprovados e custo por mensagem: não feito. Textos formais (regra 252: "Poderia conferir", "acesso
 gratuito", "Atenciosamente"); o resultado diz "a ficha foi aberta N vezes" (abertura não é pessoa). Na prévia, a ficha
 "Academia Teste do GuiaTennis" (SQL `20261220120000_ficha_de_teste_das_mensagens`, só no banco de teste) tem o WhatsApp
-do GuiaTennis, 4 meses sem mudar e 12 aberturas e 3 contatos no mês passado. Teste `mensagens-prontas.js` (9);
+do GuiaTennis, 4 meses sem mudar e 12 aberturas e 3 contatos no mês passado. Teste `mensagens-prontas.js` (11);
 `painel-admin.js` conta 21 seções.
 
 **Anúncios** (detalhe e histórico no contexto do Supermetrics, tags `plano-de-anuncios`, `verba`, `metas`,
@@ -578,7 +579,7 @@ O detalhe de cada regra está em `historico/CONTEXTO-completo-ate-17-12-2026.md`
 - 370 (16/12) A lupa no lugar do alvo
 - 371 (17/12) A aba Planos do admin
 - 372 (17/12) Ficha sem seção vazia
-- 373 (18/12) Mensagens prontas no admin: fichas paradas, resultado do mês e boas-vindas, com "Abrir no WhatsApp" (wa.me, do número do Breno)
+- 373 (18/12) Mensagens prontas no admin: academias cadastradas pelo GuiaTennis, fichas paradas, resultado do mês e boas-vindas, com "Abrir no WhatsApp" (wa.me, do número do Breno)
 
 ## 11. WhatsApp e mensagem para as academias
 

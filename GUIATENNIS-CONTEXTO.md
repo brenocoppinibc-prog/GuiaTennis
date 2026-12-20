@@ -305,7 +305,7 @@ sozinho vira "-", "Sob consulta"), numa linha
   `supabase/aplicar.sh`: PR para a `main` → banco de **teste**; merge →
   banco de **verdade**. Depois, `supabase/conferir.sh` testa pela API o que
   o site lê. Resultado: Actions → "Banco de dados".
-- **Último SQL:** `20261218120000_academias_pedidas` (17 Fast Tennis, 3 delas em Campinas, e a B.Sports). A lista completa dos anteriores está em
+- **Último SQL:** `20261220120000_ficha_de_teste_das_mensagens` (só na prévia). Antes, `20261218120000_academias_pedidas` (17 Fast Tennis, 3 delas em Campinas, e a B.Sports). A lista completa dos anteriores está em
   `historico/CONTEXTO-completo-ate-17-12-2026.md` (seção 5) e na própria pasta.
 - **Coluna nova que o site lê:** `grant select (coluna) … to anon,
   authenticated` (a leitura é liberada coluna por coluna) e a coluna na
@@ -441,8 +441,11 @@ navegador) e o Nominatim (uma busca a cada 3 s) abrem no ambiente.
 (fichas paradas há 3 meses com o convite ao Parceiros e o selo de Fundadora; o resultado do mês passado, só com ficha
 aberta; boas-vindas a quem entrou no Parceiros em 30 dias), junta as do mesmo WhatsApp (até 8 por mensagem) e abre o
 WhatsApp do Breno com o texto (wa.me), para a resposta cair na mesma conversa. O envio automático de verdade exigiria
-a coexistência do (11) 92745-6457 com a API da Meta, modelos aprovados e custo por mensagem: não feito. Teste
-`mensagens-prontas.js` (9); `painel-admin.js` conta 21 seções.
+a coexistência do (11) 92745-6457 com a API da Meta, modelos aprovados e custo por mensagem: não feito. Textos formais (regra 252: "Poderia conferir", "acesso
+gratuito", "Atenciosamente"); o resultado diz "a ficha foi aberta N vezes" (abertura não é pessoa). Na prévia, a ficha
+"Academia Teste do GuiaTennis" (SQL `20261220120000_ficha_de_teste_das_mensagens`, só no banco de teste) tem o WhatsApp
+do GuiaTennis, 4 meses sem mudar e 12 aberturas e 3 contatos no mês passado. Teste `mensagens-prontas.js` (9);
+`painel-admin.js` conta 21 seções.
 
 **Anúncios** (detalhe e histórico no contexto do Supermetrics, tags `plano-de-anuncios`, `verba`, `metas`,
 `marketing-semanal`, `historico-semanal`):

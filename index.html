@@ -10466,11 +10466,11 @@ function textoDaFichaParada(g) {
   const mes = mesPorExtenso(mais.desde);
   const linhas = [saudacaoDaMensagem(g.itens[0].pessoa), ""];
   linhas.push(n === 1
-    ? `A ficha da ${g.itens[0].nome} no site não muda desde ${mes}. Pode conferir se o horário e os preços continuam certos?`
-    : `As fichas das suas ${NUMERAIS[n]} academias no site não mudam desde ${mes}. Pode conferir se o horário e os preços continuam certos?`);
+    ? `A ficha da ${g.itens[0].nome} no site não é atualizada desde ${mes}. Poderia conferir se o horário e os preços continuam corretos?`
+    : `As fichas das suas ${NUMERAIS[n]} academias no site não são atualizadas desde ${mes}. Poderia conferir se o horário e os preços continuam corretos?`);
   linhas.push("");
   g.itens.forEach(it => { linhas.push(`👉 ${it.nome}`, it.dono ? "guiatennis.com.br/parceiros" : `guiatennis.com.br/parceiros/cadastro?academia=${idCurto(it.id)}`, ""); });
-  if (todasSemDono) linhas.push(n === 1 ? "Ao conferir, você ganha acesso grátis ao GuiaTennis Parceiros e vê quantas pessoas abriram a ficha e chamaram a academia." : `Ao conferir, você ganha acesso grátis ao GuiaTennis Parceiros e administra as ${NUMERAIS[n]} com o mesmo login.`, "");
+  if (todasSemDono) linhas.push(n === 1 ? "Ao conferir, você recebe acesso gratuito ao GuiaTennis Parceiros e acompanha quantas vezes a ficha foi aberta e quantos contatos a academia recebeu." : `Ao conferir, você recebe acesso gratuito ao GuiaTennis Parceiros e administra as ${NUMERAIS[n]} com o mesmo acesso.`, "");
   const fundadoras = g.itens.filter(it => it.fundadora);
   if (fundadoras.length) {
     linhas.push(fundadoras.length === n
@@ -10511,17 +10511,17 @@ function numerosDoMesPassado() {
   return por;
 }
 function textoDoResultado(g, mes) {
-  const linhas = [saudacaoDaMensagem(g.itens[0].pessoa), "", `O resumo de ${mes} no GuiaTennis:`, ""];
+  const linhas = [saudacaoDaMensagem(g.itens[0].pessoa), "", `Segue o resumo de ${mes} no GuiaTennis:`, ""];
   g.itens.forEach(it => {
-    const fichas = `${it.fichas} ${plural(it.fichas, "pessoa abriu", "pessoas abriram")} a ficha`;
-    linhas.push(`👉 ${it.nome}: ${fichas}${it.contatos ? ` e ${it.contatos} ${plural(it.contatos, "entrou", "entraram")} em contato com a academia` : ""}.`);
+    const fichas = `a ficha foi aberta ${it.fichas} ${plural(it.fichas, "vez", "vezes")}`;
+    linhas.push(`👉 ${it.nome}: ${fichas}${it.contatos ? ` e a academia recebeu ${it.contatos} ${plural(it.contatos, "contato", "contatos")} pelo site` : ""}.`);
   });
   linhas.push("");
   const semDono = g.itens.filter(it => !it.dono);
   if (semDono.length) {
-    linhas.push(`Com o acesso grátis ao GuiaTennis Parceiros, você vê esses números todo dia e deixa a ficha mais completa, com fotos e preços, para o jogador escolher a sua academia:`);
+    linhas.push(`Com o acesso gratuito ao GuiaTennis Parceiros, você acompanha esses números diariamente e completa a ficha com fotos e preços, para o jogador escolher a sua academia:`);
     semDono.forEach(it => linhas.push(`guiatennis.com.br/parceiros/cadastro?academia=${idCurto(it.id)}`));
-  } else linhas.push("Os números de cada dia ficam no GuiaTennis Parceiros: guiatennis.com.br/parceiros");
+  } else linhas.push("Os números de cada dia estão disponíveis no GuiaTennis Parceiros: guiatennis.com.br/parceiros");
   linhas.push("", "Obrigado!");
   return linhas.join("\n");
 }
@@ -10538,9 +10538,9 @@ function gruposDoResultado() {
 function textoDeBoasVindas(b) {
   const nomes = listaEmPortugues(b.academias);
   return [saudacaoDaMensagem(b.pessoa), "",
-    `Obrigado por entrar no GuiaTennis Parceiros com a ${nomes}. Este é o meu número: qualquer dúvida, é só responder aqui.`, "",
-    "Uma dica para começar: a ficha com fotos, preços e horário ajuda o jogador a escolher a sua academia antes de chamar. Você completa em guiatennis.com.br/parceiros", "",
-    "Bom jogo!"].join("\n");
+    `Obrigado por entrar no GuiaTennis Parceiros com a ${nomes}. Este é o meu número: em caso de dúvida, basta responder a esta mensagem.`, "",
+    "Uma sugestão para começar: a ficha com fotos, preços e horário ajuda o jogador a escolher a sua academia antes do primeiro contato. Você a completa em guiatennis.com.br/parceiros", "",
+    "Atenciosamente,", "Breno"].join("\n");
 }
 function boasVindasParaMandar() {
   const corte = Date.now() - 30 * 86400000;

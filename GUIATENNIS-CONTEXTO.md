@@ -12,7 +12,7 @@ anúncios, nota fiscal, Meta, WhatsApp), `CONTEXTO-completo-ate-23-11-2026.md` (
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR aberto | **#21** (`claude/guiatennis-chat-novo`): contexto compactado, as academias pedidas e as Mensagens prontas (regra 373), 18/12. O #20 entrou em 18/12 |
+| PR aberto | nenhum. O #21 (Mensagens prontas, regra 373; 18 academias; contexto compactado) entrou em 20/12 (squash `1383b30`) |
 | Prévia do PR | https://deploy-preview-<número do PR>--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |

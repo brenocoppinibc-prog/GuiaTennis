@@ -10434,7 +10434,9 @@ function marcarMensagemAberta(chave) {
   v[chave] = new Date().toISOString();
   gravarLocal(MSG_ABERTAS_KEY, v);
 }
-function linkDaMensagem(numero, texto) { return `https://wa.me/55${numero}?text=${encodeURIComponent(texto)}`; }
+// api.whatsapp.com/send, não wa.me: o redirecionamento do wa.me troca os emojis por "?" em alguns celulares (20/12/2026,
+// Breno: "os emojis no meu teclado ficaram com '?'").
+function linkDaMensagem(numero, texto) { return `https://api.whatsapp.com/send?phone=55${numero}&text=${encodeURIComponent(texto)}`; }
 function listaEmPortugues(nomes) { return nomes.length < 2 ? (nomes[0] || "") : `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`; }
 const NUMERAIS = ["", "uma", "duas", "três", "quatro", "cinco", "seis", "sete", "oito"];
 // O WhatsApp de quem responde pela academia (o responsável principal primeiro) ou, sem ninguém, o da ficha.

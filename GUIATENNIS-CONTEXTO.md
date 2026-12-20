@@ -441,7 +441,8 @@ navegador) e o Nominatim (uma busca a cada 3 s) abrem no ambiente.
 (fichas paradas há 3 meses com o convite ao Parceiros e o selo de Fundadora; o resultado do mês passado, só com ficha
 aberta; boas-vindas a quem entrou no Parceiros em 30 dias; desde 20/12, as academias que o GuiaTennis cadastrou há até
 30 dias, sem responsável, com a apresentação, o convite ao Parceiros e as vagas de Fundadora), junta as do mesmo WhatsApp (até 8 por mensagem) e abre o
-WhatsApp do Breno com o texto (wa.me), para a resposta cair na mesma conversa. O envio automático de verdade exigiria
+WhatsApp do Breno com o texto (api.whatsapp.com/send: o wa.me trocava os emojis por "?"), para a resposta cair na
+mesma conversa. O envio automático de verdade exigiria
 a coexistência do (11) 92745-6457 com a API da Meta, modelos aprovados e custo por mensagem: não feito. Textos formais (regra 252: "Poderia conferir", "acesso
 gratuito", "Atenciosamente"); o resultado diz "a ficha foi aberta N vezes" (abertura não é pessoa). Na prévia, a ficha
 "Academia Teste do GuiaTennis" (SQL `20261220120000_ficha_de_teste_das_mensagens`, só no banco de teste) tem o WhatsApp

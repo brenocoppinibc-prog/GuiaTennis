@@ -12,7 +12,7 @@ anúncios, nota fiscal, Meta, WhatsApp), `CONTEXTO-completo-ate-23-11-2026.md` (
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR aberto | **#22** (`claude/guiatennis-chat-novo`): regra 374 e as academias em volta de SP (ABC, Embu, Jundiaí, Osasco, Guarulhos, Barueri, Cotia, Taboão, Santana de Parnaíba), 21/12. O #21 (Mensagens prontas, regra 373; 18 academias; contexto compactado) entrou em 20/12 (squash `1383b30`) |
+| PR aberto | nenhum (#22 na `main` em 21/12, squash `840f433`) |
 | Prévia do PR | https://deploy-preview-<número do PR>--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |

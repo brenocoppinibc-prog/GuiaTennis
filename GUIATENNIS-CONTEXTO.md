@@ -44,6 +44,8 @@ anúncios, nota fiscal, Meta, WhatsApp), `CONTEXTO-completo-ate-23-11-2026.md` (
   palavra "pôr"** nem as formas dela. Texto novo passa pelo verificador (`testes/gramatica/`).
 - **Merge só com "pode subir"** dele, na hora, depois de ver a prévia. **Não lembrar disso no fim das respostas.**
 - **Senha e endereço do banco nunca pelo chat** (segredos do GitHub). No código, só chaves públicas.
+- **Quadra de tênis é o foco** (21/12): contagem, pesquisa e texto falam de quadras de tênis; quadra de beach tennis,
+  padel ou poliesportiva não entra nem soma.
 - Só coisa certa e legal. Sem mensagem automática no WhatsApp, sem botão em pílula para contato.
 - SQL entra sozinho pelo GitHub; contar na conversa o que o SQL novo muda.
 - Testa logado como admin (admin e o aparelho dele não gravam estatística; visitante = aba anônima).
@@ -586,7 +588,7 @@ O detalhe de cada regra está em `historico/CONTEXTO-completo-ate-17-12-2026.md`
 - 370 (16/12) A lupa no lugar do alvo
 - 371 (17/12) A aba Planos do admin
 - 372 (17/12) Ficha sem seção vazia
-- 374 (21/12) "Busque pelo tipo de quadra" só com a soma das quadras de cada tipo ("48 quadras"), academia por academia
+- 374 (21/12) "Busque pelo tipo de quadra" só com a soma das quadras de tênis de cada tipo ("48 quadras de tênis"), academia por academia
 - 373 (18/12) Mensagens prontas no admin: academias cadastradas pelo GuiaTennis, fichas paradas, resultado do mês e boas-vindas, com "Abrir no WhatsApp" (wa.me, do número do Breno)
 
 ## 11. WhatsApp e mensagem para as academias

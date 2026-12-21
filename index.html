@@ -22532,7 +22532,8 @@ function renderCartaoDaHome(c, km, patrocinado) {
 const TIPOS_DA_HOME = [
   // Regra 374 (21/12/2026: "onde tem quadra de saibro ou rápida apareça o número de quadras real, fazendo uma soma de
   // academia por academia"; depois: "deixe só a contagem de quadra mesmo"), como o "N acomodações" do Booking: só a
-  // soma das quadras que cada academia informou (sem nenhuma contagem, o número de academias).
+  // soma das quadras que cada academia informou (sem nenhuma contagem, o número de academias). Sempre "quadras de
+  // tênis" (o Breno: "quadra é diferente de quadra de tênis, que é o nosso foco"): beach tennis e outras não entram.
   { titulo: "Quadras de saibro", icone: ["dot", "#B5651D"], filtro: { pisoFilters: ["saibro"] }, tem: c => !!c.pisos?.includes("saibro"), quadras: ["saibro_coberta", "saibro_descoberta"] },
   { titulo: "Quadras rápidas", icone: ["bolt", "var(--gold)"], filtro: { pisoFilters: ["rapida"] }, tem: c => !!c.pisos?.includes("rapida"), quadras: ["rapida_coberta", "rapida_descoberta"] },
   { titulo: "Quadras cobertas", icone: ["home", "var(--green)"], filtro: { coberturaFilters: ["coberta"] }, tem: c => !!c.cobertura?.includes("coberta"), quadras: ["saibro_coberta", "rapida_coberta"] },
@@ -22558,7 +22559,7 @@ function blocoTiposDaHome() {
           <button type="button" class="home-tipo" data-tipo-home="${x.i}">
             <span class="home-tipo-icone">${icon(x.t.icone[0], 22, x.t.icone[1])}</span>
             <strong>${esc(x.t.titulo)}</strong>
-            <span>${quadrasDoTipo(x.t, x.courts) ? `${quadrasDoTipo(x.t, x.courts)} ${plural(quadrasDoTipo(x.t, x.courts), "quadra", "quadras")}` : `${x.courts.length} ${plural(x.courts.length, "academia", "academias")}`}</span>
+            <span>${quadrasDoTipo(x.t, x.courts) ? `${quadrasDoTipo(x.t, x.courts)} ${plural(quadrasDoTipo(x.t, x.courts), "quadra de tênis", "quadras de tênis")}` : `${x.courts.length} ${plural(x.courts.length, "academia", "academias")}`}</span>
           </button>`).join("")}
       </div>
     </div>`;

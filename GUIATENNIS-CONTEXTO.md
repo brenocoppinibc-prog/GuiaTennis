@@ -440,6 +440,16 @@ sozinho vira "-", "Sob consulta"), numa linha
 
 ## 9. Estado atual e pendências (17/12/2026)
 
+**21/12, troca de chat (vale antes do resto desta seção).** O **PR #22** (`claude/guiatennis-chat-novo`) está aberto,
+verde, e aguarda o "pode subir": regra 374 (os quadros "Busque pelo tipo de quadra" com a soma das quadras, texto
+"48 quadras") e 21 academias e 2 quadras públicas novas em volta de SP (SQL `20261221120000` a `20261221170000`, já no
+banco de teste). O chat novo começa a branch a partir da do #22 (`git checkout -B <branch>
+origin/claude/guiatennis-chat-novo`) enquanto ele não entrar, e se inscreve no #22. Pendente com o Breno (nada sem o
+"sim"): incluir o ABC e Campinas na Pesquisa do Google (mesma verba) ou só depois de janeiro; a verba de janeiro
+(proposta R$ 300/mês). Google desde 21/12: Pesquisa R$ 9 e PMax R$ 2 por dia até 31/12; troca para o CNPJ feita pelo
+Breno. Lembrete agendado para 22/12, 9h: conferir se a Pesquisa passou a ter impressões. Meta parada (Instagram não
+qualificado para anúncios; o Breno resolve depois).
+
 **PR #20** na `main` em 18/12 (squash `492a2f4`, com o "pode subir"). O PR da branch `claude/guiatennis-chat-novo` traz o contexto compactado e o SQL `20261218120000_academias_pedidas` (18/12: 14 Fast Tennis novas em SP e as 3 de Campinas, pelo site
 da rede; a B.Sports Tennis & Fitness; a Arena Ibirapuera ficou de fora (endereço e telefone divergem entre as fontes); o banco de verdade já tinha, pelo admin, as PlayTennis Pompeia, Jardim das Perdizes e Morumbi, a Fast Três
 Poderes e Vila Sonia, os Tennis Lounge, o Tennis Court e a Villegas; a Vila Nova Tennis o Breno cadastra

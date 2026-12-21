@@ -22530,15 +22530,22 @@ function renderCartaoDaHome(c, km, patrocinado) {
 // com o filtro (e, com o lugar da pessoa, da mais perto para a mais longe). Só
 // aparece o tipo que alguma academia tem.
 const TIPOS_DA_HOME = [
-  { titulo: "Quadras de saibro", icone: ["dot", "#B5651D"], filtro: { pisoFilters: ["saibro"] }, tem: c => !!c.pisos?.includes("saibro") },
-  { titulo: "Quadras rápidas", icone: ["bolt", "var(--gold)"], filtro: { pisoFilters: ["rapida"] }, tem: c => !!c.pisos?.includes("rapida") },
-  { titulo: "Quadras cobertas", icone: ["home", "var(--green)"], filtro: { coberturaFilters: ["coberta"] }, tem: c => !!c.cobertura?.includes("coberta") },
+  // Regra 374 (21/12/2026: "onde tem quadra de saibro ou rápida apareça o número de quadras real, fazendo uma soma de
+  // academia por academia"), como o "N acomodações" do Booking: a soma das quadras que cada academia informou.
+  { titulo: "Quadras de saibro", icone: ["dot", "#B5651D"], filtro: { pisoFilters: ["saibro"] }, tem: c => !!c.pisos?.includes("saibro"), quadras: ["saibro_coberta", "saibro_descoberta"] },
+  { titulo: "Quadras rápidas", icone: ["bolt", "var(--gold)"], filtro: { pisoFilters: ["rapida"] }, tem: c => !!c.pisos?.includes("rapida"), quadras: ["rapida_coberta", "rapida_descoberta"] },
+  { titulo: "Quadras cobertas", icone: ["home", "var(--green)"], filtro: { coberturaFilters: ["coberta"] }, tem: c => !!c.cobertura?.includes("coberta"), quadras: ["saibro_coberta", "rapida_coberta"] },
   { titulo: "Com estacionamento", icone: ["parking", "var(--green)"], filtro: { amenityFilters: ["estacionamento"] }, tem: c => matchesAmenityFilter(c, "estacionamento") },
   { titulo: "Com vestiário", icone: ["droplet", "var(--green)"], filtro: { amenityFilters: ["vestiario"] }, tem: c => matchesAmenityFilter(c, "vestiario") },
   { titulo: "Empréstimo de raquete", icone: ["bag", "var(--green)"], filtro: { amenityFilters: ["raquete"] }, tem: c => matchesAmenityFilter(c, "raquete") },
   { titulo: "Pet friendly", icone: ["pata", "var(--green)"], filtro: { amenityFilters: ["pet"] }, tem: c => matchesAmenityFilter(c, "pet") },
   { titulo: "Com acessibilidade", icone: ["acessivel", "var(--green)"], filtro: { amenityFilters: ["acessibilidade"] }, tem: c => matchesAmenityFilter(c, "acessibilidade") },
 ];
+// A soma, academia por academia, das quadras do tipo (só o que a ficha informou; sem a contagem, a academia não soma).
+function quadrasDoTipo(t, courts) {
+  if (!t.quadras) return 0;
+  return courts.reduce((soma, c) => soma + t.quadras.reduce((s2, k) => s2 + (parseInt((c.quadras || {})[k], 10) || 0), 0), 0);
+}
 function blocoTiposDaHome() {
   const tipos = TIPOS_DA_HOME.map((t, i) => ({ t, i, courts: state.allCourts.filter(t.tem) })).filter(x => x.courts.length);
   if (!tipos.length) return "";
@@ -22550,7 +22557,7 @@ function blocoTiposDaHome() {
           <button type="button" class="home-tipo" data-tipo-home="${x.i}">
             <span class="home-tipo-icone">${icon(x.t.icone[0], 22, x.t.icone[1])}</span>
             <strong>${esc(x.t.titulo)}</strong>
-            <span>${x.courts.length} ${plural(x.courts.length, "academia", "academias")}</span>
+            <span>${quadrasDoTipo(x.t, x.courts) ? `${quadrasDoTipo(x.t, x.courts)} ${plural(quadrasDoTipo(x.t, x.courts), "quadra", "quadras")} · ` : ""}${x.courts.length} ${plural(x.courts.length, "academia", "academias")}</span>
           </button>`).join("")}
       </div>
     </div>`;

@@ -305,7 +305,8 @@ sozinho vira "-", "Sob consulta"), numa linha
   `supabase/aplicar.sh`: PR para a `main` → banco de **teste**; merge →
   banco de **verdade**. Depois, `supabase/conferir.sh` testa pela API o que
   o site lê. Resultado: Actions → "Banco de dados".
-- **Último SQL:** `20261221140000_gdc_e_slice_tennis` (GDC Tennis Center, Taboão da Serra; Slice Tennis, Santana de
+- **Último SQL:** `20261221150000_academias_de_cotia` (Saibro 21 - Gueiros Tennis e Academia Santana Tênis). Antes,
+  `20261221140000_gdc_e_slice_tennis` (GDC Tennis Center, Taboão da Serra; Slice Tennis, Santana de
   Parnaíba). Antes, `20261221130000_academias_em_volta_de_sp` (pino oficial das Fast Tennis sem ponto; Fast Alphaville, Centro
   Osasco e Lago dos Patos, SM Tênis, Q9 Tennis, Arena TN e Vila do Tennis). Antes, `20261221120000_academias_abc_embu_jundiai` (6 Fast Tennis do ABC e de Jundiaí, Malheiro Tênis São
   Bernardo, Pro Team Tennis, Arena Embu e Vtennisteam). Antes, `20261220120000_ficha_de_teste_das_mensagens` (só na prévia). Antes, `20261218120000_academias_pedidas` (17 Fast Tennis, 3 delas em Campinas, e a B.Sports). A lista completa dos anteriores está em

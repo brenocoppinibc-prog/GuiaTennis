@@ -443,7 +443,7 @@ sozinho vira "-", "Sob consulta"), numa linha
 **21/12, troca de chat (vale antes do resto desta seção).** O **PR #22** (`claude/guiatennis-chat-novo`) está aberto,
 verde, e aguarda o "pode subir": regra 374 (os quadros "Busque pelo tipo de quadra" com a soma das quadras, texto
 "48 quadras") e 21 academias e 2 quadras públicas novas em volta de SP (SQL `20261221120000` a `20261221170000`, já no
-banco de teste). O chat novo começa a branch a partir da do #22 (`git checkout -B <branch>
+banco de teste) e, no mesmo PR, o SQL `20261221180000_academias_nas_cidades_do_guia` (Pavão Tennis, WBT Team Competition, Grand Slam SPAC e Tennis Lab; a lista de dúvidas, no comentário do SQL, foi enviada ao Breno para confirmar). O chat novo começa a branch a partir da do #22 (`git checkout -B <branch>
 origin/claude/guiatennis-chat-novo`) enquanto ele não entrar, e se inscreve no #22. Pendente com o Breno (nada sem o
 "sim"): incluir o ABC e Campinas na Pesquisa do Google (mesma verba) ou só depois de janeiro; a verba de janeiro
 (proposta R$ 300/mês). Google desde 21/12: Pesquisa R$ 9 e PMax R$ 2 por dia até 31/12; troca para o CNPJ feita pelo

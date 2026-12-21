@@ -305,7 +305,8 @@ sozinho vira "-", "Sob consulta"), numa linha
   `supabase/aplicar.sh`: PR para a `main` → banco de **teste**; merge →
   banco de **verdade**. Depois, `supabase/conferir.sh` testa pela API o que
   o site lê. Resultado: Actions → "Banco de dados".
-- **Último SQL:** `20261221150000_academias_de_cotia` (Saibro 21 - Gueiros Tennis e Academia Santana Tênis). Antes,
+- **Último SQL:** `20261221170000_quadras_publicas_fora_do_centro` (Parque Ibirapuera e Parque Mundo das Crianças, Jundiaí).
+  Antes, `20261221150000_academias_de_cotia` (Saibro 21 - Gueiros Tennis e Academia Santana Tênis). Antes,
   `20261221140000_gdc_e_slice_tennis`. Depois, `20261221160000_quadras_de_cotia_descobertas` (3 e 2 quadras de saibro
   descobertas) (GDC Tennis Center, Taboão da Serra; Slice Tennis, Santana de
   Parnaíba). Antes, `20261221130000_academias_em_volta_de_sp` (pino oficial das Fast Tennis sem ponto; Fast Alphaville, Centro

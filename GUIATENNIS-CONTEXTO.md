@@ -12,7 +12,7 @@ anúncios, nota fiscal, Meta, WhatsApp), `CONTEXTO-completo-ate-23-11-2026.md` (
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR aberto | **#22** (`claude/guiatennis-chat-novo`): regra 374 e as academias em volta de SP (ABC, Embu, Jundiaí, Osasco, Guarulhos, Barueri, Cotia), 21/12. O #21 (Mensagens prontas, regra 373; 18 academias; contexto compactado) entrou em 20/12 (squash `1383b30`) |
+| PR aberto | **#22** (`claude/guiatennis-chat-novo`): regra 374 e as academias em volta de SP (ABC, Embu, Jundiaí, Osasco, Guarulhos, Barueri, Cotia, Taboão, Santana de Parnaíba), 21/12. O #21 (Mensagens prontas, regra 373; 18 academias; contexto compactado) entrou em 20/12 (squash `1383b30`) |
 | Prévia do PR | https://deploy-preview-<número do PR>--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |
@@ -305,7 +305,8 @@ sozinho vira "-", "Sob consulta"), numa linha
   `supabase/aplicar.sh`: PR para a `main` → banco de **teste**; merge →
   banco de **verdade**. Depois, `supabase/conferir.sh` testa pela API o que
   o site lê. Resultado: Actions → "Banco de dados".
-- **Último SQL:** `20261221130000_academias_em_volta_de_sp` (pino oficial das Fast Tennis sem ponto; Fast Alphaville, Centro
+- **Último SQL:** `20261221140000_gdc_e_slice_tennis` (GDC Tennis Center, Taboão da Serra; Slice Tennis, Santana de
+  Parnaíba). Antes, `20261221130000_academias_em_volta_de_sp` (pino oficial das Fast Tennis sem ponto; Fast Alphaville, Centro
   Osasco e Lago dos Patos, SM Tênis, Q9 Tennis, Arena TN e Vila do Tennis). Antes, `20261221120000_academias_abc_embu_jundiai` (6 Fast Tennis do ABC e de Jundiaí, Malheiro Tênis São
   Bernardo, Pro Team Tennis, Arena Embu e Vtennisteam). Antes, `20261220120000_ficha_de_teste_das_mensagens` (só na prévia). Antes, `20261218120000_academias_pedidas` (17 Fast Tennis, 3 delas em Campinas, e a B.Sports). A lista completa dos anteriores está em
   `historico/CONTEXTO-completo-ate-17-12-2026.md` (seção 5) e na própria pasta.

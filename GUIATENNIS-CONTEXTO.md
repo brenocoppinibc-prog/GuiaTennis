@@ -12,7 +12,7 @@ anúncios, nota fiscal, Meta, WhatsApp), `CONTEXTO-completo-ate-23-11-2026.md` (
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR aberto | **#22** (`claude/guiatennis-chat-novo`): regra 374 e as academias do ABC, Embu e Jundiaí, 21/12. O #21 (Mensagens prontas, regra 373; 18 academias; contexto compactado) entrou em 20/12 (squash `1383b30`) |
+| PR aberto | **#22** (`claude/guiatennis-chat-novo`): regra 374 e as academias em volta de SP (ABC, Embu, Jundiaí, Osasco, Guarulhos, Barueri, Cotia), 21/12. O #21 (Mensagens prontas, regra 373; 18 academias; contexto compactado) entrou em 20/12 (squash `1383b30`) |
 | Prévia do PR | https://deploy-preview-<número do PR>--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |
@@ -305,7 +305,8 @@ sozinho vira "-", "Sob consulta"), numa linha
   `supabase/aplicar.sh`: PR para a `main` → banco de **teste**; merge →
   banco de **verdade**. Depois, `supabase/conferir.sh` testa pela API o que
   o site lê. Resultado: Actions → "Banco de dados".
-- **Último SQL:** `20261221120000_academias_abc_embu_jundiai` (6 Fast Tennis do ABC e de Jundiaí, Malheiro Tênis São
+- **Último SQL:** `20261221130000_academias_em_volta_de_sp` (pino oficial das Fast Tennis sem ponto; Fast Alphaville, Centro
+  Osasco e Lago dos Patos, SM Tênis, Q9 Tennis, Arena TN e Vila do Tennis). Antes, `20261221120000_academias_abc_embu_jundiai` (6 Fast Tennis do ABC e de Jundiaí, Malheiro Tênis São
   Bernardo, Pro Team Tennis, Arena Embu e Vtennisteam). Antes, `20261220120000_ficha_de_teste_das_mensagens` (só na prévia). Antes, `20261218120000_academias_pedidas` (17 Fast Tennis, 3 delas em Campinas, e a B.Sports). A lista completa dos anteriores está em
   `historico/CONTEXTO-completo-ate-17-12-2026.md` (seção 5) e na própria pasta.
 - **Coluna nova que o site lê:** `grant select (coluna) … to anon,
@@ -436,7 +437,7 @@ sozinho vira "-", "Sob consulta"), numa linha
 da rede; a B.Sports Tennis & Fitness; a Arena Ibirapuera ficou de fora (endereço e telefone divergem entre as fontes); o banco de verdade já tinha, pelo admin, as PlayTennis Pompeia, Jardim das Perdizes e Morumbi, a Fast Três
 Poderes e Vila Sonia, os Tennis Lounge, o Tennis Court e a Villegas; a Vila Nova Tennis o Breno cadastra
 pelo admin). Antes de um SQL de pesquisa, conferir os nomes no banco de verdade (`GET /rest/v1/academias?select=name`).  Os sites da PlayTennis (dados no HTML) e da Fast (`/unidades/<slug>`, com cabeçalho de
-navegador) e o Nominatim (uma busca a cada 3 s) abrem no ambiente.
+navegador; a página traz o pino em dados estruturados, `latitude`/`longitude`) e o Nominatim (uma busca a cada 3 s) abrem no ambiente.
 
 **Mensagens prontas (regra 373, 18/12):** Admin › Mensagens prontas monta o texto de cada academia no tom do Breno
 (fichas paradas há 3 meses com o convite ao Parceiros e o selo de Fundadora; o resultado do mês passado, só com ficha
@@ -581,7 +582,7 @@ O detalhe de cada regra está em `historico/CONTEXTO-completo-ate-17-12-2026.md`
 - 370 (16/12) A lupa no lugar do alvo
 - 371 (17/12) A aba Planos do admin
 - 372 (17/12) Ficha sem seção vazia
-- 374 (21/12) "Busque pelo tipo de quadra" com a soma das quadras de cada tipo ("5 quadras · 3 academias"), academia por academia
+- 374 (21/12) "Busque pelo tipo de quadra" só com a soma das quadras de cada tipo ("48 quadras"), academia por academia
 - 373 (18/12) Mensagens prontas no admin: academias cadastradas pelo GuiaTennis, fichas paradas, resultado do mês e boas-vindas, com "Abrir no WhatsApp" (wa.me, do número do Breno)
 
 ## 11. WhatsApp e mensagem para as academias

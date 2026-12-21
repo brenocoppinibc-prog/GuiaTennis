@@ -7387,6 +7387,28 @@ function sugestoesDoGuia(digitado) {
     .map(({ r }) => ({ chave: r.chave, titulo: r.nome, sub: [r.cidade, `${r.n} ${r.n === 1 ? "academia" : "academias"} no Guia`].filter(Boolean).join(" · "),
       termo: r.cidade ? `${r.nome}, ${r.cidade}` : r.nome, cidadeDoGuia: r.cidade ? "" : r.nome }));
 }
+// Regra 376 (21/12/2026, "digitar o nome de uma academia na barra de pesquisa quero funcionar"): as academias do Guia
+// pelo nome também aparecem nas sugestões, como os hotéis no Booking e as casas no Airbnb; tocar abre a ficha. O nome
+// inteiro digitado e buscado abre a ficha direto (academiaPeloNome).
+function sugestoesDeAcademias(digitado) {
+  const d = nomeDeLugar(digitado);
+  if (d.length < 2) return [];
+  const pessoa = ondeAPessoaEsta();
+  const km = c => pessoa && typeof c.lat === "number" && typeof c.lng === "number" ? (haversineKm(c.lat, c.lng, pessoa.lat, pessoa.lng) ?? Infinity) : Infinity;
+  return (state.allCourts || [])
+    .map(c => ({ c, nota: combinaComODigitado(c.name, digitado) || (d.length >= 3 && nomeDeLugar(c.name).includes(d) ? 0.5 : 0) }))
+    .filter(x => x.nota)
+    .sort((a, b) => b.nota - a.nota || km(a.c) - km(b.c) || String(a.c.name).localeCompare(String(b.c.name), "pt-BR"))
+    .slice(0, 4)
+    .map(({ c }) => ({ chave: "academia|" + c.id, titulo: c.name, academiaId: c.id,
+      sub: [c.bairro, c.cidade].map(x => String(x || "").trim()).filter(Boolean).join(", ") || "Academia no Guia" }));
+}
+function academiaPeloNome(texto) {
+  const d = nomeDeLugar(texto);
+  if (d.length < 3) return null;
+  const iguais = (state.allCourts || []).filter(c => nomeDeLugar(c.name) === d);
+  return iguais.length === 1 ? iguais[0] : null;
+}
 async function sugestoesDaTomTom(digitado) {
   if (!CHAVE_DO_MAPA || nomeDeLugar(digitado).length < 3) return [];
   const p = pontoParaOMesmoNome();
@@ -7414,7 +7436,7 @@ function mostrarSugestoes(lista) {
   if (!caixa) return;
   caixa.innerHTML = lista.map((x, i) => `
     <button type="button" class="sc-sug" role="option" id="sc-sug-${i}" data-sug="${i}" aria-selected="false">
-      <span class="sc-sug-ic" aria-hidden="true">${icon('pin', 16, 'var(--green)')}</span>
+      <span class="sc-sug-ic" aria-hidden="true">${icon(x.academiaId ? 'ball' : 'pin', 16, 'var(--green)')}</span>
       <span class="sc-sug-txt"><span class="sc-sug-t">${esc(x.titulo)}</span>${x.sub ? `<span class="sc-sug-s">${esc(x.sub)}</span>` : ""}</span>
     </button>`).join("");
   caixa.hidden = !lista.length;
@@ -7434,16 +7456,18 @@ function atualizarSugestoes(texto) {
   const digitado = String(texto || "").trim();
   clearTimeout(SUGESTOES.espera);
   const pedido = ++SUGESTOES.pedido;
-  // CEP e endereço com número: sem sugestão.
-  if (nomeDeLugar(digitado).length < 2 || /\d/.test(digitado)) { mostrarSugestoes([]); return; }
-  const doGuia = sugestoesDoGuia(digitado);
+  if (nomeDeLugar(digitado).length < 2) { mostrarSugestoes([]); return; }
+  const academias = sugestoesDeAcademias(digitado);
+  // CEP e endereço com número: só as academias com o número no nome (Ex.: "Q9 Tennis").
+  if (/\d/.test(digitado)) { mostrarSugestoes(academias); return; }
+  const doGuia = [...sugestoesDoGuia(digitado).slice(0, academias.length ? 3 : 5), ...academias];
   mostrarSugestoes(doGuia);
   if (!CHAVE_DO_MAPA || nomeDeLugar(digitado).length < 3) return;
   SUGESTOES.espera = setTimeout(async () => {
     const daTomTom = await sugestoesDaTomTom(digitado);
     if (pedido !== SUGESTOES.pedido) return;
     const vistas = new Set(doGuia.map(x => x.chave));
-    mostrarSugestoes([...doGuia, ...daTomTom.filter(x => !vistas.has(x.chave) && vistas.add(x.chave))].slice(0, 7));
+    mostrarSugestoes([...doGuia, ...daTomTom.filter(x => !vistas.has(x.chave) && vistas.add(x.chave))].slice(0, Math.max(7, doGuia.length + 2)));
   }, 250);
 }
 function moverSugestao(passo) {
@@ -7461,6 +7485,7 @@ function moverSugestao(passo) {
 function escolherSugestao(x) {
   if (!x) return;
   fecharSugestoes();
+  if (x.academiaId) { const campo = document.getElementById("cep-input"); if (campo) campo.blur(); openCourt(x.academiaId); return; }
   // A cidade com academia: a página da cidade, como o "Ver as academias de".
   if (x.cidadeDoGuia) { abrirRegiao({ cidade: x.cidadeDoGuia }); return; }
   state.cep = x.termo;
@@ -12236,7 +12261,7 @@ function renderSearchCard() {
         ${botaoDoCampo(buscando)}
       </div>
       ${/* Regra 368: as sugestões enquanto digita. */ ""}
-      <div class="sc-sugestoes" id="sc-sugestoes" role="listbox" aria-label="Lugares sugeridos" hidden></div>
+      <div class="sc-sugestoes" id="sc-sugestoes" role="listbox" aria-label="Sugestões" hidden></div>
       <label class="sc-row" for="sc-modalidade">
         <span class="sc-icon">${icon('ball', 18, 'var(--muted)')}</span>
         <span class="sc-field">
@@ -34107,6 +34132,8 @@ function attachEvents() {
     const padrao = cidadePadraoDaBusca();
     if (!(state.cep || "").trim() && padrao) { abrirRegiao({ cidade: padrao }); return; }
     if (!(state.cep || "").trim()) { goSearch(); return; }
+    const academia = academiaPeloNome(state.cep);
+    if (academia) { fecharSugestoes(); openCourt(academia.id); return; }
     state.page = "search";
     syncUrl(true);
     doSearch().then(() => window.scrollTo(0, 0));

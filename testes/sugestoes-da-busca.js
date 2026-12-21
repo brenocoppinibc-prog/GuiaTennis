@@ -56,6 +56,23 @@ const esperarBusca = page => page.waitForFunction(() => state.searchStatus === '
   await digitar(page, 'xyz');
   ok(!(await aberta(page)), 'nada parecido: a lista não aparece');
 
+  // Regra 376: o nome da academia também sugere; tocar abre a ficha.
+  await digitar(page, 'Só Au');
+  l = await lista(page);
+  ok(l.some(x => /^Só Aula Tennis Pinheiros, São Paulo$/.test(x)), 'digitando o nome: a academia aparece nas sugestões, com o bairro e a cidade — ' + JSON.stringify(l));
+  const iAcad = l.findIndex(x => /^Só Aula Tennis/.test(x));
+  await page.click(`#sc-sugestoes [data-sug="${iAcad}"]`);
+  await page.waitForTimeout(300);
+  ok(await page.evaluate(() => state.page === 'court' && state.selected && state.selected.id === 'a1'), 'tocar na academia abre a ficha dela');
+  await page.evaluate(() => goHome());
+  await page.waitForTimeout(300);
+  await digitar(page, 'quadra locacao');
+  await page.press('#cep-input', 'Enter');
+  await page.waitForTimeout(300);
+  ok(await page.evaluate(() => state.page === 'court' && state.selected && state.selected.id === 'a2'), 'o nome inteiro (sem acento) e buscar: abre a ficha direto');
+  await page.evaluate(() => goHome());
+  await page.waitForTimeout(300);
+
   // Tocar no bairro: busca "Moema, São Paulo", sem dúvida de qual Moema.
   await digitar(page, 'Moe');
   await page.click('#sc-sugestoes [data-sug="0"]');

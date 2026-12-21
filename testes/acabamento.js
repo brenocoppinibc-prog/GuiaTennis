@@ -25,6 +25,17 @@ const { abrir, ok } = require('./harness');
   ok(r.tiposNaFileira === 'auto' && !r.precoNoTipo, '"Busque pelo tipo de quadra" numa fileira que desliza, sem o preço');
   ok(r.caixaInteira, 'na inicial, a caixa inteira (onde, o que procura e o botão)');
 
+  // Regra 375: a cidade escolhida na aba mostra as academias dela, mesmo repetidas.
+  const naAba = await page.evaluate(() => {
+    const aba = document.querySelector('.city-tab'); if (!aba) return null;
+    aba.click();
+    const sec = [...document.querySelectorAll('.home-sec')].find(s => /Academias por cidade/.test(s.innerText));
+    const n = sec ? sec.querySelectorAll('.mini-home').length : 0;
+    state.homeCity = null; render();
+    return n;
+  });
+  ok(naAba > 0, 'regra 375: a cidade escolhida na aba mostra os cartões dela — ' + naAba);
+
   // Resultados: a caixa numa linha só, sem repetir o "a partir de".
   await page.evaluate(() => { state.cep = 'Pinheiros, São Paulo'; goSearch(); doSearch(); });
   await page.waitForTimeout(1500);

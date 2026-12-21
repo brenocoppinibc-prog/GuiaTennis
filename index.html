@@ -23094,7 +23094,10 @@ function renderHome() {
         </div>
         <p class="city-note">${cidadeAtiva.courts.length} ${plural(cidadeAtiva.courts.length, "academia cadastrada", "academias cadastradas")}${faixaCidade(cidadeAtiva.courts) ? ` · ${faixaCidade(cidadeAtiva.courts)}` : ""}.</p>
         ${(() => { const daCidade = (ponto ? [...cidadeAtiva.courts].sort((a, b) => kmDaHome(a) - kmDaHome(b)) : cidadeAtiva.courts).slice(0, 8);
-          if (soRepete(daCidade)) return "";
+          /* Regra 375 (21/12/2026, "cadê a academia aqui"): a cidade escolhida na aba sempre mostra as academias dela,
+             mesmo as que já apareceram acima (o Booking e o Airbnb mostram o destino escolhido inteiro). A regra 270
+             (não repetir) vale só para a cidade que a inicial escolhe sozinha. */
+          if (!state.homeCity && soRepete(daCidade)) return "";
           daCidade.forEach(c => jaNaTela.add(c.id));
           return `<div class="home-strip">${daCidade.map(c => renderCartaoDaHome(decorate(c), ponto ? kmDaHome(c) : null)).join("")}</div>`; })()}
         ${bairrosDaCidade(cidadeAtiva)}

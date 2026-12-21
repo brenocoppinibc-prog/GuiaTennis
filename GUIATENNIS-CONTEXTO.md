@@ -44,8 +44,9 @@ anúncios, nota fiscal, Meta, WhatsApp), `CONTEXTO-completo-ate-23-11-2026.md` (
   palavra "pôr"** nem as formas dela. Texto novo passa pelo verificador (`testes/gramatica/`).
 - **Merge só com "pode subir"** dele, na hora, depois de ver a prévia. **Não lembrar disso no fim das respostas.**
 - **Senha e endereço do banco nunca pelo chat** (segredos do GitHub). No código, só chaves públicas.
-- **Quadra de tênis é o foco** (21/12): contagem, pesquisa e texto falam de quadras de tênis; quadra de beach tennis,
-  padel ou poliesportiva não entra nem soma.
+- **Pesquisa é sempre de quadras de tênis** (21/12): "quadra" para todos é quadra poliesportiva, e isso não entra no
+  site; ao procurar academias e quadras públicas, buscar "quadra de tênis" (beach tennis, padel e poliesportiva não
+  entram). O texto do site continua "quadras" ("48 quadras" nos quadros de tipo).
 - Só coisa certa e legal. Sem mensagem automática no WhatsApp, sem botão em pílula para contato.
 - SQL entra sozinho pelo GitHub; contar na conversa o que o SQL novo muda.
 - Testa logado como admin (admin e o aparelho dele não gravam estatística; visitante = aba anônima).

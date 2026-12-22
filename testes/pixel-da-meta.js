@@ -12,7 +12,7 @@ const { abrir, ok } = require('./harness');
   t = await page.evaluate(() => ({ aviso: !!document.querySelector('.gt-cookies'), fbq: !!window.fbq, rodape: !!document.getElementById('footer-cookies') }));
   ok(!t.aviso && !t.fbq && !t.rodape, 'sem o número do Pixel: sem aviso, sem Pixel e sem "Cookies" no rodapé — ' + JSON.stringify(t));
 
-  await page.evaluate(() => { META_PIXEL.id = '123'; GOOGLE_ADS.id = 'AW-1'; PINTEREST_TAG.id = '2614435484797'; render(); });
+  await page.evaluate(() => { META_PIXEL.id = '123'; META_PIXEL.extras = ['456']; GOOGLE_ADS.id = 'AW-1'; PINTEREST_TAG.id = '2614435484797'; render(); });
   t = await page.evaluate(() => ({ aviso: document.querySelector('.gt-cookies')?.innerText || '', bts: [...document.querySelectorAll('[data-cookies]')].map(b => b.innerText + ':' + Math.round(b.getBoundingClientRect().width)), fbq: !!window.fbq }));
   const [rec, ace] = t.bts.map(x => x.split(':'));
   ok(t.aviso.includes('Para uma experiência melhor, usamos cookies de marketing') && !/Meta|Google|Pinterest/.test(t.aviso) && rec[0] === 'Recusar' && ace[0] === 'Aceitar' && rec[1] === ace[1] && !t.fbq, 'ligado: o aviso com "Recusar" e "Aceitar" do mesmo tamanho, e o Pixel ainda não carrega — ' + t.bts.join(' / '));
@@ -29,6 +29,7 @@ const { abrir, ok } = require('./harness');
   await page.evaluate(() => { trackClick('a1', 'visualizacao'); trackClick('a1', 'whatsapp'); });
   t = await page.evaluate(() => ({ fbq: !!window.fbq, script: !!document.querySelector('script[src*="connect.facebook.net"]'), fila: (window.fbq && window.fbq.queue || []).map(a => a[0] + ':' + a[1]) }));
   ok(t.fbq && t.script && t.fila.includes('init:123') && t.fila.includes('track:PageView') && t.fila.includes('track:Contact') && t.fila.includes('track:ViewContent'), '"Aceitar": o Pixel carrega e conta a visita, a ficha vista e o contato com a academia — ' + t.fila.join(', '));
+  ok(t.fila.includes('init:456'), 'regra 377: o conjunto de dados da conta 1443 também recebe o init (o track vai para os dois) — ' + t.fila.filter(x => x.startsWith('init')).join(', '));
   const ids = await page.evaluate(() => window.fbq.queue.filter(a => a[1] === 'Contact' || a[1] === 'ViewContent').map(a => (a[2].content_ids || []).join()).join('|'));
   ok(ids === 'a1|a1', 'a ficha vista e o contato levam o id da academia, o mesmo do catálogo (regra 219) — ' + ids);
   // A tag do Google Ads (08/11), atrás do mesmo aviso.

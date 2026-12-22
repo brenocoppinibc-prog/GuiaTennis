@@ -12,7 +12,7 @@ anúncios, nota fiscal, Meta, WhatsApp), `CONTEXTO-completo-ate-23-11-2026.md` (
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR aberto | **#22** (`claude/guiatennis-chat-novo`): regra 374 e as academias em volta de SP (ABC, Embu, Jundiaí, Osasco, Guarulhos, Barueri, Cotia, Taboão, Santana de Parnaíba), 21/12. O #21 (Mensagens prontas, regra 373; 18 academias; contexto compactado) entrou em 20/12 (squash `1383b30`) |
+| PR aberto | nenhum (#22 na `main` em 21/12, squash `840f433`) |
 | Prévia do PR | https://deploy-preview-<número do PR>--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |
@@ -447,7 +447,7 @@ banco de teste) e, no mesmo PR, o SQL `20261221180000_academias_nas_cidades_do_g
 origin/claude/guiatennis-chat-novo`) enquanto ele não entrar, e se inscreve no #22. Pendente com o Breno (nada sem o
 "sim"): incluir o ABC e Campinas na Pesquisa do Google (mesma verba) ou só depois de janeiro; a verba de janeiro
 (proposta R$ 300/mês). Google desde 21/12: Pesquisa R$ 9 e PMax R$ 2 por dia até 31/12; troca para o CNPJ feita pelo
-Breno. Lembrete agendado para 22/12, 9h: conferir se a Pesquisa passou a ter impressões. Meta: em 21/12 o Breno corrigiu a idade na Meta e aprovou o link: anúncio "Reel 5 motivos" (120261953288760537, `utm_source=meta-reel`) no conjunto 120261756312450537, R$ 15 por dia até 31/12 (os R$ 150), fim da campanha em 01/01; em análise da Meta ao aplicar.
+Breno. Lembrete agendado para 22/12, 9h: conferir se a Pesquisa passou a ter impressões. Meta: em 21/12 o Breno corrigiu a idade na Meta e aprovou o link: anúncio "Reel 5 motivos" (120261953288760537, `utm_source=meta-reel`) no conjunto 120261756312450537, R$ 15 por dia até 31/12 (os R$ 150), fim da campanha em 01/01; em análise da Meta ao aplicar. Às 19h10 a Meta pausou o anúncio com o mesmo 3858233 (@guiatennis "não qualificado"): sem gasto; o Breno pede a revisão em Qualidade da Conta (business.facebook.com/accountquality) e, liberado, o anúncio volta por link de aprovação.
 
 **PR #20** na `main` em 18/12 (squash `492a2f4`, com o "pode subir"). O PR da branch `claude/guiatennis-chat-novo` traz o contexto compactado e o SQL `20261218120000_academias_pedidas` (18/12: 14 Fast Tennis novas em SP e as 3 de Campinas, pelo site
 da rede; a B.Sports Tennis & Fitness; a Arena Ibirapuera ficou de fora (endereço e telefone divergem entre as fontes); o banco de verdade já tinha, pelo admin, as PlayTennis Pompeia, Jardim das Perdizes e Morumbi, a Fast Três
@@ -472,7 +472,7 @@ do GuiaTennis, 4 meses sem mudar e 12 aberturas e 3 contatos no mês passado. Te
 - Google Ads 3539986231: R$ 100 por mês (R$ 3,30 por dia): "Performance Max-1" (24441925652) R$ 0,80 com
   `utm_source=google-pmax`; "Pesquisa - Aula de Tênis SP" (24601256799) R$ 2,50 com CPC máximo de R$ 3,50,
   `utm_source=google-pesquisa`. A conta do Google não pede aprovação no Supermetrics: mudar só quando o Breno pedir.
-- Meta, conta "Coppini Marinho" (act_1507125546843292, em reais; a act_1443579894326047 está em dólar: não usar).
+- Meta (22/12, decisão do Breno): **tudo numa conta só, a act_1443579894326047** (em reais: o saldo de R$ 149,99 está nela, e a Meta pede orçamento mínimo de R$ 5,79; o Supermetrics escreve "USD" por engano). Campanha "Tráfego - Reel 5 motivos SP (Facebook e Instagram)" 120251554628690061, conjunto 120251554628800061 (R$ 16/dia até 31/12), anúncio 120251554629150061, **no ar desde 22/12, 9h10** (anúncio aprovado pela Meta, entregando; idade confirmada). **Regra 377** (PR #23): o site manda os eventos também ao conjunto de dados 2140888500153354 (portfólio GuiaTennis, já ligado à 1443), porque o Pixel 2565402353955968 é do portfólio da "Coppini Marinho"; depois da publicação, trocar a otimização da campanha da 1443 para "Visualizações da página de destino" com esse conjunto de dados (link de aprovação). Pendentes dele, no computador: telefone da 1443 (se a Meta ainda pedir), desativar a "Coppini Marinho" (act_1507125546843292, campanha 120261756311940537 pausada em 22/12) e corrigir o nome "BRENO COPPNI" na verificação da empresa.
   Saldo de R$ 150 por Pix (08/12). 18/12: o impulsionamento do Reel "5 motivos" foi aprovado, mas a Meta recusou o
   anúncio: o @guiatennis segue "não qualificado para anúncios" (subcódigo 3858233). Ficaram aplicados só o nome
   "Tráfego - Reel 5 motivos SP (Facebook e Instagram)", o Instagram no conjunto 120261756312450537 e o fim em 25/12;

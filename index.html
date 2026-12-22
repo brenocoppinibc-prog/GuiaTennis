@@ -6314,7 +6314,10 @@ function ligarRastreio(el) {
 // quem entra numa conta da academia não contam. PARA LIGAR: o número do
 // Pixel em `id` e a data por extenso em `ligadoEm` (a Privacidade ganha o
 // parágrafo do Pixel sozinha; a "Última atualização" dela é escrita à mão).
-const META_PIXEL = { id: "2565402353955968", ligadoEm: "9 de novembro de 2026" };
+// Regra 377 (22/12/2026, "tudo numa conta só", a de anúncios 1443579894326047): o Pixel antigo (2565402353955968) é
+// do portfólio da "Coppini Marinho" e não chega à conta 1443; o conjunto de dados do portfólio GuiaTennis, já ligado à
+// 1443 (2140888500153354), recebe os mesmos eventos (`extras`: cada um ganha o próprio init; o track vai para todos).
+const META_PIXEL = { id: "2565402353955968", extras: ["2140888500153354"], ligadoEm: "9 de novembro de 2026" };
 // A tag do Google Ads (08/11/2026), atrás do mesmo aviso: a visita, a ficha
 // vista (view_item) e o contato (generate_lead), com o id da academia do
 // catálogo (/catalogo-google.csv). `rotuloContato`: o "…/AbC" do send_to da
@@ -6346,6 +6349,7 @@ function carregarPixel() {
   t.async = true; t.src = "https://connect.facebook.net/en_US/fbevents.js";
   document.head.appendChild(t);
   window.fbq("init", META_PIXEL.id, correspondenciaDoPixel());
+  (META_PIXEL.extras || []).forEach(id => window.fbq("init", id, correspondenciaDoPixel()));
   window.fbq("track", "PageView");
 }
 // A correspondência avançada, só a controlada (06/11/2026: "eu quero ativar

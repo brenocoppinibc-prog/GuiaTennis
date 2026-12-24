@@ -22,6 +22,14 @@ const { abrir, ok } = require('./harness');
   ok(r[1] === 'Moema, São Paulo', '"sua região": o bairro vem pelo ponto — ' + r[1]);
   ok(r[2] === 'Pinheiros, São Paulo', 'com o bairro: grava como veio — ' + r[2]);
   ok(r[3] === 'São Paulo', 'página da cidade (sem ponto): só a cidade — ' + r[3]);
+  // Regra 379: a página da cidade pergunta o bairro; o toque abre a página do bairro, que conta como busca do bairro.
+  await page.evaluate(() => abrirRegiao({ cidade: 'São Paulo' }));
+  await page.waitForFunction(() => state.cidadeDaPagina && state.searchStatus === 'done', null, { timeout: 8000 }).catch(() => {});
+  const bloco = await page.evaluate(() => { const b = document.querySelector('.bairros-da-cidade'); return b ? b.innerText.replace(/\s+/g, ' ') : ''; });
+  ok(/Em qual bairro você quer jogar\?/.test(bloco) && /Pinheiros/.test(bloco) && /Moema/.test(bloco), 'regra 379: a página da cidade pergunta o bairro — ' + bloco);
+  await page.click('.bairros-da-cidade [data-bairro="Moema"]');
+  await page.waitForFunction(() => state.bairroDaPagina && state.searchStatus === 'done', null, { timeout: 8000 }).catch(() => {});
+  ok(await page.evaluate(() => !!state.bairroDaPagina && state.bairroDaPagina.bairro === 'Moema'), 'tocar no bairro abre a página do bairro');
   await browser.close();
   console.log('\nbairro-da-busca.js: fim');
 })();

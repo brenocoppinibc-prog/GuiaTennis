@@ -3616,7 +3616,6 @@
   .home-tipo strong { font-size: 15px; line-height: 1.25; }
   .home-tipo span:not(.home-tipo-icone) { font-size: 13px; color: var(--muted); }
   .home-bairros-titulo { margin: 22px 0 10px; font-size: 15px; font-weight: 700; }
-  .bairros-da-cidade .home-bairros-titulo { margin-top: 14px; }
   .home-bairros { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
   .home-bairro { display: flex; flex-direction: column; padding: 10px 0; border-top: 1px solid var(--border); color: var(--text); text-decoration: none; min-height: 48px; }
   .home-bairro strong { font-size: 14px; }
@@ -6531,6 +6530,8 @@ async function registrarBusca(geo, cep) {
     try {
       const rev = await reverseGeocode(geo.lat, geo.lng);
       if (rev && !semBairro({ bairro: rev.bairro, cidade: rev.cidade || geo.cidade })) geo = { ...geo, bairro: rev.bairro, cidade: geo.cidade || rev.cidade };
+      // A região do CEP também: sem CEP digitado, vale o do ponto (os 5 primeiros números).
+      if (rev && rev.cep && !geo.cep) geo = { ...geo, cep: rev.cep };
     } catch (e) { /* grava o que tem */ }
   }
   contarBuscaSemFicha();
@@ -22630,25 +22631,6 @@ function bairrosDaCidade(cidade) {
     </div>`;
 }
 
-// Regra 379 (23/12/2026, "poucos contatos, menos buscas"): quem chega pelo anúncio cai na página da cidade, com todas
-// as academias e sem bairro. No topo, "Em qual bairro você quer jogar?" com os bairros que têm academia (os com mais
-// academias primeiro): o toque abre a página do bairro (regra 280), que conta como busca do bairro. Como a página de
-// destino do Booking, com os bairros para escolher.
-function bairrosDaPaginaDaCidade(nomeDaCidade) {
-  const courts = (state.allCourts || []).filter(c => mesmaCidade(c.cidade, nomeDaCidade));
-  const map = {};
-  courts.forEach(c => { const b = (c.bairro || "").trim(); if (b && nomeDeLugar(b) !== nomeDeLugar(nomeDaCidade)) map[b] = (map[b] || 0) + 1; });
-  const lista = Object.keys(map).sort((a, b) => map[b] - map[a] || a.localeCompare(b, "pt-BR")).slice(0, 12);
-  if (lista.length < 2) return "";
-  return `
-    <div class="bairros-da-cidade">
-      <p class="home-bairros-titulo">Em qual bairro você quer jogar?</p>
-      <div class="home-bairros">
-        ${lista.map(b => `<a class="home-bairro" href="${caminhoDaRegiao({ cidade: nomeDaCidade, bairro: b })}" data-regiao-link data-cidade="${esc(nomeDaCidade)}" data-bairro="${esc(b)}"><strong>${esc(b)}</strong><span>${map[b]} ${plural(map[b], "academia", "academias")}</span></a>`).join("")}
-      </div>
-    </div>`;
-}
-
 function renderMini(c, selo, extra, patrocinado) {
   const photos = courtPhotos(c);
   const estrelas = c.appCount ? Math.round(c.appAvg) : 0;
@@ -23842,7 +23824,7 @@ function renderSearchPage(results, activeFilters, topBadge) {
         ${state.searchStatus === "error" ? `<div class="status-line status-error">${icon('warning',13)} ${esc(state.errorMsg)}</div>` : ""}
         ${state.origin && state.searchStatus === "done" && (state.origin.approximate || semAcento(String(state.cep || "").trim().toLowerCase()) !== semAcento(`${state.origin.bairro}, ${state.origin.cidade}`.toLowerCase())) ? `<div class="status-line status-info">${icon('pin',13)} <span>A partir de ${esc(state.origin.bairro)}, ${esc(state.origin.cidade)}${state.origin.approximate ? " (localização aproximada)" : ""}</span></div>` : ""}
         ${state.bairroDaPagina && state.searchStatus === "done" ? `<div class="status-line status-info">${icon('pin',13)} Todas as academias de ${esc(termoDaRegiao(state.bairroDaPagina))}. <a href="${caminhoDaRegiao({ cidade: state.bairroDaPagina.cidade })}" class="inline-link" data-regiao-link data-cidade="${esc(state.bairroDaPagina.cidade)}">Ver as de ${esc(state.bairroDaPagina.cidade)}</a></div>` : ""}
-        ${state.cidadeDaPagina && state.searchStatus === "done" ? `<div class="status-line status-info">${icon('pin',13)} Todas as academias de ${esc(state.cidadeDaPagina)}. Para ver as mais perto, digite o bairro, o endereço ou o CEP.</div>${bairrosDaPaginaDaCidade(state.cidadeDaPagina)}` : ""}
+        ${state.cidadeDaPagina && state.searchStatus === "done" ? `<div class="status-line status-info">${icon('pin',13)} Todas as academias de ${esc(state.cidadeDaPagina)}. Para ver as mais perto, digite o bairro, o endereço ou o CEP.</div>` : ""}
         ${perguntaViagem()}
       </div>
     `}

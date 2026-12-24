@@ -6516,8 +6516,24 @@ function pontoDaBusca(v) {
 // do CEP (o digitado ou o da região achada) e o ponto arredondado em ~1 km.
 // Nunca a rua, o número, o texto digitado nem a coordenada exata: serve para
 // saber onde tem procura por quadra, não para seguir ninguém.
-function registrarBusca(geo, cep) {
+// Regra 378 (22/12/2026, "no painel… da onde está vindo a pesquisa sobre o bairro; antes o site fazia isso"): o
+// serviço do CEP passou a devolver muitos CEPs sem o bairro, e a busca gravava "São Paulo, São Paulo". Sem o bairro
+// (vazio, igual à cidade ou "sua região") e com o ponto, o bairro vem do OpenStreetMap pelo ponto antes de gravar,
+// como a busca por endereço já fazia. A página da cidade (sem ponto) continua gravando só a cidade.
+function semBairro(geo) {
+  const b = nomeDeLugar(geo && geo.bairro), c = nomeDeLugar(geo && geo.cidade);
+  return !b || b === c || b === "sua regiao";
+}
+async function registrarBusca(geo, cep) {
   if (!geo) return;
+  if (semBairro(geo) && isFinite(geo.lat) && isFinite(geo.lng) && geo.lat !== null && geo.lng !== null) {
+    try {
+      const rev = await reverseGeocode(geo.lat, geo.lng);
+      if (rev && !semBairro({ bairro: rev.bairro, cidade: rev.cidade || geo.cidade })) geo = { ...geo, bairro: rev.bairro, cidade: geo.cidade || rev.cidade };
+      // A região do CEP também: sem CEP digitado, vale o do ponto (os 5 primeiros números).
+      if (rev && rev.cep && !geo.cep) geo = { ...geo, cep: rev.cep };
+    } catch (e) { /* grava o que tem */ }
+  }
   contarBuscaSemFicha();
   diag(`busca pronta — região: ${[geo.bairro, geo.cidade].filter(Boolean).join(", ") || "não identificada"} · CEP: ${cep || "nenhum"} · admin: ${isAdmin ? "sim (não grava)" : "não"}`);
   if (isAdmin) { state.avisoBuscaAdmin = true; return; }
@@ -28937,7 +28953,7 @@ function statsAgregado(periodo) {
     else if (c.tipo === "compartilhar") totais.compartilhar++;
   });
   const porAcademia = {};
-  const porRegiao = {};
+  const porRegiao = {}, rotuloDaRegiao = {};
   const porCep = {};
   const porOrigem = {};
   const porAparelho = {};
@@ -28968,7 +28984,10 @@ function statsAgregado(periodo) {
     if (c.tipo === "busca") {
       buscas++;
       const onde = (c.detalhe || "").trim() || "Região não identificada";
-      porRegiao[onde] = (porRegiao[onde] || 0) + 1;
+      // "Sao Paulo" e "São Paulo" são o mesmo lugar: junta pelo nome sem acento e mostra o escrito com acento.
+      const chaveOnde = nomeDeLugar(onde);
+      if (!rotuloDaRegiao[chaveOnde] || /[^\x00-\x7f]/.test(onde)) rotuloDaRegiao[chaveOnde] = onde;
+      porRegiao[chaveOnde] = (porRegiao[chaveOnde] || 0) + 1;
       if (c.cep) porCep[c.cep] = (porCep[c.cep] || 0) + 1;
       const la = numeroOuNulo(c.lat), ln = numeroOuNulo(c.lng);
       if (la !== null && ln !== null) pontos.push({ lat: la, lng: ln, onde, cep: c.cep || "", quando: c.created_at });
@@ -28986,7 +29005,7 @@ function statsAgregado(periodo) {
     }
   });
   const regioes = Object.keys(porRegiao)
-    .map(nome => ({ nome, n: porRegiao[nome] }))
+    .map(chave => ({ nome: rotuloDaRegiao[chave] || chave, n: porRegiao[chave] }))
     .sort((a, b) => b.n - a.n);
   const ceps = Object.keys(porCep)
     .map(nome => ({ nome, n: porCep[nome] }))

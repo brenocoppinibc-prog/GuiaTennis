@@ -12,7 +12,7 @@ anúncios, nota fiscal, Meta, WhatsApp), `CONTEXTO-completo-ate-23-11-2026.md` (
 | Dono | Breno (brenocoppini.bc@gmail.com) |
 | Repositório | `brenocoppinibc-prog/GuiaTennis` (público) |
 | No ar | guiatennis.com.br (Netlify publica a `main` sozinho) |
-| PR aberto | nenhum (#24 na `main` em 24/12, squash `b99e566`) |
+| PR aberto | **#25** (`claude/guiatennis-chat-21dez`): SQL `20261228120000_academias_dos_bairros_buscados` (4 em Ribeirão Preto, cidade nova, e 2 em Cotia), os Stories de Natal e o contexto. #24 na `main` em 24/12 (squash `b99e566`) |
 | Prévia do PR | https://deploy-preview-<número do PR>--stately-salamander-652f72.netlify.app (banco de teste) |
 | Banco de verdade | Supabase `eultezheqwmxyakvgyjy` |
 | Banco de teste | Supabase `ohvbengbujdioxdtewsy` (projeto `guiatennis-teste`) |

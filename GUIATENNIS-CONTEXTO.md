@@ -5,7 +5,7 @@ inteiro): `CONTEXTO-completo-ate-17-12-2026.md` (tudo até 17/12: estado por dat
 anúncios, nota fiscal, Meta, WhatsApp), `CONTEXTO-completo-ate-23-11-2026.md` (regras 156 a 331) e
 `CONTEXTO-completo-ate-28-10-2026.md` (regras 1 a 167). "Regra N" nos comentários do código aponta para eles.
 
-**Atualizado em:** 17/12/2026 (contexto compactado)
+**Atualizado em:** 31/12/2026 (troca de chat; contexto compactado em 17/12)
 
 | | |
 |---|---|
@@ -439,6 +439,8 @@ sozinho vira "-", "Sob consulta"), numa linha
   contato é sempre `TIPOS_DE_CONTATO` (compartilhar conta à parte) (regra 355).
 
 ## 9. Estado atual e pendências (17/12/2026)
+
+**31/12, troca de chat (vale antes do resto desta seção e do parágrafo de 21/12).** O **PR #25** (`claude/guiatennis-chat-21dez`) está aberto, verde, e aguarda o "pode subir": SQL `20261228120000_academias_dos_bairros_buscados` (Strang Tennis Camp, AF Sports, Naufel Tennis e Fast Tennis Nova Aliança Sul em Ribeirão Preto, cidade nova; Top Tênis Granja Viana e Escola Dinho Tennis em Cotia; já no banco de teste), os Stories de Natal (`divulgacao/stories-natal-2026.png`) e este contexto. O chat novo começa a branch a partir da do #25 (`git checkout -B <branch> origin/claude/guiatennis-chat-21dez`) enquanto ele não entrar, e se inscreve no #25. No ar desde 21/12: PR #22, #23 (regra 377, eventos também no conjunto de dados 2140888500153354 da conta 1443) e #24 (regra 378, a busca volta a gravar o bairro e o CEP; o seletor de bairro na página da cidade foi tirado a pedido do Breno). Anúncios: Meta só na conta 1443 (a "Coppini Marinho" pausada), campanha do Reel até 31/12 com Instagram R$ 12/dia e Facebook+Instagram R$ 6/dia; Google com crédito de novo desde 28/12, só a Pesquisa a R$ 5/dia (Performance Max pausada), anúncio com sitelinks, destaques e imagens. Relatório de 21 a 28/12: 889 acessos, 13 contatos (Google Pesquisa 9 em 37 acessos; Meta só Instagram 3 em 36; Facebook e Performance Max nenhum). Pendente com o Breno (nada sem o "sim"): o Meta depois de 31/12 (proposta: R$ 10/dia só no Instagram em janeiro); no computador, na volta (16/01): desativar a "Coppini Marinho", corrigir "COPPNI" e verificar a empresa na Meta, nome e logotipo no Google Ads › Recursos, ligar de novo a aprovação da conta 1443 no Supermetrics (hoje aplica direto: sempre perguntar antes). A partir de ~10/01 o Breno visita academias e manda fotos, preços e WhatsApp para completar as fichas (só 9 de 144 têm foto e preço). Em dúvida para incluir: Nortennis, Zuquim Tênis, Tennis Hill, Polisport, Tennis Ranch, Quadra ETEC, Jacaré Tennis.
 
 **21/12, troca de chat (vale antes do resto desta seção).** O **PR #22** (`claude/guiatennis-chat-novo`) está aberto,
 verde, e aguarda o "pode subir": regra 374 (os quadros "Busque pelo tipo de quadra" com a soma das quadras, texto
